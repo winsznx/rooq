@@ -31,6 +31,7 @@ entry can be reversed by the founder. Anything still marked planned is decided b
 | D-25 | Counting visitors and showing operator metrics | Cookieless hourly page view totals with a local date flag; an owner-only admin of public counts | Built (`apps/web/components/analytics`, `apps/docs/components/analytics`, analytics service); deploy pending |
 | D-22 | Creating markets privately | Permissionless, on fixed risk tiers and approved feeds, with a creator bond behind insurance | Working locally, real proofs |
 | D-23 | Risk workers reading intents | Locks are encrypted to both risk keys as well, so a worker can execute or refund if the coordinator is gone | Working locally for spot and liquidity. Workers don't match perps locks yet |
+| D-26 | Module registry delay before a new module can touch custody | Founder decision 2026-11-27: 48 hours, the same as the timelock, on testnet and mainnet. Replaces the 14-day floor set in M36 under the delegated decisions without founder sign-off. Trade-off accepted: a 7-day forced exit can outlast the window, so a maker whose taker has vanished can't always leave before a module activates; mitigations are proposal alerts and an outside veto signer at mainnet | Decided; ships in the next contract release (46630 keeps 14 days until redeployed) |
 
 ## D-01. Maker identity
 

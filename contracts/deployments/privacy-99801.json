@@ -1,0 +1,202 @@
+{
+  "asset": "0xcbC6BE549f982d22e9EDe1484b5A3d43372452Da",
+  "chainId": 99801,
+  "deploymentId": "145860459367690915072050103830040223526793022972497692",
+  "feed": "0x937172cb4da54D11e3300b1B72abfd0B01246a2F",
+  "governance": {
+    "localStandIn": false,
+    "minDelay": 172800,
+    "safe": "0x736d08e273021fbbcb471fa791726C726386067A",
+    "safeOwners": [
+      "0xbB298F5aabab16286845fd6c3243858700eCCBBe",
+      "0xC75Cba7A135332d249cd43b28482B402A26C828e",
+      "0xDc4A6beF17083118A1A5ecDFe2556625c537D79F"
+    ],
+    "timelock": "0x665736d2b8be0AD287534244c49Fa36a5dFaA5Da",
+    "vetoSafe": "0xaF17E17C9a669AB4329c205C8D3737eB4bF11B89"
+  },
+  "heartbeat": 3600,
+  "keyCanceller": "0x736d08e273021fbbcb471fa791726C726386067A",
+  "keyGuardian": "0x665736d2b8be0AD287534244c49Fa36a5dFaA5Da",
+  "keyScheduler": "0x665736d2b8be0AD287534244c49Fa36a5dFaA5Da",
+  "market": 1,
+  "marketMap": "BTC:1,ETH:2,PAXG:3,HYPE:4,SOL:5,ZEC:6,BNB:7,AAVE:8,TAO:9,LTC:10,VVV:11",
+  "markets": "0x0ffE5889aC5f360546127bd3d86b445B40cBD0B6",
+  "moduleDelay": 1209600,
+  "oracle": "0x18743eC251Fd6850FCA0aAC52CF362E1057ed7F3",
+  "oracleAdmin": "0x665736d2b8be0AD287534244c49Fa36a5dFaA5Da",
+  "oracleGuardian": "0x736d08e273021fbbcb471fa791726C726386067A",
+  "otherFeed": "0x09c4B81f2977FcFDe58B876AE091DF15a88d5EEd",
+  "perpFeedIds": [
+    "0xb9f71017acdc9fa7076967001d485c9d72b037d264191f4e0ca128a6b69df729",
+    "0x114b85580450e5e54e8f52c6e9d4341b096bd6fe1f830c10c45e5a457dbcf8b0",
+    "0xbd38177fb40be5f2db88c1b32ef5d7fe784ca8d9bc40ce68f1d08d7c0e49618e",
+    "0xd821e02a99227e2972608c1fad0c7c5bcbc19670985b5672f2f4aed596162b31",
+    "0xb45f11b02b70c7e16ab1db8ca82fa591a2896ebece7b89b3e51ac803011087d7",
+    "0xc3bada52287a81443ca6229872a38dc6554d93d6f1e2056002e6a33d682777a6",
+    "0x57abb75d9bca58e26b650f509a21095600b828fd0d167f803a058bec23fbdc14",
+    "0x85e393c1756d9a1f3c09314fd2125d9c430e2fe6a2ae024afbc5aa432b754a3f",
+    "0x4533aff40112f46613121944277acf2bcd2fbacf90f45dac1bac3f3673c69f29",
+    "0xc4ae0db62249f765e7439d43357d6d68f202540f38e5446c34fa2f7468cfd55e",
+    "0x4267388072df33ecf8c1fcbc42b406e5d74981b1fa91adb4cbed326698c82fc6"
+  ],
+  "perpFeeds": [
+    "0x937172cb4da54D11e3300b1B72abfd0B01246a2F",
+    "0x09c4B81f2977FcFDe58B876AE091DF15a88d5EEd",
+    "0x1d71744C8CF860C5CE203c6356e3a4f1FCD49ae6",
+    "0x925C513d77F4c0a5E897AdD18F378E756eC7bea8",
+    "0x2B2b24E6aC0bC9447Cf6A6532dBdF09F1558293E",
+    "0xbe5acaa52E13863cC1558D0626fcdCC8ECCA540a",
+    "0x9d06962C365FF6495095C07fE9C019bd6eF7a95F",
+    "0x943979130fE7aD937277ca2a4758252Db9923806",
+    "0x06398735cc7f594388904545E133cAA3852E79B7",
+    "0x2c817E39666587fADeADF1332bb4d31e777205FD",
+    "0xa2f6818aa31055bc9f8f71839CB26Cc41b3FABA9"
+  ],
+  "perpMarketIds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "perpSymbols": [
+    "BTC",
+    "ETH",
+    "PAXG",
+    "HYPE",
+    "SOL",
+    "ZEC",
+    "BNB",
+    "AAVE",
+    "TAO",
+    "LTC",
+    "VVV"
+  ],
+  "perpTokens": [
+    "0x24bC81Ba095dA757BFC401e6a027FeCfd9EEb718",
+    "0x4c366E2231Cb25d57bD28C702de5C47A55cdb350",
+    "0xF64879b9aEca3d32B9F669DcF20e9A991C8645b5",
+    "0x05C3C93ef57D37474479fa7977f3dd4898Dd79A1",
+    "0x0516539A78e6bEC2341e0E77df9B8e0d7C02cbF3",
+    "0x8775CE853463a56C3AA0cC1bfcf8dD90CF7AB1E1",
+    "0xC0CBF9996F2D807bfb6836FA6338D68C45caa503",
+    "0x193016aa0D5d33f8ADCeE93d7b80d3EAC7F9a66C",
+    "0xEc8dB9481DDc4424D25927984513a394bA203d47",
+    "0x7B69f0FD3D4715aaE6746c486Fd17FbBCBDb9Ee8",
+    "0x9aCe011BF3F556ad3FcF0509E29cC47E56b3e0B6"
+  ],
+  "pool": "0xc6b6f70D313070D07d5858DD6DCD55920b8a0f1C",
+  "poolMap": "",
+  "registry": "0xB87E2CEa618feB81add494EaCBAFC7680972b902",
+  "relayOperator": "0x109204c94872210cC9D666A284Ba4069c6DE2E55",
+  "spot": "0x6538A197C8e652124670171B26caC25A1910e11F",
+  "spotTokens": [],
+  "startBlock": 32813280,
+  "status": "Testnet. TEST oracle relay. Not audited.",
+  "thirdFeed": "0x29448696B831a3cf35E43edc0a00dE3b6b4411Ab",
+  "thirdFeedId": "0xa3ce88654ff28e0f8b36379169bfd35b31aacb100332eeec4281f601434b323a",
+  "verifiers": {
+    "append": {
+      "runtimeCodehash": "0xfeaefa223301339e1d08e1d44752aa462e8fa407192620da069809c15de0b446",
+      "verifier": "0xDCec34FAECaFC1A988b8854521DaBBb1E40bC4af",
+      "vkHash": "0x0aebb6a14baf7db1bb2571aea87c07ff62f27f2dde08ce7df73910be0d2864f4"
+    },
+    "bond_release": {
+      "runtimeCodehash": "0x752996d618e0223d93eadbc710959e4f5b38a62e4ae2552acdc0b74f1088adb0",
+      "verifier": "0x09D7C770f5acbdE70CFa893f54BB52b602A8a484",
+      "vkHash": "0x2f57a8c52f7351e244209490f0e976f7819644e8b70913c446b963239a791cc2"
+    },
+    "close_pair": {
+      "runtimeCodehash": "0x3a6d450a04cc492a5c7c91efcc88896a9e551e116420c5934970f1a55e2e6f5d",
+      "verifier": "0xB32e6B4622224C5045F2bAe13A9E038D9209847D",
+      "vkHash": "0x1a08947ddcfb612ebdd3ef3978ad0645a7fb2dff27d88cdd9bb2cd5debb30df5"
+    },
+    "exit_request": {
+      "runtimeCodehash": "0x77606a1c3c37b38e22e2012f959547101e544538c57402bb66ca56af4caa6ecf",
+      "verifier": "0x1649311C50c484112eb15632d7A7271211bb59df",
+      "vkHash": "0x1d6cdddd968fb910dd7a4962d619d8a1d3884d4079ea620514a1266a58d5aa86"
+    },
+    "funding_epoch": {
+      "runtimeCodehash": "0x76cfa23466df6d172ceceff767060e6215dfdb25b560759f760a94a39caf95bd",
+      "verifier": "0xF9a59938BCBBdB9d13A6d67E035d2aEB63363839",
+      "vkHash": "0x03dd4206227e54b3790efce98ea6f65169ec049af072e62033e29a92c784319f"
+    },
+    "insurance_sweep": {
+      "runtimeCodehash": "0x28cddfe70a3fdef4aa2caee77ec62e436e6d6394f515a53915491a8c8a154a26",
+      "verifier": "0x610836eDF9Efa5795068DB1e10103eAAA054b1e1",
+      "vkHash": "0x22b7e45cb19bf53d65c1fcf24717f560761a4cf232c46aa2477ec9699d403646"
+    },
+    "key_pop": {
+      "runtimeCodehash": "0x522e97fa317503b0707db9957e18099fe3a0477749df7ca709b299ce9f811fd2",
+      "verifier": "0xA12A114EEf6cd0036a33EF3F9821188fbbE4d9d5",
+      "vkHash": "0x043a25caa032dd5536575c9811bb1badce38e5e3376269bf711265d39aad6ac2"
+    },
+    "liquidate": {
+      "runtimeCodehash": "0xe7b31ec100020dc2b962b98dec720731f23b3e7cda26789e7a8b1b23bf981cf2",
+      "verifier": "0xfb18794f50153f0A271907CB51DC1C7B27ce8E34",
+      "vkHash": "0x06efccebc7bb93fa480102b9fcc73c336da757817f3a7c7fb1bc1ce54a4f2594"
+    },
+    "lock": {
+      "runtimeCodehash": "0xa546a30c3691c8be96ee51d85a4977e83dc1d46610d0dd53c36ff5def20ff2ca",
+      "verifier": "0x2Dd8D29ff43656b9aB4E21e79d7fFB7692C38885",
+      "vkHash": "0x1e50b9dfbf00cccd08dca4da9ae4ec2afadaa480a9c0c893ee1b2591b55b7df7"
+    },
+    "lp_add": {
+      "runtimeCodehash": "0x1faf85e49c559fb8800948843adb72a5451dcb2a7dd6f5fdfeb65a05d2b6f2a6",
+      "verifier": "0x15Ed75d408C4D23A91Ffd427Fc89F60f8e8cd319",
+      "vkHash": "0x0c3beb6a56336e9aff61415a35c7f0cd1746cbc8884beecf42eeb50c7bd4aa5a"
+    },
+    "lp_remove": {
+      "runtimeCodehash": "0x8a490c3a97f8b556c06a8ef464617f6e2bc902fc069d6c27a5d6a2b07a9aec0d",
+      "verifier": "0x6b3dEA9d7C3FaCbFd8Eb78c101f0C0fF45648DF5",
+      "vkHash": "0x0af846351a343b9295ce779628c31dfc1451688743d36531c8c7e3646b030805"
+    },
+    "lp_set": {
+      "runtimeCodehash": "0x2596bab9613cb5fdb2651883824af8caae87d41b669bf587598cceb038d9e386",
+      "verifier": "0x64112436a66ab02Bf7163ccC62b485C5A9178EE6",
+      "vkHash": "0x24ce83bfa6bdeb4caacc5b12ae5b6f6ad2c4aabdff2d41feb7979a49a7a6bdd0"
+    },
+    "open_pair": {
+      "runtimeCodehash": "0x41fea355cf4aab55fcf12e591e85c4a99e7e251d241baea4c576f888078ef20d",
+      "verifier": "0xbD3E0C1f38310Fb4b270D5Fd1F88b5E3b1A6529C",
+      "vkHash": "0x08fcab7218073f89ec46c30acaefea1c20d1795aa466ddf7e22b1d8ac05dadb3"
+    },
+    "pair_update": {
+      "runtimeCodehash": "0x27063412032bd7d493e76fb90e59c63778c6f8f725668d618d3117ef5797e912",
+      "verifier": "0x40Fdc7B7325DF72Fd789884082beB326A2F9c84e",
+      "vkHash": "0x1cf7a224fc08ec4cd4be1e5e0dbd69179ddfe7155841981d7ec5de70677dc1f8"
+    },
+    "redeem_claim": {
+      "runtimeCodehash": "0xc8cf5529e13ae759aa16748b88529ba4227993a5010fe2a35bd64dba0cfd3018",
+      "verifier": "0xeaB4be762bF30a26c76a9E1412733a618a8bAE02",
+      "vkHash": "0x162a553ea7931f60e65c457713ce354896b04c3c3a794db647bfcfa6088000e4"
+    },
+    "release": {
+      "runtimeCodehash": "0xa35501a08e53d8375278858776be6c28ce72e63986ecba1d0815fe4b4048cfff",
+      "verifier": "0x1105794666Ac915F320971263bfab6C9Ba09681C",
+      "vkHash": "0x09aa600743495f1d484ffc658b9ab6ffc5b251569afa786d911ce5decf22979f"
+    },
+    "spend": {
+      "runtimeCodehash": "0x3f9aaf3d39a48a934025579c3e46470ac7e5fbb1a8059f6970e19b7496fbd735",
+      "verifier": "0x8c975Cf6d6377ee8F4e1fe7AD70dBd1C5Cf45D8B",
+      "vkHash": "0x0fa89ce9bb022b4c7e204134342ea81bfb4b912ceb84f3a3215178cd0e2e2aec"
+    },
+    "swap": {
+      "runtimeCodehash": "0xfe1804807d4171ca00d855a23339bda01621c69070ad834474d9f4c50b3ec6c7",
+      "verifier": "0xC9c97F9b2c8af47eb7A49374beAca8281Ef52D13",
+      "vkHash": "0x25b77d72c09f08650948ef09d8e1f5a561e4da01450b6655a44b7cd6b8afadfb"
+    },
+    "sweep_protocol": {
+      "runtimeCodehash": "0xf72d1de7521dbafc7b41eb61c2bde565ea5eb270acec18ed310fc39fad555c9f",
+      "verifier": "0x0F792918dC1949de932AC11446fba82beBa32404",
+      "vkHash": "0x17acf0bd9b002bf1b49f5bf22cc8d8a112d5591506a1e3d4d0b7c38b9b0a8805"
+    }
+  }
+}

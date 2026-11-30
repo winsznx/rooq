@@ -1,0 +1,10 @@
+{
+  "symbol": "BTC",
+  "token": "0xe15Fb7837BDBa2BeB535a4752927D356623E683F",
+  "feedId": "0xb9f71017acdc9fa7076967001d485c9d72b037d264191f4e0ca128a6b69df729",
+  "referencePrice": "60217",
+  "minPriceWad": "1000000000000000000000",
+  "maxPriceWad": "1000000000000000000000000",
+  "feed": "0x6C8D5773b0445d22ecd356A9be7C84133c33ECb5",
+  "salt": "0xce5483b501f5e40b1f530ee7ec33498609a7c0ec6412f8e1df8ef9c2677e39f0"
+}

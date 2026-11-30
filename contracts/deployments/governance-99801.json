@@ -1,0 +1,15 @@
+{
+  "chainId": 99801,
+  "minDelay": 172800,
+  "safe": "0x736d08e273021fbbcb471fa791726C726386067A",
+  "safeOwners": [
+    "0xbB298F5aabab16286845fd6c3243858700eCCBBe",
+    "0xC75Cba7A135332d249cd43b28482B402A26C828e",
+    "0xDc4A6beF17083118A1A5ecDFe2556625c537D79F"
+  ],
+  "safeSingleton": "0x76667330c237Fb40f28d74563cdAAae4b06C23Ec",
+  "safeThreshold": 2,
+  "timelock": "0x665736d2b8be0AD287534244c49Fa36a5dFaA5Da",
+  "vetoSafe": "0xaF17E17C9a669AB4329c205C8D3737eB4bF11B89",
+  "vetoThreshold": 1
+}
