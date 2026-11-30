@@ -1,8 +1,10 @@
+import { join } from "node:path";
 import { initCrypto } from "@rooq/private-sdk";
 import { ChainContext, sleep } from "./chain";
 import { intEnv, loadBaseConfig, type BaseConfig, type Env } from "./config";
 import { errorMessage, createLogger, type Logger } from "./log";
 import { Ledger } from "./ledger";
+import { LedgerStore } from "./ledger-store";
 import { json, startHttpServer, type Route } from "./http";
 
 export interface Liveness {
@@ -98,6 +100,27 @@ interface LoopState {
  * Process shell shared by every service: opens the chain (retrying until the RPC answers), serves health, and runs a
  * single sync-then-work loop. Crypto loads first; every service has a tree and hashes.
  */
+/**
+ * The service's Ledger, resumed from LEDGER_DIR when it is set. A store that can't be replayed (a file from an older
+ * build, or one cut short mid-write) is cleared and the Ledger starts from the deployment block, as it does without one.
+ */
+function openLedger(chain: ChainContext, log: Logger, dir: string | null, service: string): Ledger {
+  if (!dir) return new Ledger(chain, log);
+  // Every contract the Ledger reads logs from is part of the identity: a new spot or markets module means a fresh scan.
+  const identity = [chain.chain.id, chain.pool, chain.spot ?? "-", chain.marketsModule ?? "-", chain.startBlock, chain.deploymentId].join(":").toLowerCase();
+  const store = new LedgerStore(join(dir, `${service}.ledger.jsonl`), identity);
+  const ledger = new Ledger(chain, log, store);
+  try {
+    const restored = ledger.restore();
+    log.info("ledger_restored", { block: restored, processed: ledger.processed });
+    return ledger;
+  } catch (error) {
+    log.warn("ledger_restore_failed", { message: errorMessage(error) });
+    store.reset();
+    return new Ledger(chain, log, store);
+  }
+}
+
 export async function runService(def: ServiceDefinition, env: Env = process.env): Promise<void> {
   const log = createLogger(def.name);
   const config = loadBaseConfig(env);
@@ -112,7 +135,7 @@ export async function runService(def: ServiceDefinition, env: Env = process.env)
       await sleep(2_000);
     }
   }
-  const ledger = new Ledger(chain, log);
+  const ledger = def.ledger === false ? new Ledger(chain, log) : openLedger(chain, log, config.ledgerDir, def.name);
   const liveness: Liveness = { backlog: {}, counters: {}, blocked: null, details: {} };
   const state: LoopState = { lastTickAt: null, lastAction: null, lastError: null, staleAfterMs: intEnv(env, "HEALTH_STALE_MS", 60_000, 1_000) };
   const ctx: ServiceContext = {

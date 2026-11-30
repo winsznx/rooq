@@ -13,7 +13,7 @@
  * Other environment: RPC_URL (default Robinhood Chain testnet), PARTNER_STATE (state file path, default
  * contracts/deployments/partner-<symbol>-<chainId>.json).
  *
- *   bun run scripts/partner-market.ts deploy-feed --symbol QHT --token 0x... --price 1.00 [--send]
+ *   bun run scripts/partner-market.ts deploy-feed --symbol QHT --token 0x... --price 1.00 [--source Coinbase] [--send]
  *   bun run scripts/partner-market.ts schedule --symbol QHT [--send]
  *   bun run scripts/partner-market.ts execute --symbol QHT [--send]
  *   bun run scripts/partner-market.ts create-market --symbol QHT [--tier 2] [--max-oi 10000] [--send]
@@ -152,6 +152,7 @@ const { positionals, values: flags } = parseArgs({
     "max-price": { type: "string" },
     tier: { type: "string" },
     "max-oi": { type: "string" },
+    source: { type: "string" },
     send: { type: "boolean", default: false },
   },
 });
@@ -303,7 +304,10 @@ async function deployFeed(): Promise<void> {
     client.readContract({ address: token, abi: erc20Abi, functionName: "symbol" }),
     client.readContract({ address: token, abi: erc20Abi, functionName: "decimals" }),
   ]);
-  const description = `TEST relay ${symbol} / USD (fixed reference)`;
+  // --source names an external reference the relay reads (RELAY_CRYPTO_FEEDS); without it the relay writes a fixed reference.
+  const source = flags.source ?? null;
+  if (source !== null && !/^[A-Za-z0-9 .-]{1,32}$/.test(source)) fail("--source must be 1-32 letters, digits, spaces, dots or hyphens");
+  const description = `TEST relay ${symbol} / USD (${source ? `${source} reference` : "fixed reference"})`;
   console.log(`Deploy MockPriceFeed(${FEED_DECIMALS}, "${description}", operator ${deployment.relayOperator})`);
   console.log(`  token ${token} (${tokenSymbol}, ${tokenDecimals} decimals), reference ${price} USD, bounds ${usd(minPriceWad)}..${usd(maxPriceWad)} USD`);
   console.log(`  feedId ${feedId}`);
@@ -320,7 +324,7 @@ async function deployFeed(): Promise<void> {
   state.feed = getAddress(receipt.contractAddress);
   console.log(`MockPriceFeed: ${state.feed} (tx ${hash})`);
   saveState(state);
-  console.log(`relay config: RELAY_FIXED_FEEDS=${feedId}:${symbol}:${price}`);
+  console.log(source ? `relay config: RELAY_CRYPTO_FEEDS=${feedId}:${symbol}` : `relay config: RELAY_FIXED_FEEDS=${feedId}:${symbol}:${price}`);
 }
 
 async function schedule(): Promise<void> {

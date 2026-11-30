@@ -17,10 +17,12 @@ function trimSlash(url: string): string {
   return url.replace(/\/+$/, "");
 }
 
-/** Public testnet faucets for test ETH, Stock Tokens and USDG. */
+/** Public testnet faucets: test ETH, Stock Tokens and USDG on Robinhood Chain; HYPE on Elysium. */
 export const FAUCETS = {
   robinhood: "https://faucet.testnet.chain.robinhood.com",
   paxos: "https://faucet.paxos.com",
+  /** Kinetiq's faucet for HYPE, the gas token on Elysium testnet. */
+  elysium: "https://elysium.kinetiq.xyz/testnet-faucet",
 } as const;
 
 /** Rooq's account on X. */

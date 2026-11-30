@@ -1,6 +1,6 @@
 import type { Address } from "./types";
 
-export type EnvironmentId = "local" | "local-fork" | "testnet";
+export type EnvironmentId = "local" | "local-fork" | "testnet" | "elysium-testnet";
 
 export interface ChainConfig {
   readonly environment: EnvironmentId;
@@ -26,6 +26,22 @@ export const ROBINHOOD_TESTNET: ChainConfig = {
   explorerUrl: "https://explorer.testnet.chain.robinhood.com",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   settlementLayer: "Ethereum Sepolia",
+  isTestnet: true,
+};
+
+/**
+ * Kinetiq's Elysium testnet, an EVM chain that settles to HyperEVM testnet (998) and pays gas in HYPE.
+ * Verified 2026-11-26: eth_chainId on the RPC below returned 99801 and the Conduit explorer answered.
+ * No Hyperliquid or HyperCore integration is implied: Kinetiq describes HyperCore connectivity as planned.
+ */
+export const ELYSIUM_TESTNET: ChainConfig = {
+  environment: "elysium-testnet",
+  chainId: 99801,
+  name: "Elysium testnet",
+  rpcUrls: ["https://testnet-rpc.elysium.kinetiq.xyz"],
+  explorerUrl: "https://explorer-elysium-testnet.t.conduit.xyz",
+  nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
+  settlementLayer: "HyperEVM testnet",
   isTestnet: true,
 };
 
@@ -59,6 +75,7 @@ export const CHAINS: Record<EnvironmentId, ChainConfig> = {
   local: LOCAL_ANVIL,
   "local-fork": LOCAL_FORK,
   testnet: ROBINHOOD_TESTNET,
+  "elysium-testnet": ELYSIUM_TESTNET,
 };
 
 /** Mainnet is intentionally absent. It requires the audited release gate in docs/known-risks.md. */

@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { CHAINS, MAINNET_CHAIN_ID_BLOCKED } from "@rooq/config";
 import { type KeyRing, type Point, type PrivateAddress } from "@rooq/private-sdk";
-import { ContractFunctionExecutionError, createPublicClient, defineChain, http, parseAbi, type Abi, type AbiItem, type Address, type Chain, type Hex, type PublicClient, type Transport } from "viem";
+import { ContractFunctionExecutionError, createPublicClient, defineChain, parseAbi, type Abi, type AbiItem, type Address, type Chain, type Hex, type PublicClient, type Transport } from "viem";
+import { rpcTransport } from "./transport";
 import { REPO_ROOT, type BaseConfig } from "./config";
 
 export interface MarketInfo {
@@ -110,6 +111,9 @@ const priceAbi = parseAbi(["function getPrice(bytes32 feedId) view returns (uint
 const FIRST_CREATED_MARKET = 100n;
 const PROTOCOL_SHARE_REFRESH_MS = 60_000;
 
+/** The canonical Multicall3 address, the same on every chain that has it. */
+const MULTICALL3: Address = "0xcA11bde05977b3631167028862bE2a173976CA11";
+
 export class ChainContext {
   private keyEpochSeen: bigint | null = null;
   private protocolSharesReadAt = Date.now();
@@ -141,8 +145,15 @@ export class ChainContext {
   /** Refuses mainnet and any RPC that does not serve the configured chain, before a key is used. */
   static async open(config: BaseConfig): Promise<ChainContext> {
     const cfg = CHAINS[config.env];
-    const chain = defineChain({ id: cfg.chainId, name: cfg.name, nativeCurrency: cfg.nativeCurrency, rpcUrls: { default: { http: [config.rpcUrl] } } });
-    const client = createPublicClient({ chain, transport: http(config.rpcUrl, { timeout: 15_000, retryCount: 1 }) });
+    const chain = defineChain({
+      id: cfg.chainId,
+      name: cfg.name,
+      nativeCurrency: cfg.nativeCurrency,
+      rpcUrls: { default: { http: [config.rpcUrl] } },
+      ...(config.multicall ? { contracts: { multicall3: { address: MULTICALL3 } } } : {}),
+    });
+    const client = createPublicClient({ chain, ...(config.multicall ? { batch: { multicall: true } } : {}), transport: rpcTransport(config) });
+    if (config.multicall && ((await client.getCode({ address: MULTICALL3 })) ?? "0x") === "0x") throw new Error(`RPC_MULTICALL is set but chain ${cfg.chainId} has no Multicall3 at ${MULTICALL3}`);
     const actual = await client.getChainId();
     if (actual === MAINNET_CHAIN_ID_BLOCKED) throw new Error("Refusing to run against Robinhood Chain mainnet");
     if (actual !== cfg.chainId) throw new Error(`RPC chain id ${actual} does not match ${config.env} (${cfg.chainId})`);

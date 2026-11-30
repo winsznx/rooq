@@ -69,6 +69,15 @@ export interface BaseConfig {
   readonly hostname: string;
   /** Set only when exactly one reverse proxy fronts the services on loopback, so X-Forwarded-For names the client. */
   readonly trustProxy: boolean;
+  /**
+   * RPC_MULTICALL=1 folds reads issued together into one Multicall3 call, for a rate-limited RPC (Elysium's public endpoint).
+   * Results are the same reads at one block; off by default.
+   */
+  readonly multicall: boolean;
+  /** LOGS_RPC_URL: where log scans and block polling go when set (see lib/transport.ts); everything else uses rpcUrl. */
+  readonly logsRpcUrl: string | null;
+  /** LEDGER_DIR: where each service keeps the events it has indexed, so a restart resumes instead of rescanning. Off when unset. */
+  readonly ledgerDir: string | null;
 }
 
 function environment(raw: string | undefined): EnvironmentId {
@@ -93,5 +102,8 @@ export function loadBaseConfig(env: Env = process.env): BaseConfig {
     allowedOrigins: (env.ROOQ_ALLOWED_ORIGINS ?? "http://localhost:3200,http://127.0.0.1:3200").split(",").map((o) => o.trim()).filter((o) => o !== ""),
     hostname: env.BIND_HOST ?? "127.0.0.1",
     trustProxy: env.TRUST_PROXY === "1",
+    multicall: env.RPC_MULTICALL === "1",
+    logsRpcUrl: env.LOGS_RPC_URL?.trim() || null,
+    ledgerDir: env.LEDGER_DIR?.trim() || null,
   };
 }
