@@ -4,13 +4,16 @@
 #
 #   infra/vps/make-release.sh [output.tar.gz]
 #   ROOQ_DEPLOYMENT_FILE=path infra/vps/make-release.sh    use a deployment file other than contracts/deployments/privacy-46630.json
+#   ROOQ_STACK=elysium infra/vps/make-release.sh           the Elysium stack: contracts/deployments/privacy-99801.json
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-OUT="${1:-$ROOT/dist/rooq-private-$(date -u +%Y%m%dT%H%M%SZ).tar.gz}"
-DEPLOYMENT="${ROOQ_DEPLOYMENT_FILE:-$ROOT/contracts/deployments/privacy-46630.json}"
+# shellcheck source=services.sh
+source "$ROOT/infra/vps/services.sh"
+OUT="${1:-$ROOT/dist/$ROOQ_UNIT-private-$(date -u +%Y%m%dT%H%M%SZ).tar.gz}"
+DEPLOYMENT="${ROOQ_DEPLOYMENT_FILE:-$ROOT/contracts/deployments/$ROOQ_DEPLOYMENT_NAME}"
 ARTIFACTS=(PrivatePairs PrivateSpot PrivateMarkets OracleAdapter AppendVerifier SpendVerifier LockVerifier OpenPairVerifier LiquidateVerifier ReleaseVerifier FundingEpochVerifier ClosePairVerifier ExitRequestVerifier PairUpdateVerifier RedeemClaimVerifier InsuranceSweepVerifier SweepProtocolVerifier KeyPopVerifier)
 
-python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if int(d["chainId"]) == 46630 and d.get("marketMap") else "deployment file is not a 46630 private deployment with five markets")' "$DEPLOYMENT"
+python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if int(d["chainId"]) == int(sys.argv[2]) and d.get("marketMap") else "deployment file is not a %s private deployment with its markets" % sys.argv[2])' "$DEPLOYMENT" "$ROOQ_CHAIN_ID"
 for a in "${ARTIFACTS[@]}"; do
   [ -f "$ROOT/contracts/out/$a.sol/$a.json" ] || { echo "missing contracts/out/$a.sol/$a.json; run forge build"; exit 1; }
 done
@@ -26,7 +29,7 @@ for a in "${ARTIFACTS[@]}"; do
   mkdir -p "$DEST/contracts/out/$a.sol"
   cp "$ROOT/contracts/out/$a.sol/$a.json" "$DEST/contracts/out/$a.sol/"
 done
-cp "$DEPLOYMENT" "$DEST/contracts/deployments/privacy-46630.json"
+cp "$DEPLOYMENT" "$DEST/contracts/deployments/$ROOQ_DEPLOYMENT_NAME"
 cp "$ROOT"/zk/circuits/target/*.json "$DEST/zk/circuits/target/"
 for d in apps/private-services packages/config packages/private-sdk infra/vps; do
   rsync -a --exclude node_modules --exclude dist --exclude .turbo "$ROOT/$d/" "$DEST/$d/"

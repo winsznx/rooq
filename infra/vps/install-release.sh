@@ -3,8 +3,9 @@
 # unpacks the release, points /opt/rooq/current at it and installs the systemd unit. Env files are created blank and
 # never touched again. On an update, running services restart on the new release.
 #
-#   infra/vps/install-release.sh release.tar.gz                  all services except the maker
-#   ROOQ_ONLY=risk-a infra/vps/install-release.sh release.tar.gz    one service on a second host
+#   infra/vps/install-release.sh release.tar.gz                       all services except the maker
+#   ROOQ_ONLY=risk-a infra/vps/install-release.sh release.tar.gz         one service on a second host
+#   ROOQ_STACK=elysium infra/vps/install-release.sh release.tar.gz       the Elysium stack, beside the one above (services.sh)
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
 [ "$(uname -s)" = Linux ] || { echo "Linux only; macOS uses apps/private-services/scripts/start-testnet.sh"; exit 1; }
@@ -72,18 +73,36 @@ wanted_services() {
   printf '%s\n' "${ROOQ_DEFAULT_SERVICES[@]}"
 }
 
+# A release built for another stack carries another chain's deployment file, and every unit would fail on it after the restart.
+release_matches_stack() {
+  local name
+  name="$(tar -tzf "$TGZ" | sed -n '1s#/.*##p')"
+  # Not grep -q: an early exit would cut tar off with SIGPIPE, and pipefail would read that as a missing file.
+  tar -tzf "$TGZ" | grep -xF "$name/contracts/deployments/$ROOQ_DEPLOYMENT_NAME" >/dev/null ||
+    { echo "$TGZ has no contracts/deployments/$ROOQ_DEPLOYMENT_NAME, so it isn't a release for the ${ROOQ_STACK:-Robinhood Chain testnet} stack" >&2; return 1; }
+}
+
 command -v curl >/dev/null && command -v unzip >/dev/null && command -v xz >/dev/null || { echo "install curl, unzip and xz-utils first"; exit 1; }
 SERVICES="$(wanted_services)"
+release_matches_stack
 install_tools
 install_release
-install -m 644 "$ROOQ_PREFIX/current/infra/vps/systemd/rooq@.service" /etc/systemd/system/rooq@.service
+UNIT_FILE="$(mktemp)"
+render_unit "$ROOQ_PREFIX/current/infra/vps/systemd/rooq@.service.in" >"$UNIT_FILE"
+install -m 644 "$UNIT_FILE" "/etc/systemd/system/$ROOQ_UNIT@.service"
+rm -f "$UNIT_FILE"
 install -d -m 700 "$ROOQ_ETC"
 "$ROOQ_PREFIX/current/infra/vps/gen-env-templates.sh" "$ROOQ_ETC"
-ln -sfn "$ROOQ_PREFIX/current/infra/vps/healthcheck.sh" /usr/local/bin/rooq-health
+if [ -z "$ROOQ_STACK" ]; then
+  ln -sfn "$ROOQ_PREFIX/current/infra/vps/healthcheck.sh" /usr/local/bin/rooq-health
+else
+  printf '#!/bin/sh\nROOQ_STACK=%s exec %s "$@"\n' "$ROOQ_STACK" "$ROOQ_PREFIX/current/infra/vps/healthcheck.sh" >"/usr/local/bin/$ROOQ_UNIT-health"
+  chmod 755 "/usr/local/bin/$ROOQ_UNIT-health"
+fi
 systemctl daemon-reload
-for s in $SERVICES; do systemctl enable "rooq@$s" >/dev/null; done
-systemctl --no-block try-restart 'rooq@*'
+for s in $SERVICES; do systemctl enable "$ROOQ_UNIT@$s" >/dev/null; done
+systemctl --no-block try-restart "$ROOQ_UNIT@*"
 echo "installed. Enabled: $(echo "$SERVICES" | tr '\n' ' ')"
-UNITS="$(for s in $SERVICES; do printf 'rooq@%s ' "$s"; done)"
+UNITS="$(for s in $SERVICES; do printf '%s@%s ' "$ROOQ_UNIT" "$s"; done)"
 echo "Fill $ROOQ_ETC/*.env, then run: systemctl start $UNITS"
-echo "Check with: rooq-health"
+echo "Check with: $ROOQ_UNIT-health"

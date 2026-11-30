@@ -102,6 +102,10 @@ LIQ-04 needs the two risk workers on separate hosts. Move risk-a:
 
 Keep the second host on the opposite side of whatever you think can fail: different provider or at least a different region.
 
+## A second stack on the same host
+
+`ROOQ_STACK` picks which copy of the services the VPS scripts act on (`infra/vps/services.sh`). Unset is this stack: `/opt/rooq`, `/etc/rooq`, `rooq@*`, ports 8710 to 8718, `rooq-health`. `ROOQ_STACK=elysium` is the Elysium testnet stack (chain 99801): `/opt/rooq-elysium`, `/etc/rooq-elysium`, `rooq-elysium@*`, ports 8810 to 8818, `rooq-elysium-health`, API host `elysium-api.rooq.trade`. Each has its own pinned tools, releases, cache and state dirs, so installing or restarting one leaves the other alone. Steps are in `internal/engineering/elysium/services-runbook.md`.
+
 ## Key rotation
 
 Follow `KEY_INCIDENTS.md`. On this launcher, step 2 means editing the worker or coordinator env file: set `RISK_SK` (or `COORDINATOR_SK`) to the new key and put the old one in `RISK_SK_PREVIOUS` (or `COORDINATOR_SK_PREVIOUS`, comma separated if more than one), then `systemctl restart rooq@<name>`. `rooq-health` and each service's `/health` show `keys.keysHeld` and `keys.currentKeyHeld`.
