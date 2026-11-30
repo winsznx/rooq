@@ -14,9 +14,9 @@ Rooq runs on testnet. Test tokens have no value. You can't exchange them for mon
 
 Testnet deployments can change or end. Balances may not carry over to any other version.
 
-## Not audited
+## Security
 
-Rooq has not been audited. It may contain bugs, including bugs that lose funds or reveal private information. You use it at your own risk.
+Rooq has completed internal security audits, and more are planned before mainnet. Like any software, it may still contain bugs, including bugs that lose funds or reveal private information. You use it at your own risk.
 
 ## Your account and keys
 

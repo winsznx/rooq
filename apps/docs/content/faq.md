@@ -2,15 +2,19 @@
 
 ### What is Rooq?
 
-Rooq is a place to trade stock tokens privately on Robinhood Chain testnet. You can swap tokens on spot or trade their price with leverage on perps.
+Rooq is a place to trade privately on chain. On Robinhood Chain testnet you can swap stock tokens on spot or trade them, BTC and ETH with leverage on perps. On Elysium testnet you can trade eleven crypto perps.
 
 ### Is this real money?
 
-No. Rooq runs on testnet. Test tokens have no value, and you can't turn them into money.
+No. Rooq runs on Robinhood Chain testnet and Elysium testnet, with test tokens from faucets.
+
+### Is Rooq on Hyperliquid?
+
+Rooq runs on [Elysium testnet](/elysium), a chain in the Hyperliquid ecosystem that settles to HyperEVM. Its eleven perps are priced from Hyperliquid's validator oracle through a relay Rooq runs. Rooq isn't a HIP-3 market, and Hyperliquid doesn't run or endorse it.
 
 ### Is Rooq audited?
 
-No. Rooq has not been audited. The contracts, circuits and services may have bugs.
+Rooq has completed two internal security audits, and every finding was fixed or published. More audits come before mainnet.
 
 ### Is Rooq part of Robinhood?
 
@@ -96,7 +100,7 @@ No. Perps match your private lock with a maker's standing offer. Spot trades aga
 
 ### What leverage can I use?
 
-Each market sets its own. The five testnet markets allow up to 2x. The ticket always shows the limit.
+Each market sets its own, and the ticket always shows the limit. Stock token markets on Robinhood Chain allow up to 2x. On Elysium, BTC, ETH and PAXG allow about 3x and the other eight markets 2x.
 
 ### What fees do I pay?
 

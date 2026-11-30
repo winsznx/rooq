@@ -17,8 +17,9 @@ export const DOC_SECTIONS: readonly DocSection[] = [
   {
     title: "Start here",
     pages: [
-      { slug: INTRODUCTION_SLUG, title: "What is Rooq", description: "Private spot and matched-pair perps for stock tokens on Robinhood Chain testnet." },
+      { slug: INTRODUCTION_SLUG, title: "What is Rooq", description: "Private spot and matched-pair perps on Robinhood Chain testnet, and private crypto perps on Elysium testnet." },
       { slug: "getting-started", title: "Getting started", description: "Connect a wallet, get test funds, and create your private account with one signature." },
+      { slug: "elysium", title: "Rooq on Elysium", description: "Eleven private crypto perps on Elysium testnet, priced from Hyperliquid's oracle. Markets, setup and contracts." },
     ],
   },
   {

@@ -52,4 +52,4 @@ In Private activity, open an entry and choose Save this receipt. For anything th
 
 The receipt doesn't include your keys, your wallet address or your other activity, and nobody can use it to spend the note. It proves that a note with that token and amount was created on Rooq. It doesn't prove who holds the note now or that it hasn't been spent, and anyone who has the file can pass it on.
 
-Rooq has not been audited. This page describes the design and the code.
+This page describes the design and the code.
