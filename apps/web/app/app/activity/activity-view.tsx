@@ -6,6 +6,7 @@ import { copy } from "@rooq/ui";
 import type { ActivityRow } from "@rooq/sdk";
 import { useActivity } from "@/lib/api-hooks";
 import { txUrl } from "@/lib/env";
+import { NETWORK_COPY } from "@/lib/network-copy";
 import Link from "next/link";
 import { ChevronDown, External } from "@/components/icons";
 import { NotLiveTag, Receipt, ReceiptGroup, ReceiptRow, StateBlock } from "@/components/primitives";
@@ -14,9 +15,9 @@ import styles from "./activity.module.css";
 
 const FINALITY: Record<ActivityRow["finality"], string> = {
   local: "Local chain, no Ethereum settlement",
-  sequencer: copy.activity.confirmed,
-  "l1-pending": copy.activity.l1Pending,
-  "l1-final": "Final on Ethereum",
+  sequencer: NETWORK_COPY.confirmed,
+  "l1-pending": NETWORK_COPY.settlementPending,
+  "l1-final": NETWORK_COPY.settlementFinal,
 };
 
 function actionName(raw: string): string {

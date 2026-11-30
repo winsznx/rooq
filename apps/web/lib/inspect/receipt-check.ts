@@ -1,5 +1,5 @@
 import { parseAbi, type Hex } from "viem";
-import { PRIVATE_DEPLOYMENT_PIN } from "@/lib/private/config";
+import { PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
 import { checkNoteReceipt, parseNoteReceipt, type NoteReceipt, type QueueEntry, type ReceiptFailure } from "@/lib/private/receipt";
 import { amountText, client, readToken } from "./inspect";
 
@@ -28,7 +28,7 @@ export function receiptsIn(text: string): NoteReceipt[] | null {
 /** Checks each receipt in this browser against ShieldedPool storage over the public RPC. Nothing is sent to Rooq. */
 export async function checkReceipts(receipts: readonly NoteReceipt[]): Promise<CheckedReceipt[]> {
   const pin = PRIVATE_DEPLOYMENT_PIN;
-  if (!pin) return receipts.map((r) => ({ ok: false, leafIndex: r.leafIndex, reason: "NOT_CONFIGURED" }));
+  if (!pin || PRIVATE_NOT_DEPLOYED) return receipts.map((r) => ({ ok: false, leafIndex: r.leafIndex, reason: "NOT_CONFIGURED" }));
   const sdk = await import("@rooq/private-sdk");
   await sdk.initCrypto();
   const rpc = client();

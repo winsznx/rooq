@@ -21,7 +21,7 @@ const FAQ: readonly { q: string; a: string }[] = [
   { q: "Is this real money?", a: "No. Rooq runs on testnet, so tokens have no real value. You can try everything for free." },
   { q: "Are my trades private?", a: "Yes. Your balances, positions and fills aren't published. Deposits and withdrawals are visible on the public chain, and timing can give clues." },
   { q: "Who can see my trades?", a: "You see everything. The maker on your trade sees its own quote and fill. A risk service sees what it needs to liquidate a failing position." },
-  { q: "Has Rooq been audited?", a: "No. Rooq has not been audited, so don't treat it as safe for real money." },
+  { q: "Has Rooq been audited?", a: "Rooq has completed two internal security audits, and every finding was fixed or published. More audits come before mainnet." },
   { q: "What can I lose?", a: "With leverage, you can lose everything you put into that trade. Buying the token has no leverage and can't be closed out, but its price can still fall." },
   { q: "Do I get a share of the company?", a: "No. A stock token is a token that follows a price. It is not share ownership." },
 ];

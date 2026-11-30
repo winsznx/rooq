@@ -1,6 +1,7 @@
-import { CHAINS, TESTNET_STOCK_TOKENS, TESTNET_USDG, TESTNET_WETH } from "@rooq/config";
+import { TESTNET_STOCK_TOKENS, TESTNET_USDG, TESTNET_WETH, type ChainConfig } from "@rooq/config";
 import { createPublicClient, decodeEventLog, erc20Abi, formatUnits, http, parseAbi, type Address, type Hex, type Log, type PublicClient } from "viem";
-import { ROOQ_ACTIONS, ROOQ_CONTRACTS, ROOQ_OPERATORS, UNSHIELD_FACTS, type ActionFacts } from "./rooq-actions";
+import { IS_ELYSIUM, PUBLIC_CHAIN } from "@/lib/network";
+import { actionFor, ROOQ_CONTRACTS, ROOQ_OPERATORS, UNSHIELD_FACTS, type ActionFacts } from "./rooq-actions";
 
 const ROOQ_EVENTS = parseAbi([
   "event Shielded(uint256 indexed leafIndex, address indexed asset, uint256 amount, bytes32 inner, address indexed from)",
@@ -16,13 +17,14 @@ const ROOQ_EVENTS = parseAbi([
   "event FundingAdvanced(uint256 indexed market, uint256 index, uint256 asOf, uint256 dt, uint256 mark, bytes32 head, uint256 consumed, bytes32[] ciphertext)",
 ]);
 
+/** Canonical tokens live on Robinhood Chain only. Elysium reads every symbol from the token contract. */
 const KNOWN_TOKENS = new Map<string, { symbol: string; decimals: number }>(
-  [...TESTNET_STOCK_TOKENS, TESTNET_USDG, TESTNET_WETH].map((t) => [t.address.toLowerCase(), { symbol: t.symbol, decimals: t.decimals }]),
+  (IS_ELYSIUM ? [] : [...TESTNET_STOCK_TOKENS, TESTNET_USDG, TESTNET_WETH]).map((t) => [t.address.toLowerCase(), { symbol: t.symbol, decimals: t.decimals }]),
 );
 
 const ROOQ_ADDRESSES = new Map(Object.values(ROOQ_CONTRACTS).map((c) => [c.address.toLowerCase(), c.name]));
 
-export const INSPECT_CHAIN = CHAINS.testnet;
+export const INSPECT_CHAIN: ChainConfig = PUBLIC_CHAIN;
 
 export interface Party {
   readonly address: Address;
@@ -116,7 +118,7 @@ async function transfersIn(client: PublicClient, logs: readonly Log[]): Promise<
 }
 
 async function rooqDetails(client: PublicClient, input: Hex, logs: readonly Log[]): Promise<{ facts: ActionFacts; values: PublicFact[]; opaque: PublicFact[] }> {
-  let facts: ActionFacts = ROOQ_ACTIONS[input.slice(0, 10).toLowerCase()] ?? { label: "Rooq contract call", onChain: ["That the contract was called"], offChain: [] };
+  let facts: ActionFacts = actionFor(input.slice(0, 10)) ?? { label: "Rooq contract call", onChain: ["That the contract was called"], offChain: [] };
   const values: PublicFact[] = [];
   let commitments = 0;
   let nullifiers = 0;

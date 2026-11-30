@@ -1,4 +1,5 @@
-import type { Address } from "viem";
+import { zeroAddress, type Address } from "viem";
+import type { EnvironmentId } from "@rooq/config";
 
 /** 1 is the plain personal_sign text; 2 is an origin-bound SIWE message with a normalized signature (audit 26, 27). */
 export type AccountDerivation = 1 | 2;
@@ -49,6 +50,34 @@ export const TESTNET_PINS = { current: TESTNET_PRIVATE_DEPLOYMENT, m36: TESTNET_
 /** The one line the M36 deploy changes: "current" to "m36". */
 export const ACTIVE_TESTNET_PIN: keyof typeof TESTNET_PINS = "m36";
 
+/**
+ * Elysium testnet (99801). Zero until the deploy: after the broadcast the lead copies pool, spot, asset (the Test USDC
+ * MockERC20) and deploymentId from contracts/deployments/privacy-99801.json. While this is zero the app says Rooq isn't
+ * deployed there yet and never reads a service, approves or shields.
+ */
+export const ELYSIUM_PRIVATE_DEPLOYMENT: DeploymentPin = {
+  chainId: 99801,
+  pool: "0xc6b6f70D313070D07d5858DD6DCD55920b8a0f1C",
+  spot: "0x6538A197C8e652124670171B26caC25A1910e11F",
+  asset: "0xcbC6BE549f982d22e9EDe1484b5A3d43372452Da",
+  deploymentId: 145860459367690915072050103830040223526793022972497692n,
+  accountDerivation: 2,
+  recordVersion: 2,
+};
+
+/** The same deploy's other modules, only so /inspect can name transactions sent to them. Zero entries aren't listed. */
+export const ELYSIUM_MODULES: { readonly markets: Address; readonly oracle: Address } = {
+  markets: "0x0ffE5889aC5f360546127bd3d86b445B40cBD0B6",
+  oracle: "0x18743eC251Fd6850FCA0aAC52CF362E1057ed7F3",
+};
+
+/** Which pin a build trusts. A local chain is redeployed on every start, so it has none. */
+export function pinFor(env: EnvironmentId): DeploymentPin | null {
+  if (env === "testnet") return TESTNET_PINS[ACTIVE_TESTNET_PIN];
+  if (env === "elysium-testnet") return ELYSIUM_PRIVATE_DEPLOYMENT;
+  return null;
+}
+
 /** True until a pin names a real deployment. */
 export const isPlaceholderPin = (pin: DeploymentPin): boolean => BigInt(pin.pool) === 0n || pin.deploymentId === 0n;
 
@@ -86,3 +115,6 @@ export function deploymentMismatch(announced: AnnouncedDeployment, pin: Deployme
 
 /** The sync error a mismatching deployment raises. Every private action, shielding included, waits on a clean sync. */
 export const DEPLOYMENT_MISMATCH = "DEPLOYMENT_MISMATCH";
+
+/** The sync error a placeholder pin raises before any service is asked. */
+export const NOT_DEPLOYED = "NOT_DEPLOYED";

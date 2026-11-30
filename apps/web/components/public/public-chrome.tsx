@@ -5,6 +5,7 @@ import { copy } from "@rooq/ui";
 import { PublicNav } from "./public-nav";
 import styles from "./public.module.css";
 import { BrandMark } from "./brand-mark";
+import { CHAIN_CONFIG } from "@/lib/env";
 
 /** `surface` pins the logo colours when the footer sits on a light block inside a dark page. */
 export function PublicFooter({ surface }: { surface?: "light" } = {}) {
@@ -12,7 +13,7 @@ export function PublicFooter({ surface }: { surface?: "light" } = {}) {
     <footer className={styles.footer}>
       <div className={styles.frame}>
         <div className={styles.disclosure}>
-          <p>Testnet only. Test tokens have no value. Rooq is not audited. Leverage can lose your entire margin. Deposits and withdrawals are visible on the public chain, and timing can give clues.</p>
+          <p>{CHAIN_CONFIG.name}. Leverage can lose your entire margin, and prices can move fast. Deposits and withdrawals are visible on the public chain.</p>
           <p className={styles.runsOn}>{copy.system.independent}</p>
         </div>
         <div className={styles.footerGrid}>

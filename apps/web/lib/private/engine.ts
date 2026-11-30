@@ -4,7 +4,7 @@ import {
 } from "@rooq/private-sdk";
 import type { Hex } from "viem";
 import { CHAIN_MISMATCH, ChainState, RelayRefused, ServiceDown } from "./chain-state";
-import { DEPLOYMENT_MISMATCH } from "./deployment-pin";
+import { DEPLOYMENT_MISMATCH, NOT_DEPLOYED } from "./deployment-pin";
 import { DepositReservations, reserveUnused, type DepositReservation, type ReceiptStatus } from "./deposit-reservations";
 import { Named } from "./named";
 import { decodeAddress } from "./address";
@@ -174,7 +174,7 @@ export class Engine {
       this.refreshClaims();
       this.settleWaiting();
     } catch (error) {
-      this.lastSyncError = error instanceof ServiceDown ? error.service === "rpc" ? "NETWORK_UNREACHABLE" : error.detail === "ROOT_MISMATCH" || error.detail === DEPLOYMENT_MISMATCH || error.detail === CHAIN_MISMATCH ? error.detail : `${error.service.toUpperCase()}_UNAVAILABLE` : "SYNC_FAILED";
+      this.lastSyncError = error instanceof ServiceDown ? error.service === "rpc" ? "NETWORK_UNREACHABLE" : error.detail === "ROOT_MISMATCH" || error.detail === DEPLOYMENT_MISMATCH || error.detail === CHAIN_MISMATCH || error.detail === NOT_DEPLOYED ? error.detail : `${error.service.toUpperCase()}_UNAVAILABLE` : "SYNC_FAILED";
       console.warn("rooq: sync failed", error);
       if (this.view) {
         this.view = { ...this.view, sync: { ...this.view.sync, error: this.lastSyncError }, health: { readApi: this.lastSyncError !== "READ_UNAVAILABLE", relayer: this.lastSyncError !== "RELAYER_UNAVAILABLE", rpc: this.lastSyncError !== "NETWORK_UNREACHABLE" } };

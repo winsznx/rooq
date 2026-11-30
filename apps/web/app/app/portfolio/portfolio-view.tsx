@@ -6,6 +6,7 @@ import { useAccount } from "wagmi";
 import { formatFixed, scaleFor } from "@rooq/sdk";
 import { copy } from "@rooq/ui";
 import { useAccountView } from "@/lib/account-view";
+import { NETWORK_COPY } from "@/lib/network-copy";
 import { collateral } from "@/lib/display";
 import { DepositDialog, WithdrawDialog } from "@/components/funds/funds-dialogs";
 import { PositionsTable } from "@/components/trade/positions";
@@ -33,7 +34,7 @@ export function PortfolioView() {
         {address ? <HideValuesToggle /> : null}
       </div>
 
-      {wrongChain ? <p className="notice" data-tone="warning">{copy.errors.wrongNetwork}</p> : null}
+      {wrongChain ? <p className="notice" data-tone="warning">{NETWORK_COPY.wrongNetwork}</p> : null}
 
       {view.status === "disconnected" ? (
         <StateBlock

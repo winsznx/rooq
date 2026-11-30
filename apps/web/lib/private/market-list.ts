@@ -1,6 +1,7 @@
 import { TESTNET_STOCK_TOKENS, type VerifiedAsset } from "@rooq/config";
 import { ENV } from "@/lib/env";
-import { PRIVATE_MARKET_BY_KEY, PRIVATE_POOL_BY_KEY } from "./markets";
+import { IS_ELYSIUM } from "@/lib/network";
+import { CRYPTO_PERPS, PRIVATE_MARKET_BY_KEY, PRIVATE_POOL_BY_KEY } from "./markets";
 import type { MarketView, PoolView, PrivateView } from "./types";
 
 /** One listed market: its private perps market, its private pool, and the identity every screen shows for it. */
@@ -15,13 +16,19 @@ export interface ListedMarket {
   readonly pool: PoolView | null;
 }
 
+/** Stock Tokens exist only on Robinhood Chain; local fixtures borrow their names. Elysium lists none. */
+const STOCK_TOKENS: readonly VerifiedAsset[] = IS_ELYSIUM ? [] : TESTNET_STOCK_TOKENS;
+
 function identity(key: string, label: string): Pick<ListedMarket, "symbol" | "name" | "logoUrl" | "assetClass" | "isTestFixture"> {
-  const asset = TESTNET_STOCK_TOKENS.find((a) => a.symbol === key);
-  const isTestFixture = ENV !== "testnet";
-  return { symbol: asset?.symbol ?? label, name: asset?.name ?? label, logoUrl: asset?.logo?.url ?? null, assetClass: isTestFixture ? "test-fixture" : (asset?.assetClass ?? "crypto"), isTestFixture };
+  const asset = STOCK_TOKENS.find((a) => a.symbol === key);
+  const crypto = CRYPTO_PERPS[key];
+  const isTestFixture = ENV !== "testnet" && !IS_ELYSIUM;
+  const name = asset?.name ?? crypto?.name ?? label;
+  const logoUrl = asset?.logo?.url ?? crypto?.logoUrl ?? null;
+  return { symbol: asset?.symbol ?? (crypto ? key : label), name, logoUrl, assetClass: isTestFixture ? "test-fixture" : (asset?.assetClass ?? "crypto"), isTestFixture };
 }
 
-export function listedMarkets(view: PrivateView): ListedMarket[] {
+export function listedMarkets(view: Pick<PrivateView, "markets" | "pools">): ListedMarket[] {
   const keys = new Set<string>([...PRIVATE_MARKET_BY_KEY.keys(), ...PRIVATE_POOL_BY_KEY.keys()]);
   const out: ListedMarket[] = [];
   for (const key of keys) {

@@ -3,16 +3,22 @@
  * backing expiry is 24 hours, so this is meant to be rerun daily.
  *
  *   LIVE_KEY=0x... BACKING_USDG=600 FILL_USD=300 node apps/web/scripts/post-backing.mjs
+ *   REC_CHAIN=elysium SHIELD=12000 ... backs the Elysium markets, shielding test USDC first when SHIELD is set.
  */
 import { startRecorder } from "./walkthrough/recorder.mjs";
 
-const API = "https://api.rooq.trade";
-const MARKETS = [
+const ELYSIUM = process.env.REC_CHAIN === "elysium";
+const API = ELYSIUM ? "https://elysium-api.rooq.trade" : "https://api.rooq.trade";
+const ONLY = new Set((process.env.ONLY ?? "").split(",").filter(Boolean));
+const ELYSIUM_MARKETS = ["BTC", "ETH", "PAXG", "HYPE", "SOL", "ZEC", "BNB", "AAVE", "TAO", "LTC", "VVV"].map((symbol, i) => ({ id: i + 1, symbol }));
+const MARKETS = ELYSIUM ? ELYSIUM_MARKETS : [
   { id: 1, symbol: "TSLA" },
   { id: 2, symbol: "AMZN" },
   { id: 3, symbol: "PLTR" },
   { id: 4, symbol: "NFLX" },
   { id: 5, symbol: "AMD" },
+  { id: 100, symbol: "BTC" },
+  { id: 101, symbol: "ETH" },
 ];
 const BACKING_USDG = process.env.BACKING_USDG ?? "600";
 const FILL_USD = Number(process.env.FILL_USD ?? 300);
@@ -24,7 +30,23 @@ const rec = await startRecorder(null, process.env.LIVE_KEY);
 const { page } = rec;
 try {
   await rec.openAccount();
-  for (const { id, symbol } of MARKETS) {
+  if (process.env.SHIELD) {
+    await rec.navigate("/app/portfolio");
+    await page.getByRole("button", { name: "Shield" }).first().click({ timeout: 60000 });
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Amount").fill(process.env.SHIELD);
+    await dialog.getByRole("button", { name: "Shield", exact: true }).click();
+    await dialog.getByText(/Shielded\. It enters/).waitFor({ timeout: 240000 });
+    console.log(`shielded ${process.env.SHIELD}`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(20000);
+  }
+  for (const { id, symbol } of MARKETS.filter((m) => ONLY.size === 0 || ONLY.has(m.symbol))) {
+    // Created markets (BTC, ETH) are listed ahead of creation; back only the ones the read API serves with a mark.
+    if (!(mark[id] > 0)) {
+      console.log(`skipped ${symbol}: market ${id} isn't live yet`);
+      continue;
+    }
     const largestFill = (FILL_USD / mark[id]).toFixed(4);
     const before = await rec.confirmedOps();
     await rec.navigate("/app/makers");

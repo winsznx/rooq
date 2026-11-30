@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { docsUrl } from "@rooq/config";
 import { ArticleShell, PublicPage } from "@/components/public/public-chrome";
 import { PRIVATE_READ_URL, PRIVATE_RELAYER_URL } from "@/lib/private/config";
+import { CHAIN_CONFIG } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Developers", description: "Build on Rooq: the private read API, relayer, SDK, contracts and proof circuits for stock token markets on Robinhood Chain testnet.", alternates: { canonical: "/developers" } };
+export const metadata: Metadata = { title: "Developers", description: `Build on Rooq: the private read API, relayer, SDK, contracts and proof circuits on ${CHAIN_CONFIG.name}.`, alternates: { canonical: "/developers" } };
 
 const READ_ROUTES: readonly [string, string][] = [
   ["GET /v1/sync", "How far the service has read the chain"],
@@ -51,7 +52,7 @@ function RouteTable({ rows }: { rows: readonly [string, string][] }) {
 export default function Developers() {
   return (
     <PublicPage>
-      <ArticleShell index={[{ id: "read-api", label: "Read API" }, { id: "relayer", label: "Relayer" }, { id: "sdk", label: "SDK" }]} source="Testnet only. Rooq has not been audited.">
+      <ArticleShell index={[{ id: "read-api", label: "Read API" }, { id: "relayer", label: "Relayer" }, { id: "sdk", label: "SDK" }]} source={`${CHAIN_CONFIG.name}.`}>
         <h1 className="t-page">Developers</h1>
         <p>
           Rooq&apos;s services return only public chain data and encrypted records. Your keys and proofs stay on the client. The full reference is on the docs site: <a href={docsUrl("api-and-sdk")}>API and SDK</a>.

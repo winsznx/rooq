@@ -1,6 +1,5 @@
 "use client";
 
-import { FAUCETS } from "@rooq/config";
 import { useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { erc20Abi, parseAbi, type Abi, type Hex } from "viem";
@@ -8,7 +7,7 @@ import { formatFixed, parseDecimal, toDecimalInput } from "@rooq/sdk";
 import { useTxRunner } from "@/lib/tx";
 import { privatePublicClient } from "@/lib/private/public-client";
 import { wallet, WalletError } from "@/lib/private/client";
-import { PRIVATE_DEPLOYMENT_PIN } from "@/lib/private/config";
+import { PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
 import type { BalanceView, PrivateView, TokenInfo } from "@/lib/private/types";
 import { Dialog } from "@/components/feedback/dialog";
 import { AmountField } from "@/components/funds/amount-field";
@@ -16,7 +15,8 @@ import { Segmented } from "@/components/primitives";
 import { TxProgress } from "@/components/feedback/tx-progress";
 import { WalletGate } from "@/components/wallet";
 import { Check, Copy } from "@/components/icons";
-import { amountText, Line, PV, styles, TokenLabel, tokenOf, useView, withAccount } from "./kit";
+import { amountText, Line, NOT_DEPLOYED_COPY, PV, styles, TokenLabel, tokenOf, useView, withAccount } from "./kit";
+import { FaucetNote, GetTestUsdc } from "./test-funds";
 
 const SHIELD_ABI = parseAbi(["function shield(address asset, uint256 amount, bytes32 inner) returns (uint256)"]);
 
@@ -55,6 +55,10 @@ function ShieldForm({ open, onOpenChange, view }: { open: boolean; onOpenChange:
   const go = async () => {
     if (!address || amount === null || amount <= 0n) return;
     setNote(null);
+    if (PRIVATE_NOT_DEPLOYED) {
+      setNote(NOT_DEPLOYED_COPY);
+      return;
+    }
     if (PRIVATE_DEPLOYMENT_PIN && view.pool.toLowerCase() !== PRIVATE_DEPLOYMENT_PIN.pool.toLowerCase()) {
       setNote("The private read service named a different Rooq contract than this site trusts, so shielding is blocked.");
       return;
@@ -90,9 +94,9 @@ function ShieldForm({ open, onOpenChange, view }: { open: boolean; onOpenChange:
       <div className={styles.stack}>
         <AssetSelect tokens={tokens} value={asset} onChange={setAsset} />
         <p className="t-small faint" style={{ margin: 0 }}>
-          Need test funds? Test ETH and Stock Tokens come from the <a href={FAUCETS.robinhood} target="_blank" rel="noreferrer">Robinhood Chain faucet</a>, USDG from the{" "}
-          <a href={FAUCETS.paxos} target="_blank" rel="noreferrer">Paxos faucet</a>.
+          <FaucetNote lead="shield" />
         </p>
+        <GetTestUsdc />
         <AmountField label="Amount" value={text} onChange={setText} decimals={t.decimals} unit={t.symbol} />
         <TxProgress steps={steps} />
         {note ? <p className="notice" role="status">{note}</p> : null}

@@ -1,3 +1,4 @@
+import { PUBLIC_CHAIN } from "./network";
 import { PV_URL } from "./pv-url";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8700/api/v1";
@@ -15,8 +16,11 @@ function origin(url: string): string {
   }
 }
 
+/** The build's own public chain only: an Elysium build never allows Robinhood Chain's RPC, nor the reverse. */
+const PUBLIC_CHAIN_ORIGINS: readonly string[] = [PUBLIC_CHAIN.rpcUrls[0] ?? "", PUBLIC_CHAIN.explorerUrl ?? ""];
+
 export function connectSources(isDev: boolean): string[] {
-  return ["'self'", origin(API), origin(RPC), origin(MAKER), origin(READ), origin(RELAYER), origin(PRIVATE_RPC), PV_URL ? origin(PV_URL) : "", "data:", "https://rpc.testnet.chain.robinhood.com", "https://explorer.testnet.chain.robinhood.com", isDev ? "ws://localhost:*" : ""].filter(Boolean);
+  return ["'self'", origin(API), origin(RPC), origin(MAKER), origin(READ), origin(RELAYER), origin(PRIVATE_RPC), PV_URL ? origin(PV_URL) : "", "data:", ...PUBLIC_CHAIN_ORIGINS, isDev ? "ws://localhost:*" : ""].filter(Boolean);
 }
 
 /** No third-party script origin may run near key handling, and only scripts this response nonces may start. */

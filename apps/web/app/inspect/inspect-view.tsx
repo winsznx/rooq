@@ -4,20 +4,22 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { InspectError, inspectTransaction, isTxHash, type InspectResult, type Party } from "@/lib/inspect/inspect";
+import { INSPECT_CHAIN, InspectError, inspectTransaction, isTxHash, type InspectResult, type Party } from "@/lib/inspect/inspect";
 import { addressUrl, txUrl } from "@/lib/env";
+import { IS_ELYSIUM } from "@/lib/network";
 import styles from "./inspect.module.css";
 
-const EXAMPLES = [
+/** Robinhood Chain testnet transactions. Elysium has none to show until it has traffic of its own. */
+const EXAMPLES: readonly { readonly label: string; readonly hash: string }[] = IS_ELYSIUM ? [] : [
   { label: "A Rooq swap", hash: "0x86a4421bae76f8e6cb5ec4ae3b9d7e96b1ed60bd8becc48dc3689072a22a9552" },
   { label: "A Rooq perp close", hash: "0x1d1907cc4ebdc6d77a9d25f337c51a0cb5d6d4c0c78bf1273dedd4967975a538" },
   { label: "A Rooq deposit", hash: "0x1f8ce1f24500bc557f9336559471fa3b31d9696f8f39597fb37fdfb0b21db3ff" },
   { label: "A public swap on another app", hash: "0x9c2df19984b4e36a71401026b29ff697759e15dfca331a8243390c64b0d8d0f7" },
-] as const;
+];
 
 const ERROR_TEXT: Record<InspectError["reason"], string> = {
   BAD_HASH: "That isn't a transaction hash. It should start with 0x and have 64 more characters.",
-  NOT_FOUND: "No transaction with that hash on Robinhood Chain testnet. Check the network and the hash.",
+  NOT_FOUND: `No transaction with that hash on ${INSPECT_CHAIN.name}. Check the network and the hash.`,
   RPC_FAILED: "Couldn't reach the testnet RPC. Try again in a moment.",
 };
 
@@ -90,7 +92,7 @@ function PublicResult({ r }: { r: InspectResult }) {
         )}
         <p className={styles.note}>Anyone can read the amounts and wallets above, and follow those wallets to everything else they&apos;ve done.</p>
       </section>
-      <p className="muted">On Rooq, a private swap shows only that a pool changed. <Link href={`/inspect?tx=${EXAMPLES[0].hash}`}>Compare a Rooq swap</Link>.</p>
+      {EXAMPLES[0] ? <p className="muted">On Rooq, a private swap shows only that a pool changed. <Link href={`/inspect?tx=${EXAMPLES[0].hash}`}>Compare a Rooq swap</Link>.</p> : null}
     </div>
   );
 }
@@ -133,15 +135,17 @@ export function InspectView() {
         </label>
         <button type="submit" className="btn btn-primary btn-lg" disabled={!isTxHash(draft)}>Inspect</button>
       </form>
-      <div className={styles.examples}>
-        <span className="muted t-small">Try one:</span>
-        {EXAMPLES.map((ex) => (
-          <button key={ex.hash} type="button" className="btn btn-sm" onClick={() => open(ex.hash)} aria-pressed={active === ex.hash}>{ex.label}</button>
-        ))}
-      </div>
+      {EXAMPLES.length > 0 ? (
+        <div className={styles.examples}>
+          <span className="muted t-small">Try one:</span>
+          {EXAMPLES.map((ex) => (
+            <button key={ex.hash} type="button" className="btn btn-sm" onClick={() => open(ex.hash)} aria-pressed={active === ex.hash}>{ex.label}</button>
+          ))}
+        </div>
+      ) : null}
 
       {active && !isTxHash(active) ? <p className="notice" data-tone="negative">{ERROR_TEXT.BAD_HASH}</p> : null}
-      {query.isFetching && !query.data ? <p className="muted">Reading the transaction from Robinhood Chain testnet…</p> : null}
+      {query.isFetching && !query.data ? <p className="muted">{`Reading the transaction from ${INSPECT_CHAIN.name}…`}</p> : null}
       {error ? <p className="notice" data-tone="negative">{error}</p> : null}
       {query.data ? (
         <div className="stack" style={{ "--gap": "20px" } as React.CSSProperties}>
@@ -149,7 +153,7 @@ export function InspectView() {
           {query.data.rooq ? <RooqResult r={query.data} rooq={query.data.rooq} /> : <PublicResult r={query.data} />}
         </div>
       ) : null}
-      <p className="muted t-small">Reads public data from Robinhood Chain testnet in your browser. Nothing you paste is sent to Rooq.</p>
+      <p className="muted t-small">{`Reads public data from ${INSPECT_CHAIN.name} in your browser. Nothing you paste is sent to Rooq.`}</p>
     </div>
   );
 }
