@@ -430,6 +430,11 @@ svg {
   border-radius: 999px;
   background: var(--rq-surface-raised);
 }
+.seg-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  border-radius: 18px;
+}
 .seg button,
 .seg a,
 .seg .seg-off {

@@ -6,7 +6,7 @@
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (min-width: 980px) { .split { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 400px); } }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.card { border: 1px solid var(--rq-line); border-radius: var(--rq-radius-large); background: var(--rq-surface); padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.card { border: 1px solid var(--rq-line); border-radius: var(--rq-radius-large); background: var(--rq-surface); padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .cardHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cardTitle { margin: 0; font-size: 14px; font-weight: 600; }
 .stack { display: grid; gap: 10px; }
