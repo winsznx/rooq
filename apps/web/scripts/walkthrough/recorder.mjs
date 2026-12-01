@@ -8,17 +8,20 @@ import { chromium } from "/Users/mac/rooq/e2e/node_modules/@playwright/test/inde
 import { createPublicClient, createWalletClient, defineChain, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-const RPC = "https://rpc.testnet.chain.robinhood.com";
-export const BASE = "https://rooq.trade";
+// REC_CHAIN=elysium drives elysium.rooq.trade on Elysium testnet; unset, the Robinhood Chain testnet site as before.
+const ELYSIUM = process.env.REC_CHAIN === "elysium";
+const RPC = ELYSIUM ? "https://testnet-rpc.elysium.kinetiq.xyz" : "https://rpc.testnet.chain.robinhood.com";
+const CHAIN_ID = ELYSIUM ? 99801 : 46630;
+export const BASE = ELYSIUM ? "https://elysium.rooq.trade" : "https://rooq.trade";
 
 /** Pass `out = null` to drive the site without capturing, for operations that don't need footage. */
 export async function startRecorder(out, key) {
   if (out) mkdirSync(`${out}/frames`, { recursive: true });
-  const chain = defineChain({ id: 46630, name: "Robinhood Chain testnet", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } });
+  const chain = defineChain({ id: CHAIN_ID, name: ELYSIUM ? "Elysium testnet" : "Robinhood Chain testnet", nativeCurrency: ELYSIUM ? { name: "HYPE", symbol: "HYPE", decimals: 18 } : { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } });
   const account = privateKeyToAccount(key);
   const client = createPublicClient({ chain, transport: http(RPC) });
   const wallet = createWalletClient({ account, chain, transport: http(RPC) });
-  const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=2"] });
+  const browser = await chromium.launch({ headless: true, channel: process.env.PW_CHANNEL || undefined, args: ["--force-device-scale-factor=2"] });
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
   // Like a real wallet, accounts stay hidden until the page asks for access, so a fresh visit starts disconnected.
   let granted = false;
@@ -29,7 +32,7 @@ export async function startRecorder(out, key) {
         return [account.address];
       }
       if (method === "eth_accounts") return granted ? [account.address] : [];
-      if (method === "eth_chainId") return "0xb626";
+      if (method === "eth_chainId") return `0x${CHAIN_ID.toString(16)}`;
       if (method === "wallet_requestPermissions") {
         granted = true;
         return [{ parentCapability: "eth_accounts" }];
@@ -59,6 +62,18 @@ export async function startRecorder(out, key) {
   if (out) await cdp.send("Page.startScreencast", { format: "jpeg", quality: 96, maxWidth: 3840, maxHeight: 2160, everyNthFrame: 1 });
   const t0 = Date.now();
   const marks = {};
+  /** A network blip on the recording machine shouldn't end a take: retry the page load a few times. */
+  const load = async (url, options) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await page.goto(url, options);
+      } catch (error) {
+        if (attempt >= 4 || !/net::ERR_/.test(String(error))) throw error;
+        console.log(`   load retry ${attempt}: ${String(error).slice(0, 120)}`);
+        await page.waitForTimeout(5000);
+      }
+    }
+  };
 
   return {
     page,
@@ -67,8 +82,10 @@ export async function startRecorder(out, key) {
       console.log(`${name} ${marks[name].toFixed(2)}`);
     },
     async navigate(path) {
+      const target = `**${path.split("?")[0]}**`;
       await page.evaluate((p) => window.next.router.push(p), path);
-      await page.waitForURL(`**${path.split("?")[0]}**`, { timeout: 60000 });
+      if (await page.waitForURL(target, { timeout: 45000 }).then(() => true, () => false)) return;
+      await load(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 180000 });
     },
     /** Connects and signs in the inline account sheet, then waits for it to close. */
     async signIn({ pause = 0 } = {}) {
@@ -87,7 +104,16 @@ export async function startRecorder(out, key) {
     },
     /** Opens the private account from the overview, off camera time that the edit cuts. */
     async openAccount() {
-      await page.goto(`${BASE}/app`, { waitUntil: "domcontentloaded", timeout: 180000 });
+      if (ELYSIUM) {
+        // The Elysium overview opens with a connect prompt; the Shield button asks for the account on every build.
+        await load(`${BASE}/app/portfolio`, { waitUntil: "commit", timeout: 180000 });
+        await page.getByRole("button", { name: "Shield" }).first().click({ timeout: 180000 });
+        await this.signIn();
+        await page.waitForTimeout(2000);
+        await page.keyboard.press("Escape");
+        return;
+      }
+      await load(`${BASE}/app`, { waitUntil: "domcontentloaded", timeout: 180000 });
       await page.getByRole("button", { name: "Open account to show it" }).click({ timeout: 120000 });
       await this.signIn();
       await page.waitForTimeout(2000);

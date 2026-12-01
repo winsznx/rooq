@@ -2,7 +2,7 @@ Rooq's services only return public chain data and encrypted records. Your keys a
 
 ## Read API
 
-The read API holds no keys and keeps no per-client state. It's a way to fetch public chain data, and you can rebuild everything it serves from the chain yourself. The base URL is `https://api.rooq.trade`, and the paths below are relative to it.
+The read API holds no keys and keeps no per-client state. It's a way to fetch public chain data, and you can rebuild everything it serves from the chain yourself. The base URL is `https://api.rooq.trade`, and the paths below are relative to it. The Elysium testnet deployment has its own read API and relayer at `https://elysium-api.rooq.trade`, with the same paths.
 
 | Route | What it returns |
 | --- | --- |
@@ -141,4 +141,4 @@ const notes = scanCreated(keys, deploymentId, createdEvents);
 - Treat a submitted proof as unconfirmed until it's included in a block.
 - Never fall back to a public transaction if proving fails.
 
-Rooq has not been audited, and everything here runs on testnet.
+Everything here runs on Robinhood Chain testnet.

@@ -24,7 +24,7 @@ Higher leverage means less margin for the same size and a liquidation price clos
 
 ### Numbers on testnet
 
-These apply to the five testnet markets (TSLA, AMZN, PLTR, NFLX and AMD), and come from tier B of the testnet risk settings. Always check the ticket.
+These apply to the Stock Token markets on Robinhood Chain testnet (TSLA, AMZN, PLTR, NFLX and AMD), and come from tier B of the testnet risk settings. Elysium's markets have their own numbers, listed on [Rooq on Elysium](/elysium#markets). Always check the ticket.
 
 | Setting | Value |
 | --- | --- |

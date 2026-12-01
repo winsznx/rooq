@@ -26,7 +26,7 @@ Each market's funding index is public, so anyone can see the balance of longs an
 
 ## Fees on perps
 
-The taker pays a fee on the fill's value when opening, reducing and closing. The rate is set per market at deployment. It's 0.06% on the five testnet markets.
+The taker pays a fee on the fill's value when opening, reducing and closing. The rate is set per market at deployment. It's 0.06% on the Stock Token markets on Robinhood Chain testnet and on every Elysium market.
 
 - Fees go to a fee address fixed at deployment, as a private note, so per-trade fee amounts aren't public.
 - On a close or reduce, the fee is capped by what you have left, so a fee can never stop you from closing.

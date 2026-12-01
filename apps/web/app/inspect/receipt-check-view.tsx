@@ -3,6 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { checkReceipts, receiptsIn, type CheckedReceipt } from "@/lib/inspect/receipt-check";
+import { PUBLIC_CHAIN } from "@/lib/network";
 import styles from "./inspect.module.css";
 
 const FAILURE_TEXT: Record<Exclude<CheckedReceipt, { ok: true }>["reason"], string> = {
@@ -60,7 +61,7 @@ export function ReceiptCheckView() {
           <button type="submit" className="btn btn-primary" disabled={text.trim() === "" || check.isPending}>{check.isPending ? "Checking…" : "Check receipt"}</button>
         </div>
       </form>
-      {check.error ? <p className="notice" data-tone="negative">Couldn&apos;t reach Robinhood Chain testnet. Try again in a moment.</p> : null}
+      {check.error ? <p className="notice" data-tone="negative">{`Couldn't reach ${PUBLIC_CHAIN.name}. Try again in a moment.`}</p> : null}
       {check.data === null ? <p className="notice" data-tone="negative">{FAILURE_TEXT.MALFORMED}</p> : null}
       {check.data ? (
         <ul className="stack" style={{ "--gap": "12px", listStyle: "none", padding: 0, margin: 0 } as React.CSSProperties} data-testid="receipt-results">

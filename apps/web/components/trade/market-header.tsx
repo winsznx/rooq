@@ -8,6 +8,7 @@ import { fundingPerHour, price } from "@/lib/display";
 import { TRANSITION } from "@/lib/motion";
 import { toggleWatchlist, useWatchlist } from "@/lib/preferences";
 import type { ListedMarket } from "@/lib/private/market-list";
+import { SPOT_ENABLED } from "@/lib/private/markets";
 import { AssetEmblem, PerpStatusPill, SpotStatusPill, TestTag } from "../primitives";
 import { ChevronDown, Star } from "../icons";
 import { useShell } from "../shell/app-shell";
@@ -42,7 +43,7 @@ export function MarketHeader({ m, mode, factsOpen, onToggleFacts }: { m: ListedM
 
       <LayoutGroup id="trade-mode">
         <nav className="seg" aria-label="Trading mode">
-          {m.pool ? (
+          {!SPOT_ENABLED ? null : m.pool ? (
             <Link href={`/app/trade/${m.key}?mode=spot`} aria-current={!perps ? "page" : undefined} replace scroll={false}>
               {copy.spot.tab}
               {!perps ? <motion.span layoutId="selection-fill" className="seg-fill" aria-hidden transition={TRANSITION.select} /> : null}

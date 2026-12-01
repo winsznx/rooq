@@ -5,9 +5,11 @@ import type { Hex } from "viem";
 import { formatFixed } from "@rooq/sdk";
 import { HideValuesToggle } from "@/components/account/summary";
 import { AssetEmblem, Skeleton } from "@/components/primitives";
+import { CHAIN_CONFIG } from "@/lib/env";
 import { useHideValues } from "@/lib/preferences";
 import { marketArtwork, tokenArtwork } from "@/lib/private/assets";
 import { ensureAccount, usePrivate } from "@/lib/private/client";
+import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
 import type { MarketView, OpIcon, PrivateView, TokenInfo } from "@/lib/private/types";
 import styles from "./private.module.css";
 
@@ -95,6 +97,7 @@ export const withAccount = (action: () => void | Promise<void>) => {
 export function PrivateUnavailable() {
   const { offline } = usePrivate();
   if (!offline) return <Skeleton width="60%" height={16} />;
+  if (offline === NOT_DEPLOYED) return <p className="notice" role="status">{NOT_DEPLOYED_COPY}</p>;
   return <p className="notice" data-tone="warning" role="alert">The private services can&apos;t be reached, so this can&apos;t be shown right now. Nothing falls back to a public path.</p>;
 }
 
@@ -152,7 +155,11 @@ const SYNC_COPY: Record<string, string> = {
   CHAIN_MISMATCH: "The read service served data the chain doesn't have",
   DEPLOYMENT_MISMATCH: "The read service named different Rooq contracts than this site trusts",
   SYNC_FAILED: "This wallet couldn't update",
+  [NOT_DEPLOYED]: `Rooq isn't deployed on ${CHAIN_CONFIG.name} yet`,
 };
+
+/** Shown in place of market data while this build's deployment pin is still zero. */
+export const NOT_DEPLOYED_COPY = `Rooq isn't deployed on ${CHAIN_CONFIG.name} yet. Markets, balances and trading open once the contracts are live.`;
 
 /** Accepted root, block and freshness (DATA-02). A failed refresh keeps the last values but says they are stale. */
 export function SyncBadge() {

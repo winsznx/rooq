@@ -1,6 +1,6 @@
 ## What you need
 
-You need a browser wallet, some test ETH for gas, and test tokens to trade. Everything here is on Robinhood Chain testnet, chain ID 46630.
+You need a browser wallet, some test ETH for gas, and test tokens to trade. The steps below are for Robinhood Chain testnet, chain ID 46630. On Elysium the account and shielding steps are the same, but gas and test funds come from elsewhere: see [Rooq on Elysium](/elysium#getting-started-on-elysium).
 
 ## 1. Connect your wallet
 
@@ -10,7 +10,7 @@ Connecting your wallet doesn't publish anything. Nothing on the chain links your
 
 ## 2. Get test funds
 
-Test funds have no value. You get them from public faucets.
+You get test funds from public faucets.
 
 - **Test ETH** pays for gas on your public transactions. Get it from the [Robinhood Chain faucet](https://faucet.testnet.chain.robinhood.com).
 - **USDG** is the token used for margin and spot trades. Get it from the [Paxos faucet](https://faucet.paxos.com): pick Robinhood Chain testnet and paste your wallet address.

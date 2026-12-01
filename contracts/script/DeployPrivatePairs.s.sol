@@ -58,10 +58,11 @@ interface IDeployedRegistry {
 ///   local (31337):   deploys labelled test tokens. Without TIMELOCK it stands up an explicit local stand-in: a zero-delay
 ///                    timelock run by the deployer, which also plays both Safes. PRIVACY_HEARTBEAT overrides the one-hour
 ///                    feed heartbeat for runs that warp.
-///   testnet (46630): PRIVACY_ASSET is the canonical collateral and PRIVACY_SPOT_TOKENS the tokens with a pool against it.
-///                    PRIVACY_PERP_TOKENS, PRIVACY_PERP_SYMBOLS and PRIVACY_PERP_PRICES_8 list one perps market each, on tier B
-///                    of config/risk-testnet.json. Each has its own single-operator TEST relay feed (blocker 2 in
-///                    IMPLEMENTATION_STATUS.md), handed to PRIVACY_RELAY_OPERATOR after its start price is written.
+///   testnet (46630, 99801): PRIVACY_ASSET is the collateral and PRIVACY_SPOT_TOKENS the tokens with a pool against it
+///                    (optional; Elysium 99801 opens perps-only). PRIVACY_PERP_TOKENS, PRIVACY_PERP_SYMBOLS and
+///                    PRIVACY_PERP_PRICES_8 list one perps market each, on tier B of config/risk-testnet.json unless
+///                    PRIVACY_PERP_TIERS names one tier per market. Each has its own single-operator TEST relay feed (blocker 2
+///                    in IMPLEMENTATION_STATUS.md), handed to PRIVACY_RELAY_OPERATOR after its start price is written.
 /// @dev PrivatePairs compiles via IR (foundry.toml) and anything importing it joins that compilation, which the generated
 ///      verifiers do not survive. So this script imports the verifiers and deploys PrivatePairs, PrivateSpot, PrivateMarkets and
 ///      ModuleRegistry from their artifacts, encoding constructor arguments against the mirror structs below. The verifiers are
@@ -111,8 +112,6 @@ contract DeployPrivatePairs is Script {
     uint256 internal constant SPOT_PROTOCOL_BPS = 0;
     /// @dev spec-pairs.md open question 3: tier B close spread cap, also used for the local tier.
     uint256 internal constant LOCAL_CLOSE_SPREAD_BPS = 50;
-    /// @dev Tier B in config/risk-testnet.json. Checked by name when it is read.
-    uint256 internal constant TESTNET_PERP_TIER = 1;
     /// @dev ADR-005. Closes and opens pause once the reference source has been quiet this long (audit #22).
     uint32 internal constant PERP_HEARTBEAT = 1 hours;
     uint256 internal constant MODULE_DELAY = 14 days;
@@ -181,7 +180,7 @@ contract DeployPrivatePairs is Script {
 
     /// @dev Everything `run` creates before custody, in the same order, so `predictCustody` sees the same deployer nonce.
     function _prepare() internal {
-        require(block.chainid == 31337 || block.chainid == 46630, "unsupported chain");
+        require(block.chainid == 31337 || block.chainid == 46630 || block.chainid == 99801, "unsupported chain");
         local = block.chainid == 31337;
         deployer = vm.addr(vm.envUint("DEPLOYER_PRIVATE_KEY"));
         heartbeat = local ? uint32(vm.envOr("PRIVACY_HEARTBEAT", uint256(PERP_HEARTBEAT))) : PERP_HEARTBEAT;
@@ -266,7 +265,8 @@ contract DeployPrivatePairs is Script {
             spotTokens.push(address(new MockERC20("Test Stock B (local fixture)", "tSTKB", 18, type(uint128).max)));
         } else {
             asset = vm.envAddress("PRIVACY_ASSET");
-            address[] memory t = vm.envAddress("PRIVACY_SPOT_TOKENS", ",");
+            // Optional: a perps-only deployment (Elysium testnet) opens with no spot pools.
+            address[] memory t = vm.envOr("PRIVACY_SPOT_TOKENS", ",", new address[](0));
             for (uint256 i; i < t.length; i++) spotTokens.push(t[i]);
         }
     }
@@ -307,10 +307,10 @@ contract DeployPrivatePairs is Script {
         uint256[] memory prices = vm.envUint("PRIVACY_PERP_PRICES_8", ",");
         require(tokens.length == symbols.length && tokens.length == prices.length && tokens.length >= 2, "perp market lists differ");
         string memory risk = _riskConfig();
-        require(keccak256(bytes(vm.parseJsonString(risk, string.concat(_tierPath(TESTNET_PERP_TIER), ".name")))) == keccak256("B"), "tier index is not B");
-        Tier memory tier = _tierAt(risk, TESTNET_PERP_TIER);
-        _requireWithinGlobalBounds(risk, tier);
+        string[] memory tierNames = _perpTierNames(tokens.length);
         for (uint256 i; i < tokens.length; i++) {
+            Tier memory tier = _tierAt(risk, _tierIndex(risk, tierNames[i]));
+            _requireWithinGlobalBounds(risk, tier);
             _requirePairSizeFits(tier, prices[i], symbols[i]);
             bytes32 feedId = keccak256(bytes(string.concat("ROOQ:private-v1:", symbols[i], "/USD")));
             MockPriceFeed f = _testnetFeed(string.concat("TEST relay ", symbols[i], " / USD"), prices[i], feedId, tokens[i]);
@@ -470,6 +470,24 @@ contract DeployPrivatePairs is Script {
         require(t.maxPairSize != 0 && t.maxPairSize <= vm.parseJsonUint(json, ".globalBounds.maxPairSize"), "pair size outside global bound");
     }
 
+    /// @dev PRIVACY_PERP_TIERS names a tier of config/risk-testnet.json per market (e.g. "A,A,B"). Unset, every market is on
+    ///      tier B, as the 46630 deploys were.
+    function _perpTierNames(uint256 count) internal view returns (string[] memory names) {
+        string[] memory fallbackNames = new string[](count);
+        for (uint256 i; i < count; i++) fallbackNames[i] = "B";
+        names = vm.envOr("PRIVACY_PERP_TIERS", ",", fallbackNames);
+        require(names.length == count, "PRIVACY_PERP_TIERS must name one tier per perps market");
+    }
+
+    /// @dev The tier's position in the file, found by name so a reordered file can't move a market to another tier.
+    function _tierIndex(string memory json, string memory name) internal view returns (uint256) {
+        uint256 count = vm.envUint("PRIVACY_TIER_COUNT");
+        for (uint256 i; i < count; i++) {
+            if (keccak256(bytes(vm.parseJsonString(json, string.concat(_tierPath(i), ".name")))) == keccak256(bytes(name))) return i;
+        }
+        revert(string.concat("no risk tier named ", name));
+    }
+
     /// @dev Every unfolded open counts at the maximum pair size against the OI cap (spec-pairs #7), so a pair worth more than a
     ///      tenth of the cap at the start price would let ten pending opens fill the market.
     function _requirePairSizeFits(Tier memory t, uint256 price8, string memory symbol) internal pure {
@@ -502,16 +520,18 @@ contract DeployPrivatePairs is Script {
     }
 
     /// @dev Key:id pairs. Pool i + 1 pairs the collateral with spot token i, so a pool id is found by token, never by position.
+    ///      A perps market whose token has no spot pool is left out of the pool map.
     function _keyMap(bool pools) internal view returns (string memory map) {
         for (uint256 i; i < perpSymbols.length; i++) {
             uint256 id = pools ? _poolOf(perpTokens[i]) : perpMarketIds[i];
-            map = string.concat(map, i == 0 ? "" : ",", perpSymbols[i], ":", vm.toString(id));
+            if (id == 0) continue;
+            map = string.concat(map, bytes(map).length == 0 ? "" : ",", perpSymbols[i], ":", vm.toString(id));
         }
     }
 
     function _poolOf(address token) internal view returns (uint256) {
         for (uint256 i; i < spotTokens.length; i++) if (spotTokens[i] == token) return i + 1;
-        revert("perp token has no spot pool");
+        return 0;
     }
 
     function _writeOutput(address pool, address spot, address marketsModule, address registry) internal {

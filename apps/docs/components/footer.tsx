@@ -8,7 +8,7 @@ export function Footer() {
   const year = new Date().getUTCFullYear();
   return (
     <footer className={styles.footer}>
-      <p className={styles.footerNotice}>Testnet only. Test tokens have no value. Rooq has not been audited. Leverage can lose your entire margin. Trading privately still has limits.</p>
+      <p className={styles.footerNotice}>Robinhood Chain testnet. Leverage can lose your entire margin, and prices can move fast. Trading privately still has limits.</p>
       <nav aria-label="Footer" className={styles.footerLinks}>
         <a href={APP_URL}>Open Rooq</a>
         <Link href="/risks">Risks</Link>

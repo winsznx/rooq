@@ -8,10 +8,10 @@ export const metadata: Metadata = { title: "Learn", description: "Learn how priv
 export default function Learn() {
   return (
     <PublicPage>
-      <ArticleShell index={[{ id: "swap", label: "Swapping" }, { id: "collateral", label: "Collateral and margin" }, { id: "leverage", label: "Leverage" }, { id: "funding", label: "Funding" }, { id: "liquidation", label: "Liquidation" }]} source="Testnet only. Test tokens have no value.">
+      <ArticleShell index={[{ id: "swap", label: "Swapping" }, { id: "collateral", label: "Collateral and margin" }, { id: "leverage", label: "Leverage" }, { id: "funding", label: "Funding" }, { id: "liquidation", label: "Liquidation" }]} source="Robinhood Chain testnet.">
         <h1 className="t-page">Spot, margin and leverage</h1>
         <p>
-          Short guides to the terms you will see on Rooq. None of this is financial advice. Test tokens have no value. The <a href={docsUrl("risks")}>risks page</a> has the full list of what can go wrong.
+          Short guides to the terms you will see on Rooq. None of this is financial advice. The <a href={docsUrl("risks")}>risks page</a> has the full list of what can go wrong.
         </p>
 
         <h2 id="swap" className="t-section">Swapping</h2>

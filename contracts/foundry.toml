@@ -20,6 +20,7 @@ fs_permissions = [
   { access = "read", path = "./test/vectors" },
   { access = "read", path = "../config" },
   { access = "read", path = "../zk/circuits/keys" },
+  { access = "read", path = "./script/safe-v141" },
   { access = "read-write", path = "./deployments" },
 ]
 remappings = [

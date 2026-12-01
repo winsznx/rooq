@@ -1,8 +1,8 @@
 Read this before you trade. Rooq is testnet software and it can fail in ways that matter.
 
-## Testnet and unaudited
+## Testnet and security
 
-Rooq runs on Robinhood Chain testnet. Test tokens have no value and can't be turned into money. Rooq has not been audited. The contracts, circuits and services may have bugs that lose funds or expose private data. Don't use anything on Rooq that you care about.
+Rooq runs on Robinhood Chain testnet, with test tokens from public faucets. Rooq has completed two internal security audits, and every finding was fixed or published. More audits come before mainnet. Like any software, the contracts, circuits and services can still have bugs.
 
 ## Trading risks
 

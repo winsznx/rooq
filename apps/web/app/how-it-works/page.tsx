@@ -3,13 +3,14 @@ import Link from "next/link";
 import { docsUrl } from "@rooq/config";
 import { copy } from "@rooq/ui";
 import { ArticleShell, PublicPage } from "@/components/public/public-chrome";
+import { CHAIN_CONFIG } from "@/lib/env";
 
-export const metadata: Metadata = { title: "How it works", description: "How Rooq keeps balances and positions private with encrypted notes and zero-knowledge proofs on Robinhood Chain.", alternates: { canonical: "/how-it-works" } };
+export const metadata: Metadata = { title: "How it works", description: `How Rooq keeps balances and positions private with encrypted notes and zero-knowledge proofs on ${CHAIN_CONFIG.name}.`, alternates: { canonical: "/how-it-works" } };
 
 export default function HowItWorks() {
   return (
     <PublicPage>
-      <ArticleShell index={[{ id: "pick-a-market", label: "Pick a market" }, { id: "choose-spot-or-perps", label: "Choose spot or perps" }, { id: "review-the-numbers", label: "Review the numbers" }, { id: "prove-and-lock", label: "Prove and lock" }, { id: "a-2x-example", label: "A 2x example" }, { id: "fees-and-risk-terms", label: "Fees and risk terms" }, { id: "what-others-can-see", label: "What others can see" }]} source="Testnet only. Test tokens have no value.">
+      <ArticleShell index={[{ id: "pick-a-market", label: "Pick a market" }, { id: "choose-spot-or-perps", label: "Choose spot or perps" }, { id: "review-the-numbers", label: "Review the numbers" }, { id: "prove-and-lock", label: "Prove and lock" }, { id: "a-2x-example", label: "A 2x example" }, { id: "fees-and-risk-terms", label: "Fees and risk terms" }, { id: "what-others-can-see", label: "What others can see" }]} source="Robinhood Chain testnet.">
         <h1 className="t-page">How Rooq works</h1>
         <p>Every Rooq market lets you do one of two different things with the same asset. You can own it, or you can take a position on its price. Both are private by default, and the page shows each one side by side so you can see which one you are doing before you confirm.</p>
 

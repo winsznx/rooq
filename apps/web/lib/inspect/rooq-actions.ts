@@ -1,18 +1,39 @@
 import type { Address } from "viem";
+import { IS_ELYSIUM } from "@/lib/network";
+import { ELYSIUM_MODULES, ELYSIUM_PRIVATE_DEPLOYMENT } from "@/lib/private/deployment-pin";
+
+type ContractList = Readonly<Record<string, { readonly name: string; readonly address: Address }>>;
 
 /**
  * Rooq's testnet contracts and what each action reveals. Addresses come from contracts/deployments/privacy-46630.json,
- * selectors from the compiled ABIs, and the privacy wording from the docs' "who sees" tables.
+ * selectors from the compiled ABIs (the first deployment and the M36 redeploy both listed, so older transactions still
+ * read correctly), and the privacy wording from the docs' "who sees" tables.
  */
-export const ROOQ_CONTRACTS: Readonly<Record<string, { readonly name: string; readonly address: Address }>> = {
+const ROBINHOOD_CONTRACTS: ContractList = {
   pool: { name: "PrivatePairs", address: "0x6b3dEA9d7C3FaCbFd8Eb78c101f0C0fF45648DF5" },
   spot: { name: "PrivateSpot", address: "0x0F792918dC1949de932AC11446fba82beBa32404" },
   markets: { name: "PrivateMarkets", address: "0xDCec34FAECaFC1A988b8854521DaBBb1E40bC4af" },
   oracle: { name: "OracleAdapter", address: "0x696949Bd13565f3A8364543D6bC8aCfF1e928c79" },
+  poolM36: { name: "PrivatePairs", address: "0x4285fb6228ddE782782086f241f8Aa89fDDFb364" },
+  spotM36: { name: "PrivateSpot", address: "0x46Ab17E4ce4065995a726441Ff9385EeE8606309" },
+  marketsM36: { name: "PrivateMarkets", address: "0x05185D5fF8A4aBec801CCb7e10D03054cD291AB6" },
+  oracleM36: { name: "OracleAdapter", address: "0x938218c1637B7A7c587E9d4F4FF370502b233DF0" },
 };
 
+/** Elysium's contracts come from its deployment pin, so the list fills the moment the pin does. */
+const ELYSIUM_CONTRACTS: ContractList = Object.fromEntries(
+  Object.entries({
+    pool: { name: "PrivatePairs", address: ELYSIUM_PRIVATE_DEPLOYMENT.pool },
+    spot: { name: "PrivateSpot", address: ELYSIUM_PRIVATE_DEPLOYMENT.spot },
+    markets: { name: "PrivateMarkets", address: ELYSIUM_MODULES.markets },
+    oracle: { name: "OracleAdapter", address: ELYSIUM_MODULES.oracle },
+  }).filter(([, c]) => BigInt(c.address) !== 0n),
+);
+
+export const ROOQ_CONTRACTS: ContractList = IS_ELYSIUM ? ELYSIUM_CONTRACTS : ROBINHOOD_CONTRACTS;
+
 /** Rooq's own public service wallets. Naming them is honest: they're operators, not users. */
-export const ROOQ_OPERATORS: Readonly<Record<string, string>> = {
+const ROBINHOOD_OPERATORS: Readonly<Record<string, string>> = {
   "0xe5dad32cdc950367cf5db2d0aae01f3079d8a017": "Rooq relayer",
   "0x0ec52416cd54be1dced168a1029004fc631e0ff5": "Rooq coordinator",
   "0x77328e4b426917b80ad1b529610884b14c736c1f": "Rooq queue",
@@ -21,6 +42,9 @@ export const ROOQ_OPERATORS: Readonly<Record<string, string>> = {
   "0x109204c94872210cc9d666a284ba4069c6de2e55": "Rooq price relay",
   "0xc1207e46f4f5322033685131a0e2640f2d3324da": "Rooq deployer",
 };
+
+/** Elysium's services sign with the same keys as Robinhood Chain's, so the same wallets are named on both. */
+export const ROOQ_OPERATORS: Readonly<Record<string, string>> = ROBINHOOD_OPERATORS;
 
 export interface ActionFacts {
   readonly label: string;
@@ -107,6 +131,26 @@ export const ROOQ_ACTIONS: Readonly<Record<string, ActionFacts>> = {
   },
   "0xda3203cb": { ...PRIVATE_TRADE, label: "Shortfall claim redeemed" },
 };
+
+/** The M36 redeploy changed the record layouts, which renamed or re-typed most actions. Same facts, new selectors. */
+const M36_ACTIONS: Readonly<Record<string, string>> = {
+  "0x36cd45a1": "0x13a40c37",
+  "0xa67bd1a4": "0x71bea4e8",
+  "0x0a2111ba": "0x58ec4141",
+  "0xfb5f402c": "0xcceeb662",
+  "0x28566ef2": "0x6574448d",
+  "0x9d912ef1": "0xa3d8aa73",
+  "0x14d6b72e": "0xe1119e9d",
+  "0xe5fe3e12": "0x4e47c1de",
+  "0x601bb28c": "0x5925ea8a",
+  "0x182a9862": "0x6057e0eb",
+  "0x6383c033": "0xda3203cb",
+};
+
+export function actionFor(selector: string): ActionFacts | undefined {
+  const s = selector.toLowerCase();
+  return ROOQ_ACTIONS[s] ?? ROOQ_ACTIONS[M36_ACTIONS[s] ?? ""];
+}
 
 /** Unshield is a spend whose output leaves to a public address, so it's recognised by its event, not its selector. */
 export const UNSHIELD_FACTS: ActionFacts = {

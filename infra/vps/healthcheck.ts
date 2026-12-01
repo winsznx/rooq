@@ -1,8 +1,9 @@
-/** Checks each `rooq@` unit on this host against its own /health. Only public health fields are printed. */
+/** Checks each unit of one stack (`rooq@`, or `rooq-<stack>@` for a named stack) against its own /health. Only public health fields are printed. */
 import { execFileSync } from "node:child_process";
 
 const OFFSET: Readonly<Record<string, number>> = { "read-api": 0, relayer: 1, queue: 2, coordinator: 3, "risk-a": 4, "risk-b": 5, maker: 6, "price-relay": 7, analytics: 8 };
 const BASE = Number(process.env.PRIVATE_BASE_PORT ?? 8710);
+const UNIT = process.env.ROOQ_UNIT ?? "rooq";
 
 interface Health {
   readonly status: string;
@@ -14,16 +15,16 @@ interface Health {
 }
 
 function units(): { name: string; active: string }[] {
-  const out = execFileSync("systemctl", ["list-units", "--all", "--plain", "--no-legend", "--type=service", "rooq@*"], { encoding: "utf8" });
+  const out = execFileSync("systemctl", ["list-units", "--all", "--plain", "--no-legend", "--type=service", `${UNIT}@*`], { encoding: "utf8" });
   return out.trim().split("\n").filter((l) => l !== "").map((l) => {
     const [unit = "", , active = "", sub = ""] = l.split(/\s+/);
-    return { name: unit.replace(/^rooq@/, "").replace(/\.service$/, ""), active: `${active}/${sub}` };
+    return { name: unit.slice(`${UNIT}@`.length).replace(/\.service$/, ""), active: `${active}/${sub}` };
   });
 }
 
 /** Units that serve the Docker-hosted Caddy listen on the bridge address their drop-in sets, not loopback. */
 function bindHost(name: string): string {
-  const env = execFileSync("systemctl", ["show", `rooq@${name}`, "--property=Environment", "--value"], { encoding: "utf8" });
+  const env = execFileSync("systemctl", ["show", `${UNIT}@${name}`, "--property=Environment", "--value"], { encoding: "utf8" });
   return /(?:^|\s)BIND_HOST=(\S+)/.exec(env)?.[1] ?? "127.0.0.1";
 }
 
@@ -36,7 +37,7 @@ async function health(name: string): Promise<{ http: number; body: Health | null
 let bad = 0;
 const found = units();
 if (found.length === 0) {
-  console.log("no rooq@ units found");
+  console.log(`no ${UNIT}@ units found`);
   process.exit(1);
 }
 for (const { name, active } of found) {

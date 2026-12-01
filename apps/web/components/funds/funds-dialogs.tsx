@@ -106,7 +106,7 @@ export function DepositDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         {dep.collateralMode === "mock" ? (
           <div className="notice">
             <span>
-              {asset.symbol} is a test token with no value. The faucet sends 10,000 once per hour.{" "}
+              {asset.symbol} is a testnet token. The faucet sends 10,000 once per hour.{" "}
               <button type="button" className="btn-link" disabled={tx.busy} onClick={() => void faucet()}>
                 Get test {asset.symbol}
               </button>

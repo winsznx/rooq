@@ -1,0 +1,10 @@
+{
+  "symbol": "ETH",
+  "token": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+  "feedId": "0x114b85580450e5e54e8f52c6e9d4341b096bd6fe1f830c10c45e5a457dbcf8b0",
+  "referencePrice": "1682.38",
+  "minPriceWad": "50000000000000000000",
+  "maxPriceWad": "100000000000000000000000",
+  "feed": "0x3aaD74F23f28f6282D500141EC90f284B167dD1d",
+  "salt": "0x18f342a061ccf1c48e38b13f68672abce0f6744197914bb9e139ee1f8d8deeaf"
+}

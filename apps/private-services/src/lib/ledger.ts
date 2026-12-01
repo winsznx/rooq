@@ -2,6 +2,7 @@ import { KIND_DEPOSIT, KIND_LEAF, leafOf, MerkleTree, RECORD_FREE, toHex32, type
 import { parseEventLogs, type Address, type Hex, type Log } from "viem";
 import type { ChainContext, KeySetRead } from "./chain";
 import type { KeyRotationEvent } from "./key-health";
+import type { LedgerStore } from "./ledger-store";
 import type { Logger } from "./log";
 
 export interface LedgerRecord {
@@ -132,7 +133,23 @@ export class Ledger {
   constructor(
     private readonly chain: ChainContext,
     private readonly log: Logger,
+    private store: LedgerStore | null = null,
   ) {}
+
+  /**
+   * Replays what the store holds, without touching the RPC. The next `sync` checks the restored cursor against the chain
+   * and rolls back if it was reorged away, the same as for a cursor read in this process. Returns the restored block.
+   */
+  restore(): bigint | null {
+    if (!this.store) return null;
+    const { ranges, cursor } = this.store.load(this.chain.startBlock);
+    for (const r of ranges) this.apply(r.logs, r.to, r.toHash);
+    if (cursor && (!this.cursor || cursor.n > this.cursor.n)) {
+      this.addCheckpoint(cursor.n, cursor.hash);
+      this.cursor = cursor;
+    }
+    return this.cursor?.n ?? null;
+  }
 
   get tree(): MerkleTree {
     return this.treeState;
@@ -239,8 +256,28 @@ export class Ledger {
       const [cursorHash, toHashAfter] = await Promise.all([this.cursor ? this.hashAt(this.cursor.n) : Promise.resolve(null), this.hashAt(to)]);
       if (toHashAfter !== toHash || (this.cursor && cursorHash !== this.cursor.hash)) break;
       this.apply(logs, to, toHash);
+      this.persist({ from, to, toHash, logs });
     }
     return { head, rolledBackTo };
+  }
+
+  /**
+   * A range that applied in memory but didn't reach disk would leave a hole the next restart can't see. On a write
+   * error the store is emptied and this process stops writing to it, so the next start rebuilds from the chain.
+   */
+  private persist(range: { from: bigint; to: bigint; toHash: Hex; logs: readonly Log[] }): void {
+    if (!this.store) return;
+    try {
+      this.store.append(range);
+    } catch (error) {
+      this.log.warn("ledger_store_disabled", { message: error instanceof Error ? error.message : String(error) });
+      try {
+        this.store.reset();
+      } catch (resetError) {
+        this.log.warn("ledger_store_reset_failed", { message: resetError instanceof Error ? resetError.message : String(resetError) });
+      }
+      this.store = null;
+    }
   }
 
   private async hashAt(n: bigint): Promise<Hex | null> {
@@ -256,7 +293,9 @@ export class Ledger {
   private async detectReorg(head: bigint): Promise<bigint | null> {
     const cursor = this.cursor;
     if (!cursor) return null;
-    const hash = head >= cursor.n ? await this.hashAt(cursor.n) : null;
+    // An RPC behind our cursor (a lagging node after a restart) hasn't reorged anything: wait for it rather than roll back.
+    if (head < cursor.n) return null;
+    const hash = await this.hashAt(cursor.n);
     if (hash === cursor.hash) return null;
     const ancestor = await this.findAncestor();
     const target = ancestor?.n ?? null;
@@ -309,6 +348,7 @@ export class Ledger {
     this.cursor = this.checkpoints.at(-1) ?? null;
     this.rebuildTree();
     this.rollbackGeneration += 1;
+    this.store?.truncate(this.cursor, this.chain.startBlock);
   }
 
   private rebuildTree(): void {

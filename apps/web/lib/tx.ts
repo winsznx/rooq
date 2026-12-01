@@ -6,6 +6,8 @@ import type { Abi, Hash, PublicClient, TransactionReceipt } from "viem";
 import { classifyError, type RooqError } from "@rooq/sdk";
 import { copy, copyAt } from "@rooq/ui";
 import { CHAIN, ENV } from "./env";
+import { IS_ELYSIUM } from "./network";
+import { NETWORK_COPY } from "./network-copy";
 import { useRefreshChainData } from "./chain-data";
 import { createOperation, patchOperation, releaseOperation, type OperationIcon, type OperationKind, type OperationStage, type OperationStep } from "./operations";
 
@@ -71,11 +73,13 @@ export function deadlineBase(chainNow: number): number {
 
 /** "Confirmed" wording that names the chain actually used. */
 export function confirmedLabel(): string {
+  if (IS_ELYSIUM) return NETWORK_COPY.confirmed;
   return ENV === "testnet" ? copy.activity.confirmed : "Confirmed on the local chain";
 }
 
 /** Settlement wording: a sequencer receipt is never presented as Ethereum finality. */
 export function settlementNote(): string {
+  if (IS_ELYSIUM) return NETWORK_COPY.settlementPending;
   if (ENV === "testnet") return copyAt("activity.l1Pending");
   return "Local chain. No Ethereum settlement.";
 }
@@ -117,7 +121,7 @@ export function useTxRunner(override?: PublicClient) {
         return null;
       }
       if (chainId !== CHAIN.id) {
-        setSteps(requests.map((r) => ({ label: r.label, phase: "failed", error: { reasonCode: "CHAIN_MISMATCH", copyKey: "errors.wrongNetwork", canRetry: true, message: copyAt("errors.wrongNetwork") } })));
+        setSteps(requests.map((r) => ({ label: r.label, phase: "failed", error: { reasonCode: "CHAIN_MISMATCH", copyKey: "errors.wrongNetwork", canRetry: true, message: NETWORK_COPY.wrongNetwork } })));
         return null;
       }
       setBusy(true);

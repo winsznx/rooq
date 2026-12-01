@@ -3,20 +3,23 @@
  * Keys come from the environment only.
  *
  *   DEPLOYER_KEY=... MAKER_SEED=... bun run scripts/seed-maker.ts
+ *   CHAIN=elysium RPC_URL=... NOTE_USDG=1000000000 MAX_NOTIONAL_USD=300 ...   funds the Elysium maker with test USDC
  */
 import { readFileSync } from "node:fs";
 import { depositDerivation, depositOpening, deriveKeys, initCrypto, noteInner, toHex32 } from "@rooq/private-sdk";
 import { createPublicClient, createWalletClient, defineChain, erc20Abi, http, parseAbi, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-const RPC_URL = "https://rpc.testnet.chain.robinhood.com";
+const ELYSIUM = process.env.CHAIN === "elysium";
+const RPC_URL = process.env.RPC_URL ?? (ELYSIUM ? "https://testnet-rpc.elysium.kinetiq.xyz" : "https://rpc.testnet.chain.robinhood.com");
+const CHAIN_ID = ELYSIUM ? 99801 : 46630;
 const NOTE_USDG = BigInt(process.env.NOTE_USDG ?? "100000000");
 /** Each deposit index makes a distinct note; a later top-up must start after the ones already used. */
 const START_K = Number(process.env.START_K ?? 0);
 const SPREAD_BPS = 20;
 const CLOSE_SPREAD_BPS = 30;
 const LOCKS_PER_MARKET = 1;
-const MAX_NOTIONAL_USD = 160n;
+const MAX_NOTIONAL_USD = BigInt(process.env.MAX_NOTIONAL_USD ?? "160");
 
 interface Deployment {
   readonly pool: Address;
@@ -32,8 +35,13 @@ function required(name: string): string {
   return value;
 }
 
-const deployment = JSON.parse(readFileSync(new URL("../../../contracts/deployments/privacy-46630.json", import.meta.url), "utf8")) as Deployment;
-const chain = defineChain({ id: 46630, name: "Robinhood Chain testnet", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [RPC_URL] } } });
+const deployment = JSON.parse(readFileSync(new URL(`../../../contracts/deployments/privacy-${CHAIN_ID}.json`, import.meta.url), "utf8")) as Deployment;
+const chain = defineChain({
+  id: CHAIN_ID,
+  name: ELYSIUM ? "Elysium testnet" : "Robinhood Chain testnet",
+  nativeCurrency: ELYSIUM ? { name: "HYPE", symbol: "HYPE", decimals: 18 } : { name: "ETH", symbol: "ETH", decimals: 18 },
+  rpcUrls: { default: { http: [RPC_URL] } },
+});
 const client = createPublicClient({ chain, transport: http(RPC_URL) });
 const account = privateKeyToAccount(required("DEPLOYER_KEY") as Hex);
 const wallet = createWalletClient({ account, chain, transport: http(RPC_URL) });

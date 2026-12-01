@@ -1,6 +1,7 @@
 import { TESTNET_STOCK_TOKENS, TESTNET_USDG, TESTNET_WETH, type VerifiedAsset } from "@rooq/config";
 import { CHAIN_CONFIG } from "@/lib/env";
-import { keyForMarket } from "./markets";
+import { IS_ELYSIUM } from "@/lib/network";
+import { CRYPTO_PERPS, keyForMarket } from "./markets";
 import type { TokenInfo } from "./types";
 
 export interface Artwork {
@@ -13,6 +14,8 @@ const CANONICAL: readonly VerifiedAsset[] = [...TESTNET_STOCK_TOKENS, TESTNET_US
 
 /** Testnet matches by exact address, never ticker. Locally a fixture shows the artwork of the asset it stands in for. */
 export function tokenArtwork(token: TokenInfo): Artwork {
+  // Elysium's collateral is a Test USDC fixture with no canonical twin, so it never borrows another token's logo.
+  if (IS_ELYSIUM) return { logoUrl: null, assetClass: "test-fixture", label: token.symbol };
   if (CHAIN_CONFIG.chainId === 46630) {
     const canonical = CANONICAL.find((a) => a.address.toLowerCase() === token.address.toLowerCase());
     return { logoUrl: canonical?.logo?.url ?? null, assetClass: canonical?.assetClass ?? "crypto", label: token.symbol };
@@ -24,5 +27,8 @@ export function tokenArtwork(token: TokenInfo): Artwork {
 export function marketArtwork(id: bigint): Artwork {
   const key = keyForMarket(id);
   const stock = CANONICAL.find((a) => a.symbol === key);
+  const crypto = key ? CRYPTO_PERPS[key] : undefined;
+  if (crypto && (CHAIN_CONFIG.chainId === 46630 || IS_ELYSIUM)) return { logoUrl: crypto.logoUrl, assetClass: "crypto", label: key! };
+  if (IS_ELYSIUM) return { logoUrl: null, assetClass: "crypto", label: key ?? `Market ${id}` };
   return { logoUrl: stock?.logo?.url ?? null, assetClass: stock?.assetClass ?? "test-fixture", label: key ?? `Market ${id}` };
 }

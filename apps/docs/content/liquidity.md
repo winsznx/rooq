@@ -16,7 +16,7 @@ The very first deposit leaves a small amount of share supply locked in the pool 
 
 ## What you earn
 
-The pool fee is 0.30% on testnet. It stays in the pool, so the value of your share grows with it. Test tokens have no value, so the fees are for learning how it works.
+The pool fee is 0.30% on testnet. It stays in the pool, so the value of your share grows with it.
 
 ## What you can lose
 

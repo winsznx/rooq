@@ -1,6 +1,6 @@
-Rooq's contracts live on Robinhood Chain testnet, chain ID 46630. They can't be upgraded and have no admin function that moves funds. A change means a new deployment.
+This page covers Rooq's contracts on Robinhood Chain testnet, chain ID 46630. The Elysium testnet addresses are on [Rooq on Elysium](/elysium#contracts). On both chains the contracts can't be upgraded and have no admin function that moves funds. A change means a new deployment.
 
-Rooq has not been audited.
+Rooq has completed two internal security audits, and every finding was fixed or published. More audits come before mainnet.
 
 ```slot:contracts-table
 ```

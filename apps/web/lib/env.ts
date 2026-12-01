@@ -3,7 +3,7 @@ import { CHAINS, explorerAddressUrl, explorerTxUrl, getDeployment, type ChainCon
 
 function readEnv(): EnvironmentId {
   const value = process.env.NEXT_PUBLIC_ROOQ_ENV;
-  return value === "testnet" || value === "local-fork" ? value : "local";
+  return value === "testnet" || value === "local-fork" || value === "elysium-testnet" ? value : "local";
 }
 
 export const ENV: EnvironmentId = readEnv();
@@ -21,7 +21,7 @@ export const CHAIN: Chain = defineChain({
   name: CHAIN_CONFIG.name,
   nativeCurrency: CHAIN_CONFIG.nativeCurrency,
   rpcUrls: { default: { http: [RPC_URL] } },
-  blockExplorers: CHAIN_CONFIG.explorerUrl ? { default: { name: "Robinhood Chain explorer", url: CHAIN_CONFIG.explorerUrl } } : undefined,
+  blockExplorers: CHAIN_CONFIG.explorerUrl ? { default: { name: `${CHAIN_CONFIG.name} explorer`, url: CHAIN_CONFIG.explorerUrl } } : undefined,
   testnet: true,
 });
 
@@ -29,6 +29,7 @@ export const ENV_LABEL: Record<EnvironmentId, string> = {
   local: "Local chain",
   "local-fork": "Local fork",
   testnet: "Robinhood Chain testnet",
+  "elysium-testnet": "Elysium testnet",
 };
 
 export function txUrl(hash: string): string | null {

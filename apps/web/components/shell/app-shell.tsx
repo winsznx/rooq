@@ -10,6 +10,10 @@ import { formatAge } from "@rooq/sdk";
 import { ENV, ENV_LABEL } from "@/lib/env";
 import { useNow } from "@/lib/use-now";
 import { usePrivate } from "@/lib/private/client";
+import { PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
+import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
+import { SPOT_ENABLED } from "@/lib/private/markets";
+import { NOT_DEPLOYED_COPY } from "../private/kit";
 import { AccountSheet, LockWatcher, WalletLink } from "../private/account";
 import { WalletTxBridge } from "../private/wallet-bridge";
 import { BrandMark } from "../public/brand-mark";
@@ -45,7 +49,10 @@ interface NavItem {
   readonly external?: string;
 }
 
-const PRIMARY: readonly NavItem[] = [
+/** Spot routes leave the nav when no private pool is mapped. */
+const SPOT_ROUTES: ReadonlySet<string> = new Set(["/app/swap", "/app/liquidity"]);
+
+const PRIMARY: readonly NavItem[] = ([
   { href: "/app", label: "Overview", icon: Overview, match: (p) => p === "/app" },
   { href: "/app/markets", label: copy.nav.markets, icon: Markets, match: (p) => p.startsWith("/app/markets") || p.startsWith("/app/assets") },
   { href: "/app/trade", label: copy.nav.trade, icon: Trade, match: (p) => p.startsWith("/app/trade") || p.startsWith("/app/positions") },
@@ -54,7 +61,7 @@ const PRIMARY: readonly NavItem[] = [
   { href: "/app/liquidity", label: copy.nav.liquidity, icon: Liquidity, match: (p) => p.startsWith("/app/liquidity") },
   { href: "/app/makers", label: copy.nav.makers, icon: Maker, match: (p) => p.startsWith("/app/makers") },
   { href: "/app/create", label: copy.nav.create, icon: Create, match: (p) => p.startsWith("/app/create") },
-];
+] satisfies NavItem[]).filter((item) => SPOT_ENABLED || !SPOT_ROUTES.has(item.href));
 
 const SECONDARY: readonly NavItem[] = [
   { href: "/app/activity", label: copy.nav.activity, icon: Activity, match: (p) => p.startsWith("/app/activity") },
@@ -117,7 +124,7 @@ function StatusBar() {
           {copy.system.beta}
         </span>
       </span>
-      <span className="num">{block ? `Block ${block.number.toString()}` : offline ? "Private services offline" : "Connecting"}</span>
+      <span className="num">{block ? `Block ${block.number.toString()}` : offline === NOT_DEPLOYED ? "Not deployed yet" : offline ? "Private services offline" : "Connecting"}</span>
       {block && age !== null && age >= 0 ? <span className="faint">{`Last block ${formatAge(age)}`}</span> : null}
       <span className={wrongChain ? "warn" : undefined}>{!isConnected ? "Wallet not connected" : wrongChain ? "Wrong network" : `Wallet ${address?.slice(0, 6)}…${address?.slice(-4)}`}</span>
       <span className={styles.statusRight}>
@@ -177,6 +184,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <p className={styles.testnetBanner} role="note">
         {copy.landing.testnetBanner}
       </p>
+      {PRIVATE_NOT_DEPLOYED ? (
+        <p className={styles.testnetBanner} role="status">
+          {NOT_DEPLOYED_COPY}
+        </p>
+      ) : null}
 
       <nav className={styles.rail} aria-label="Primary">
         <div className={styles.navGroup}>

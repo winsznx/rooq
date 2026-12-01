@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArticleShell, PublicPage } from "@/components/public/public-chrome";
 import { docsUrl } from "@rooq/config";
 import { copy } from "@rooq/ui";
+import { CHAIN_CONFIG } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Docs", description: "Rooq documentation: getting started, private balances, spot, perps, liquidity, recovery, risks and contracts.", alternates: { canonical: "/docs" } };
 
@@ -15,7 +16,7 @@ const LINKS: readonly { readonly href: string; readonly title: string; readonly 
 export default function Docs() {
   return (
     <PublicPage>
-      <ArticleShell index={[{ id: "docs", label: "Docs" }, { id: "terms", label: copy.system.terms }, { id: "privacy", label: copy.system.privacy }]} source="Testnet only. Test tokens have no value.">
+      <ArticleShell index={[{ id: "docs", label: "Docs" }, { id: "terms", label: copy.system.terms }, { id: "privacy", label: copy.system.privacy }]} source={`${CHAIN_CONFIG.name}.`}>
         <h1 id="docs" className="t-page">{copy.nav.docs}</h1>
         <p>Rooq&apos;s full documentation has its own site.</p>
         <ul>
@@ -28,7 +29,7 @@ export default function Docs() {
 
         <h2 id="terms" className="t-section">{copy.system.terms}</h2>
         <p>
-          Rooq is an independent project on Robinhood Chain testnet and isn&apos;t affiliated with Robinhood. Test tokens have no value, the contracts have not been audited and leverage can lose your entire margin. Stock Tokens provide price exposure, not shares. <a href={docsUrl("terms")}>Read the terms</a>.
+          Rooq is an independent project on {CHAIN_CONFIG.name} and isn&apos;t affiliated with Robinhood. Leverage can lose your entire margin, and prices can move fast. Stock Tokens provide price exposure, not shares. <a href={docsUrl("terms")}>Read the terms</a>.
         </p>
 
         <h2 id="privacy" className="t-section">{copy.system.privacy}</h2>

@@ -4,17 +4,21 @@
 # it (PrivateSpot, PrivateMarkets, ModuleRegistry) join that compilation, so those four verify under the `size` profile.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-RUN="$ROOT/contracts/broadcast/DeployPrivatePairs.s.sol/46630/run-latest.json"
-RPC=https://rpc.testnet.chain.robinhood.com
+# CHAIN_ID=99801 RPC=https://testnet-rpc.elysium.kinetiq.xyz VERIFIER_URL=https://contracts.conduit.xyz verifies the Elysium deployment.
+CHAIN_ID="${CHAIN_ID:-46630}"
+RPC="${RPC:-https://rpc.testnet.chain.robinhood.com}"
+RUN="$ROOT/contracts/broadcast/DeployPrivatePairs.s.sol/$CHAIN_ID/run-latest.json"
+VERIFIER_ARGS=(--verifier sourcify)
+[ -n "${VERIFIER_URL:-}" ] && VERIFIER_ARGS+=(--verifier-url "$VERIFIER_URL")
 [ -f "$RUN" ] || { echo "no broadcast at $RUN"; exit 1; }
 cd "$ROOT/contracts"
-python3 -I - "$RUN" <<'PY' | while IFS=$'\t' read -r address target profile libs; do
+python3 -I - "$RUN" "$CHAIN_ID" <<'PY' | while IFS=$'\t' read -r address target profile libs; do
 import json, sys
 run = json.load(open(sys.argv[1]))
 # `libraries` entries are file:Name:address, and the same library name exists once per verifier file.
 libs = [l.split(":") for l in run.get("libraries", [])]
 file_of = {a.lower(): f for f, _, a in libs}
-oracle = json.load(open("deployments/privacy-46630.json"))["oracle"].lower()
+oracle = json.load(open(f"deployments/privacy-{sys.argv[2]}.json"))["oracle"].lower()
 for tx in run["transactions"]:
     if tx.get("transactionType") != "CREATE":
         continue
@@ -37,5 +41,5 @@ PY
   for l in $libs; do args+=(--libraries "$l"); done
   [ "$profile" = "-" ] || args+=(--compilation-profile "$profile")
   echo "verifying $target at $address"
-  forge verify-contract "$address" "$target" --chain 46630 --rpc-url "$RPC" --verifier sourcify --guess-constructor-args ${args[@]+"${args[@]}"} --watch 2>&1 | tail -2 || echo "VERIFY FAILED: $target $address"
+  forge verify-contract "$address" "$target" --chain "$CHAIN_ID" --rpc-url "$RPC" "${VERIFIER_ARGS[@]}" --guess-constructor-args ${args[@]+"${args[@]}"} --watch 2>&1 | tail -2 || echo "VERIFY FAILED: $target $address"
 done

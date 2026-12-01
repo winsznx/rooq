@@ -10,6 +10,7 @@ import { AssetEmblem, PerpStatusPill, Segmented, Skeleton, StateBlock, TestTag }
 import { PrivateUnavailable } from "@/components/private/kit";
 import { usePrivate } from "@/lib/private/client";
 import { listedMarkets, type ListedMarket } from "@/lib/private/market-list";
+import { SPOT_ENABLED } from "@/lib/private/markets";
 import { toggleWatchlist, useWatchlist } from "@/lib/preferences";
 import { Search, Star } from "@/components/icons";
 import styles from "./markets.module.css";
@@ -63,7 +64,7 @@ export function MarketsDirectory() {
       <header className={styles.head}>
         <div>
           <h1 className="app-title">{copy.nav.markets}</h1>
-          <p className="muted" style={{ margin: "8px 0 0" }}>Trade privately, spot or with leverage.</p>
+          <p className="muted" style={{ margin: "8px 0 0" }}>{SPOT_ENABLED ? "Trade privately, spot or with leverage." : "Trade privately with leverage."}</p>
         </div>
         <Link href="/app/create" className="btn">{copy.nav.create}</Link>
       </header>
@@ -73,7 +74,7 @@ export function MarketsDirectory() {
           <Search size={18} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Symbol or name" aria-label="Search markets" style={{ fontFamily: "var(--rq-font-ui-stack)", fontSize: 15 }} />
         </label>
-        <Segmented label="Market type" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "saved", label: `Saved (${watchlist.length})` }, { value: "spot", label: "Spot only" }, { value: "perps", label: "With perps" }]} />
+        <Segmented label="Market type" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "saved", label: `Saved (${watchlist.length})` }, ...(SPOT_ENABLED ? [{ value: "spot" as const, label: "Spot only" }] : []), { value: "perps", label: "With perps" }]} />
         <label className={styles.toggle}>
           <input type="checkbox" checked={leverageOnly} onChange={(e) => setLeverageOnly(e.target.checked)} />
           Leverage available now

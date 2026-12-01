@@ -9,12 +9,17 @@
  *
  * TEST only: RELAY_FIXED_FEEDS names feeds for tokens with no external price (a partner's test token). Those get a fixed
  * reference with RELAY_FIXED_JITTER_BPS of random wobble, written once per RELAY_REFRESH_SECONDS. See lib/fixed-price.ts.
+ *
+ * TEST only: RELAY_CRYPTO_FEEDS names crypto perp feeds that read a public crypto price (Coinbase, or Hyperliquid's oracle with RELAY_CRYPTO_SOURCE=hyperliquid) instead of Robinhood.
+ * They go through the same price guard and write rules as Stock Token feeds. See lib/crypto-price.ts.
  */
 import { readFileSync } from "node:fs";
 import { ReferencePriceSource, TESTNET_STOCK_TOKENS, TEST_RELAY_OPERATOR, TEST_RELAY_SOURCE, toFeedUnits } from "@rooq/config";
-import { createWalletClient, http, parseAbi, type Account, type Address, type Chain, type Hex, type Transport, type WalletClient } from "viem";
+import { createWalletClient, parseAbi, type Account, type Address, type Chain, type Hex, type Transport, type WalletClient } from "viem";
+import { rpcTransport } from "../lib/transport";
 import { privateKeyToAccount } from "viem/accounts";
 import { intEnv, PORTS, takePrivateKey } from "../lib/config";
+import { CRYPTO_RELAY_SOURCE, CryptoPriceSource, HYPERLIQUID_RELAY_SOURCE, HyperliquidPriceSource, parseCryptoFeeds, parseCryptoSource, type CryptoFeed, type CryptoQuoteSource } from "../lib/crypto-price";
 import { fixedJitterBps, jitteredAnswer, parseFixedFeeds, type FixedFeed } from "../lib/fixed-price";
 import { errorMessage } from "../lib/log";
 import { PriceGuard, priceGuardLimits, type FeedBounds } from "../lib/price-guard";
@@ -40,6 +45,8 @@ interface RelayedFeed {
   readonly bounds: FeedBounds;
   /** Set for a TEST fixed-reference feed (RELAY_FIXED_FEEDS); such a feed is never read from the reference source. */
   readonly fixed: FixedFeed | null;
+  /** Set for a TEST crypto feed (RELAY_CRYPTO_FEEDS); such a feed reads the crypto source, never the Stock Token reference. */
+  readonly crypto: CryptoFeed | null;
 }
 
 /** feedConfig bounds are 18-decimal; the relay writes 8-decimal answers. */
@@ -56,6 +63,8 @@ interface FeedStatus {
 
 class PriceRelay {
   private readonly source: ReferencePriceSource;
+  private readonly cryptoSource: CryptoQuoteSource;
+  private readonly cryptoSourceName = parseCryptoSource(process.env.RELAY_CRYPTO_SOURCE);
   private readonly wallet: WalletClient<Transport, Chain, Account>;
   private readonly feeds = new Map<Hex, RelayedFeed>();
   private readonly status = new Map<Hex, FeedStatus>();
@@ -67,14 +76,18 @@ class PriceRelay {
   private readonly guard = new PriceGuard(priceGuardLimits(process.env));
   private readonly fixedFeeds = parseFixedFeeds(process.env.RELAY_FIXED_FEEDS);
   private readonly fixedJitterBps = fixedJitterBps(process.env);
+  private readonly cryptoFeeds = parseCryptoFeeds(process.env.RELAY_CRYPTO_FEEDS);
   private nextRunAt = 0;
 
   constructor(private readonly ctx: ServiceContext, privateKey: Hex) {
-    this.source = new ReferencePriceSource(intEnv(process.env, "MAX_SOURCE_AGE_SECONDS", 120, 1), intEnv(process.env, "RELAY_MULTIPLIER_TTL_MS", 300_000, 1_000));
-    this.wallet = createWalletClient({ account: privateKeyToAccount(privateKey), chain: ctx.chain.chain, transport: http(ctx.config.rpcUrl, { timeout: 15_000 }) });
+    const maxSourceAge = intEnv(process.env, "MAX_SOURCE_AGE_SECONDS", 120, 1);
+    this.source = new ReferencePriceSource(maxSourceAge, intEnv(process.env, "RELAY_MULTIPLIER_TTL_MS", 300_000, 1_000));
+    this.cryptoSource = this.cryptoSourceName === "hyperliquid" ? new HyperliquidPriceSource() : new CryptoPriceSource(maxSourceAge);
+    for (const id of this.cryptoFeeds.keys()) if (this.fixedFeeds.has(id)) throw new Error(`${id} is in both RELAY_FIXED_FEEDS and RELAY_CRYPTO_FEEDS`);
+    this.wallet = createWalletClient({ account: privateKeyToAccount(privateKey), chain: ctx.chain.chain, transport: rpcTransport(ctx.config) });
     const deployment = JSON.parse(readFileSync(ctx.config.deploymentFile, "utf8")) as DeploymentFile;
     this.deployedFeeds = deployment.thirdFeedId ? [deployment.thirdFeedId] : [];
-    ctx.liveness.details = { source: TEST_RELAY_SOURCE, label: TEST_RELAY_OPERATOR, intervalMs: this.intervalMs };
+    ctx.liveness.details = { source: TEST_RELAY_SOURCE, cryptoSource: this.cryptoFeeds.size > 0 ? (this.cryptoSourceName === "hyperliquid" ? HYPERLIQUID_RELAY_SOURCE : CRYPTO_RELAY_SOURCE) : null, label: TEST_RELAY_OPERATOR, intervalMs: this.intervalMs };
   }
 
   private async track(feedId: Hex, market: bigint | null): Promise<void> {
@@ -82,9 +95,12 @@ class PriceRelay {
     const { client, oracle } = this.ctx.chain;
     const cfg = await client.readContract({ address: oracle, abi: ORACLE_ABI, functionName: "feedConfig", args: [feedId] });
     const fixed = this.fixedFeeds.get(feedId.toLowerCase() as Hex) ?? null;
-    // A fixed feed is usually configured before its timelocked registration lands, so it stays a candidate until then.
-    if (fixed && cfg.aggregator === "0x0000000000000000000000000000000000000000") return;
-    const token = fixed ? { symbol: fixed.label } : TESTNET_STOCK_TOKENS.find((a) => a.address.toLowerCase() === cfg.asset.toLowerCase());
+    const crypto = this.cryptoFeeds.get(feedId.toLowerCase() as Hex) ?? null;
+    // A fixed or crypto feed is usually configured before its timelocked registration lands, so it stays a candidate until then.
+    if ((fixed || crypto) && cfg.aggregator === "0x0000000000000000000000000000000000000000") return;
+    // The Stock Token registry is for its own chain; on any other chain an equal address is a coincidence, not that token.
+    const stockToken = TESTNET_STOCK_TOKENS.find((a) => a.chainId === this.ctx.chain.chain.id && a.address.toLowerCase() === cfg.asset.toLowerCase());
+    const token = fixed ? { symbol: fixed.label } : crypto ? { symbol: crypto.symbol } : stockToken;
     const operator = cfg.aggregator === "0x0000000000000000000000000000000000000000" ? null : await client.readContract({ address: cfg.aggregator, abi: FEED_ABI, functionName: "operator" });
     if (!token || operator !== this.wallet.account.address) {
       this.skipped.add(feedId);
@@ -92,20 +108,21 @@ class PriceRelay {
       return;
     }
     const bounds = { min8: (cfg.minPrice + WAD_PER_FEED_UNIT - 1n) / WAD_PER_FEED_UNIT, max8: cfg.maxPrice / WAD_PER_FEED_UNIT };
-    this.feeds.set(feedId, { feedId, aggregator: cfg.aggregator, symbol: token.symbol, market, bounds, fixed });
-    this.ctx.log.info("feed_tracked", { feedId, market, symbol: token.symbol, fixedReference8: fixed?.reference8 ?? null });
+    this.feeds.set(feedId, { feedId, aggregator: cfg.aggregator, symbol: token.symbol, market, bounds, fixed, crypto });
+    this.ctx.log.info("feed_tracked", { feedId, market, symbol: token.symbol, fixedReference8: fixed?.reference8 ?? null, crypto: crypto !== null });
   }
 
   private async discover(): Promise<void> {
     for (const m of this.ctx.chain.markets) await this.track(m.feedId, m.id);
     for (const feedId of this.deployedFeeds) await this.track(feedId, null);
     for (const feedId of this.fixedFeeds.keys()) await this.track(feedId, null);
+    for (const feedId of this.cryptoFeeds.keys()) await this.track(feedId, null);
     if (this.feeds.size === 0) throw new Error("No feed on this deployment is operated by PRICE_RELAY_TX_KEY");
   }
 
   private async relay(feed: RelayedFeed, now: bigint): Promise<string | null> {
     if (feed.fixed) return this.relayFixed(feed, feed.fixed, now);
-    const q = await this.source.quote(feed.symbol);
+    const q = feed.crypto ? await this.cryptoSource.quote(feed.crypto.symbol) : await this.source.quote(feed.symbol);
     if (q.status !== "ok") {
       this.ctx.bump(`skip_${q.status}`);
       return q.status;
@@ -154,7 +171,9 @@ class PriceRelay {
     if (Date.now() < this.nextRunAt) return;
     this.nextRunAt = Date.now() + this.intervalMs;
     await this.discover();
-    await this.source.refreshMultipliers();
+    // Only Stock Token feeds read the Robinhood reference, so a crypto-only deployment never depends on api.robinhood.com.
+    const readsReference = [...this.feeds.values()].some((f) => !f.fixed && !f.crypto);
+    if (readsReference) await this.source.refreshMultipliers();
     const now = await this.ctx.chain.blockTime();
     let failed = 0;
     for (const feed of this.feeds.values()) {
@@ -172,7 +191,7 @@ class PriceRelay {
     this.ctx.liveness.blocked = stale.length > 0 ? `FEED_STALE:${stale.join(",")}` : failed > 0 ? "RELAY_ERRORS" : null;
     this.ctx.liveness.backlog = { feedsStale: stale.length };
     const balanceWei = await this.ctx.chain.client.getBalance({ address: this.wallet.account.address });
-    this.ctx.liveness.details = { ...this.ctx.liveness.details, operator: this.wallet.account.address, gasBalanceWei: balanceWei, feeds: [...this.status.values()] };
+    this.ctx.liveness.details = { ...this.ctx.liveness.details, source: readsReference ? TEST_RELAY_SOURCE : null, operator: this.wallet.account.address, gasBalanceWei: balanceWei, feeds: [...this.status.values()] };
   }
 }
 

@@ -1,7 +1,7 @@
 import type { MerkleTree, Point, ShieldedDeposit } from "@rooq/private-sdk";
 import { createPublicClient, erc20Abi, http, keccak256, parseAbi, parseAbiItem, toBytes, type Address, type Hex, type PublicClient } from "viem";
-import { PRIVATE_CHAIN_ID, PRIVATE_DEPLOYMENT_PIN, PRIVATE_READ_URL, PRIVATE_RECORD_VERSION, PRIVATE_RELAYER_URL, PRIVATE_RPC_URL } from "./config";
-import { DEPLOYMENT_MISMATCH, deploymentMismatch } from "./deployment-pin";
+import { PRIVATE_CHAIN_ID, PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED, PRIVATE_READ_URL, PRIVATE_RECORD_VERSION, PRIVATE_RELAYER_URL, PRIVATE_RPC_URL } from "./config";
+import { DEPLOYMENT_MISMATCH, deploymentMismatch, NOT_DEPLOYED } from "./deployment-pin";
 import { FoldedRatios, type FoldedReader } from "./folded-ratios";
 import { checkRows, highestPending, rootOnChain } from "./anchor";
 import { MARKETS_ABI } from "./chain-state-abi";
@@ -170,6 +170,11 @@ async function fetchJson<T>(service: "read" | "relayer", url: string, init?: Req
 }
 
 const readJson = <T>(path: string): Promise<T> => fetchJson<T>("read", `${PRIVATE_READ_URL}${path}`);
+
+/** A zero pin can't check what the read API names, so no service is asked anything until the pin is filled. */
+function assertDeployed(): void {
+  if (PRIVATE_NOT_DEPLOYED) throw new ServiceDown("read", NOT_DEPLOYED);
+}
 
 async function pageAll<T>(path: string, from: number): Promise<{ items: T[]; next: number }> {
   const items: T[] = [];
@@ -565,26 +570,38 @@ export class ChainState {
       this.markets = this.markets.map((m) => this.withHistory(m, this.priceLogs.get(m.id)?.points ?? []));
       return;
     }
+    // Chart history is best effort: a rate-limited or slow log scan leaves a market with the points it has (funding epochs and
+    // the current mark) instead of failing the whole market list. The scan resumes from where it stopped on the next sync.
+    let oracle: Address;
+    let head: bigint;
     try {
-      const oracle = await client.readContract({ address: d.pool, abi: POOL_READS, functionName: "oracle" });
-      const head = await client.getBlockNumber({ cacheTime: 0 });
-      this.markets = await Promise.all(this.markets.map(async (m) => {
-        const recent = head > PRICE_LOOKBACK_BLOCKS ? head - PRICE_LOOKBACK_BLOCKS : 0n;
-        const row = this.priceLogs.get(m.id) ?? { from: d.startBlock > recent ? d.startBlock : recent, points: [] as PricePoint[] };
+      oracle = await client.readContract({ address: d.pool, abi: POOL_READS, functionName: "oracle" });
+      head = await client.getBlockNumber({ cacheTime: 0 });
+    } catch {
+      this.markets = this.markets.map((m) => this.withHistory(m, this.priceLogs.get(m.id)?.points ?? []));
+      return;
+    }
+    const recent = head > PRICE_LOOKBACK_BLOCKS ? head - PRICE_LOOKBACK_BLOCKS : 0n;
+    this.markets = await Promise.all(this.markets.map(async (m) => {
+      const floor = d.startBlock > recent ? d.startBlock : recent;
+      // Rows filled from /v1/public carry no scan cursor, so a fallback scan starts at the lookback window, never block 0.
+      const row = this.priceLogs.get(m.id) ?? { from: floor, points: [] as PricePoint[] };
+      if (row.from < floor) row.from = floor;
+      try {
         const feed = await client.readContract({ address: oracle, abi: ORACLE_READS, functionName: "feedConfig", args: [m.feedId] }).catch(() => null);
-        const decimals = feed ? await client.readContract({ address: feed, abi: FEED_ABI, functionName: "decimals" }) : 8;
         if (feed) {
+          const decimals = await client.readContract({ address: feed, abi: FEED_ABI, functionName: "decimals" });
           row.from = await scanLogs(row.from, head, async (fromBlock, toBlock) => {
             const logs = await client.getLogs({ address: feed, event: ANSWER_EVENT, fromBlock, toBlock });
             for (const l of logs) row.points.push({ time: Number(l.args.updatedAt), price: Number(l.args.current) / 10 ** decimals });
           });
-          this.priceLogs.set(m.id, row);
         }
-        return this.withHistory(m, row.points);
-      }));
-    } catch (error) {
-      throw new ServiceDown(RPC_SOURCE, error instanceof Error ? error.message : "price history unavailable");
-    }
+      } catch {
+        // Keep what was read; `row.from` only advances past fully read ranges.
+      }
+      this.priceLogs.set(m.id, row);
+      return this.withHistory(m, row.points);
+    }));
   }
 
   /** The chart line and the funding rate, from oracle points, funding epochs and the current mark. */
@@ -650,6 +667,7 @@ export class ChainState {
 
   /** What anyone can see with no account: market prices, pools and the current head. Pages no private data. */
   async syncPublic(): Promise<void> {
+    assertDeployed();
     const s = await readJson<{ syncedBlock: string | null; processed: number; queueLength: number; root: Hex }>("/v1/sync");
     this.syncedBlock = s.syncedBlock === null ? null : BigInt(s.syncedBlock);
     this.queueLength = s.queueLength;
@@ -670,6 +688,7 @@ export class ChainState {
   }
 
   async sync(): Promise<void> {
+    assertDeployed();
     const s = await readJson<{ syncedBlock: string | null; head: string; processed: number; queueLength: number; root: Hex; reorgs: number }>("/v1/sync");
     if (this.reorgsSeen !== null && s.reorgs !== this.reorgsSeen) this.reset();
     this.reorgsSeen = s.reorgs;

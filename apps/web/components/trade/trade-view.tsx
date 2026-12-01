@@ -8,6 +8,8 @@ import { findListed, listedMarkets } from "@/lib/private/market-list";
 import { useHideValues } from "@/lib/preferences";
 import { PrivatePerpsTicket, PrivateTray, usePrivateLevels } from "@/components/private/trade";
 import { PrivateSpotTicket } from "@/components/private/spot";
+import { NOT_DEPLOYED_COPY } from "@/components/private/kit";
+import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
 import { Skeleton, StateBlock, Tabs, tabId, tabPanelId } from "../primitives";
 import { Menu } from "../icons";
 import { useShell } from "../shell/app-shell";
@@ -45,7 +47,7 @@ export function TradeView({ marketKey, mode: requestedMode }: { marketKey: strin
   if (!markets) {
     return (
       <div className={styles.stateWrap}>
-        {offline ? <StateBlock kind="unavailable" title="This market can't be read right now" body="The private services can't be reached. Prices and balances aren't shown until they can be verified." /> : <><Skeleton width="60%" height={28} /><p className="muted t-small">Reading market state from the chain.</p></>}
+        {offline === NOT_DEPLOYED ? <StateBlock kind="empty" title="Not deployed yet" body={NOT_DEPLOYED_COPY} /> : offline ? <StateBlock kind="unavailable" title="This market can't be read right now" body="The private services can't be reached. Prices and balances aren't shown until they can be verified." /> : <><Skeleton width="60%" height={28} /><p className="muted t-small">Reading market state from the chain.</p></>}
       </div>
     );
   }

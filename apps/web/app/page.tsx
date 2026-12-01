@@ -12,6 +12,7 @@ import { CheckIt } from "@/components/public/landing/check-it";
 import { TokenLogo } from "@/components/public/landing/token-logo";
 import { TokenCa } from "@/components/public/landing/token-ca";
 import styles from "@/components/public/landing/landing.module.css";
+import { IS_ELYSIUM } from "@/lib/network";
 
 const TOKENS = ["TSLA", "AMZN", "PLTR", "NFLX", "AMD", "USDG"] as const;
 
@@ -30,7 +31,9 @@ const JSON_LD = {
       url: `${SITE_URL}/app/markets`,
       applicationCategory: "FinanceApplication",
       operatingSystem: "Web",
-      description: "A private market for stock tokens on Robinhood Chain testnet. Buy tokenized stocks on spot or trade their price with leverage on perpetuals, while balances, positions and trades stay out of public view.",
+      description: IS_ELYSIUM
+        ? "Private crypto perps on Elysium testnet, priced from Hyperliquid's oracle. Size, side and liquidation price stay out of public view."
+        : "A private market for stock tokens on Robinhood Chain testnet. Buy tokenized stocks on spot or trade their price with leverage on perpetuals, while balances, positions and trades stay out of public view.",
       publisher: { "@id": `${SITE_URL}/#org` },
     },
   ],

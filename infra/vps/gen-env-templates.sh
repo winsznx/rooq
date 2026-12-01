@@ -2,9 +2,12 @@
 # Writes one env-file template per service with every value blank, mode 0600. It never overwrites a file, so running it
 # on a live host can't wipe a secret. Each comment names the macOS Keychain item the founder's value lives in today.
 #
-#   infra/vps/gen-env-templates.sh [directory]        default /etc/rooq
+#   infra/vps/gen-env-templates.sh [directory]                        default /etc/rooq
+#   ROOQ_STACK=elysium infra/vps/gen-env-templates.sh [directory]     default /etc/rooq-elysium
 set -euo pipefail
-DIR="${1:-/etc/rooq}"
+# shellcheck source=services.sh
+source "$(dirname "$0")/services.sh"
+DIR="${1:-$ROOQ_ETC}"
 umask 077
 mkdir -p "$DIR"
 
@@ -22,7 +25,7 @@ put() {
 
 put common \
   '# Shared non-key settings. RPC_URL may carry a provider API key.' \
-  '# Public endpoint: https://rpc.testnet.chain.robinhood.com' \
+  "# Public endpoint: $ROOQ_RPC_URL" \
   'RPC_URL=' \
   '# Exact web app origins, comma separated. No wildcards.' \
   'ROOQ_ALLOWED_ORIGINS=' \
@@ -63,7 +66,7 @@ for w in a b; do
     "# Keychain: rooq-private-reward-$w" \
     'RISK_REWARD_SEED=' \
     '# Seconds between routine funding updates when nothing trades. Must stay well under the one-hour limit.' \
-    'RISK_EPOCH_INTERVAL_S=1800'
+    "RISK_EPOCH_INTERVAL_S=$ROOQ_RISK_EPOCH_S"
 done
 
 put maker \
@@ -76,9 +79,20 @@ put maker \
   '# The relayer the maker posts locks to. Must be https or loopback while MAKER_RELAYER_TOKEN is set.' \
   'MAKER_RELAYER_URL='
 
-put price-relay \
-  '# Keychain: rooq-private-gas-price-relay. Operator of the TEST relay feeds; test funds only.' \
+relay_lines=(
+  '# Keychain: rooq-private-gas-price-relay. Operator of the TEST relay feeds; test funds only.'
   'PRICE_RELAY_TX_KEY='
+)
+if [ "$ROOQ_CRYPTO_PERPS" = 1 ]; then
+  relay_lines+=(
+    '# feedId:SYMBOL for every crypto feed, comma separated; SYMBOL from CRYPTO_SYMBOLS in lib/crypto-price.ts. Public, not secret.'
+    '# start-on-kordaen.sh fills it from the deployment file: perpFeedIds with perpSymbols, plus thirdFeedId.'
+    'RELAY_CRYPTO_FEEDS='
+    '# Where crypto feeds read their price: coinbase (default) or hyperliquid (validator oracle).'
+    "RELAY_CRYPTO_SOURCE=${ROOQ_CRYPTO_SOURCE:-}"
+  )
+fi
+put price-relay "${relay_lines[@]}"
 
 put analytics \
   '# Keychain: rooq-private-admin-token. The bearer token for /v1/admin/*; Vercel rooq-web holds the same value.' \
@@ -87,4 +101,4 @@ put analytics \
   'ADMIN_OPERATORS=' \
   '# Blocks behind head left unindexed so a reorg cannot rewrite counted rows; 64 if blank.' \
   'FINALITY_BLOCKS=' \
-  '# ANALYTICS_DB_PATH and ANALYTICS_HEALTH_URLS come from the rooq@analytics drop-ins. A line here, even blank, would override them.'
+  "# ANALYTICS_DB_PATH and ANALYTICS_HEALTH_URLS come from the $ROOQ_UNIT@analytics drop-ins. A line here, even blank, would override them."

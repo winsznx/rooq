@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 import { useAccount } from "wagmi";
 import type { Route } from "next";
-import { FAUCETS } from "@rooq/config";
 import { copy } from "@rooq/ui";
 import { usePrivate } from "@/lib/private/client";
 import { findListed, listedMarkets, type ListedMarket } from "@/lib/private/market-list";
 import { CHAIN_CONFIG, ENV, ENV_LABEL } from "@/lib/env";
+import { IS_ELYSIUM } from "@/lib/network";
+import { NETWORK_COPY } from "@/lib/network-copy";
+import { SPOT_ENABLED } from "@/lib/private/markets";
+import { FaucetNote } from "@/components/private/test-funds";
 import { STAGE_META, isActive, needsAttention } from "@/lib/operations";
 import { useWatchlist } from "@/lib/preferences";
 import { price } from "@/lib/display";
@@ -122,7 +125,7 @@ function ConnectIntro() {
   return (
     <section className={styles.intro} aria-label="Get started">
       <div className={styles.introText}>
-        <h2 className={styles.introTitle}>Buy stock tokens or trade their price</h2>
+        <h2 className={styles.introTitle}>{IS_ELYSIUM ? "Trade crypto prices with leverage" : "Buy stock tokens or trade their price"}</h2>
         <p className={styles.introSub}>Testnet only, with test money. Your trades stay private.</p>
       </div>
       <div className={styles.introCta}>
@@ -172,13 +175,12 @@ function Guide() {
         <li>
           <strong>Add test money</strong>
           <span>
-            Get free test ETH and Stock Tokens from the <a href={FAUCETS.robinhood} target="_blank" rel="noreferrer">Robinhood Chain faucet</a> and USDG from the{" "}
-            <a href={FAUCETS.paxos} target="_blank" rel="noreferrer">Paxos faucet</a>, then shield them.
+            <FaucetNote lead="guide" />
           </span>
         </li>
         <li>
           <strong>Pick a market</strong>
-          Buy the token, or trade its price.
+          {SPOT_ENABLED ? "Buy the token, or trade its price." : "Go long or short on its price."}
         </li>
       </ul>
     </section>
@@ -201,7 +203,7 @@ export function AppEntry() {
         </span>
       </div>
 
-      {wrongChain ? <p className="notice" data-tone="warning">{copy.errors.wrongNetwork}</p> : null}
+      {wrongChain ? <p className="notice" data-tone="warning">{NETWORK_COPY.wrongNetwork}</p> : null}
       {!address ? <ConnectIntro /> : null}
 
       <div className={styles.columns}>

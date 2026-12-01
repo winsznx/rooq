@@ -3,7 +3,7 @@ import { ACCOUNT_DERIVATION } from "./account";
 import { ChainState, ServiceDown } from "./chain-state";
 import { PRIVATE_RECORD_VERSION } from "./config";
 import type { Engine } from "./engine";
-import { DEPLOYMENT_MISMATCH } from "./deployment-pin";
+import { DEPLOYMENT_MISMATCH, NOT_DEPLOYED } from "./deployment-pin";
 import type { DepositReservation } from "./deposit-reservations";
 import { Named } from "./named";
 import { buildPublicView } from "./public-view";
@@ -140,7 +140,7 @@ async function publicTick() {
       runtimePrefetch ??= setTimeout(() => void loadRuntime().catch((error: unknown) => console.warn("rooq: proving engine not loaded yet", error)), 2_000);
     } catch (error) {
       console.warn("rooq: public data read failed", error);
-      const code = error instanceof ServiceDown ? (error.service === "rpc" ? "NETWORK_UNREACHABLE" : error.detail === DEPLOYMENT_MISMATCH ? DEPLOYMENT_MISMATCH : `${error.service.toUpperCase()}_UNAVAILABLE`) : "SYNC_FAILED";
+      const code = error instanceof ServiceDown ? (error.service === "rpc" ? "NETWORK_UNREACHABLE" : error.detail === DEPLOYMENT_MISMATCH || error.detail === NOT_DEPLOYED ? error.detail : `${error.service.toUpperCase()}_UNAVAILABLE`) : "SYNC_FAILED";
       if (chain.deployment) emit({ e: "view", view: buildPublicView(chain, code) });
       else emit({ e: "offline", code });
     }
