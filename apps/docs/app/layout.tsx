@@ -7,17 +7,15 @@ import { DOCS_URL, SITE_NAME } from "@/lib/site";
 import { mono, sans } from "./fonts";
 import "./globals.css";
 
-const description = "How Rooq works: private spot and perps for stock tokens on Robinhood Chain testnet. What others can see, what you can lose and how to use it.";
-
-const SHARE_IMAGE = { url: "/social/docs/introduction.jpg", width: 1200, height: 630, alt: "What is Rooq, Rooq Docs" };
+const description = "How Rooq works: private spot and perps on Robinhood Chain and Elysium testnet. What others can see, what you can lose and how to use it.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(DOCS_URL),
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   description,
   applicationName: SITE_NAME,
-  openGraph: { type: "website", siteName: SITE_NAME, title: SITE_NAME, description, url: DOCS_URL, images: [SHARE_IMAGE] },
-  twitter: { card: "summary_large_image", title: SITE_NAME, description, images: [SHARE_IMAGE] },
+  openGraph: { type: "website", siteName: SITE_NAME, title: SITE_NAME, description, url: DOCS_URL },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description },
 };
 
 export const viewport: Viewport = {
