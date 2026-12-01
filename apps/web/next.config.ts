@@ -39,6 +39,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@rooq/sdk", "@rooq/config", "@rooq/ui", "@rooq/private-sdk"],
   typedRoutes: true,
   poweredByHeader: false,
+  // Share cards for markets not known at build time render on request and read these from disk.
+  outputFileTracingIncludes: { "/app/trade/**": ["./lib/og/fonts/**", "./public/logos/**", "./public/brand/logos/horizontal-reversed.svg"] },
   images: {
     remotePatterns: [],
   },

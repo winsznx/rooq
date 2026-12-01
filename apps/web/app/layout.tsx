@@ -18,20 +18,21 @@ const mono = localFont({
   display: "swap",
 });
 
+const SITE_TITLE = IS_ELYSIUM ? "Rooq | Private perps on Elysium" : "Rooq | Private markets for stock tokens";
 const SHARE_DESCRIPTION = IS_ELYSIUM
   ? "Trade BTC, ETH, HYPE and eight more perps on Elysium, priced from Hyperliquid's oracle, while your size, side and liquidation price stay out of public view. Testnet."
   : "Buy stock tokens like TSLA and AMZN or trade their price with leverage on Robinhood Chain, while your balances and positions stay out of public view. Testnet.";
-const SHARE_IMAGE = { url: "/brand/social/og-private-1200x630.png", width: 1200, height: 630, alt: "Rooq. Private markets for stock tokens." };
 
 export const metadata: Metadata = {
-  title: { default: "Rooq | Private markets for stock tokens", template: "%s | Rooq" },
+  title: { default: SITE_TITLE, template: "%s | Rooq" },
   keywords: ["private trading", "stock tokens", "tokenized stocks", "perpetuals", "private perps", "private spot", "zero-knowledge", "Robinhood Chain", "TSLA", "USDG"],
   description: SHARE_DESCRIPTION,
   applicationName: "Rooq",
   robots: { index: true, follow: true },
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3200"),
-  openGraph: { title: "Rooq | Private markets for stock tokens", description: SHARE_DESCRIPTION, siteName: "Rooq", type: "website", images: [SHARE_IMAGE] },
-  twitter: { card: "summary_large_image", title: "Rooq | Private markets for stock tokens", description: SHARE_DESCRIPTION, images: [SHARE_IMAGE] },
+  // Share images come from each route's opengraph-image file, so a link previews the page it opens.
+  openGraph: { title: SITE_TITLE, description: SHARE_DESCRIPTION, siteName: "Rooq", type: "website" },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SHARE_DESCRIPTION },
 };
 
 export const viewport: Viewport = {
