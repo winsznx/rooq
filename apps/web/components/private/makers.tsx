@@ -40,7 +40,7 @@ function BackingForm({ markets }: { markets: readonly MarketView[] }) {
   return (
     <section className={styles.card} aria-label="Post backing">
       <h2 className={styles.cardTitle}>Post private backing</h2>
-      <Segmented<string> value={marketId} onChange={setMarketId} label="Market" options={markets.map((x) => ({ value: x.id.toString(), label: <span className={styles.tokenLabel}><MarketIcon market={x.id} />{x.label}</span> }))} />
+      <Segmented<string> wrap={markets.length > 4} value={marketId} onChange={setMarketId} label="Market" options={markets.map((x) => ({ value: x.id.toString(), label: <span className={styles.tokenLabel}><MarketIcon market={x.id} />{x.label}</span> }))} />
       <AmountField label="Backing" value={amount} onChange={setAmount} decimals={t.decimals} unit={t.symbol} balanceLabel={unlocked ? "Private balance" : undefined} balance={free} />
       <AmountField label="Largest fill" value={maxSize} onChange={setMaxSize} decimals={18} unit={m.label} help={`Market maximum ${qty(m.maxPairSize)}`} />
       <div className="field">

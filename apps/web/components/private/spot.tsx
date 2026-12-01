@@ -100,11 +100,11 @@ export function SwapForm({ view, initialFrom, initialTo, lockPair }: { view: Pri
         {lockPair && from ? (
           <div className={styles.between}><TokenLabel view={view} asset={from} /><button type="button" className="btn btn-sm" onClick={flip}>Switch</button></div>
         ) : (
-          <Segmented<string> value={from ?? ""} onChange={(v) => setFrom(v as Hex)} label="From" options={assets.map((t) => ({ value: t.address, label: <TokenLabel view={view} asset={t.address} /> }))} />
+          <Segmented<string> wrap={assets.length > 4} value={from ?? ""} onChange={(v) => setFrom(v as Hex)} label="From" options={assets.map((t) => ({ value: t.address, label: <TokenLabel view={view} asset={t.address} /> }))} />
         )}
         <AmountField label="Amount" value={text} onChange={setText} decimals={fromToken?.decimals ?? 18} unit={fromToken?.symbol ?? ""} balanceLabel={unlocked ? "Private balance" : undefined} balance={free} onMax={unlocked && fromToken ? () => setText(toDecimalInput(free, fromToken.decimals)) : undefined} />
         <span className="field-label"><span>To</span></span>
-        {lockPair && to ? <TokenLabel view={view} asset={to} /> : <Segmented<string> value={to ?? ""} onChange={(v) => setTo(v as Hex)} label="To" options={assets.filter((t) => t.address !== from).map((t) => ({ value: t.address, label: <TokenLabel view={view} asset={t.address} /> }))} />}
+        {lockPair && to ? <TokenLabel view={view} asset={to} /> : <Segmented<string> wrap={assets.length > 4} value={to ?? ""} onChange={(v) => setTo(v as Hex)} label="To" options={assets.filter((t) => t.address !== from).map((t) => ({ value: t.address, label: <TokenLabel view={view} asset={t.address} /> }))} />}
       </div>
       <ExpiryPicker value={expiry} onChange={setExpiry} />
       <div>

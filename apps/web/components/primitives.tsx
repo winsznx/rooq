@@ -276,17 +276,20 @@ export function Segmented<T extends string>({
   value,
   onChange,
   block = false,
+  wrap = false,
 }: {
   label: string;
   options: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
   block?: boolean;
+  /** Lets options flow onto more rows, for lists that outgrow one pill row (markets, tokens). */
+  wrap?: boolean;
 }) {
   const scope = useId();
   return (
     <LayoutGroup id={scope}>
-      <div className={block ? "seg seg-block" : "seg"} role="group" aria-label={label}>
+      <div className={["seg", block ? "seg-block" : "", wrap ? "seg-wrap" : ""].filter(Boolean).join(" ")} role="group" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" aria-pressed={value === o.value} disabled={o.disabled} title={o.disabled ? o.reason : undefined} onClick={() => onChange(o.value)}>
             {o.label}
