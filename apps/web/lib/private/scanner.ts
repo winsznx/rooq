@@ -380,7 +380,7 @@ export function buildView(chain: ChainState, d: Decoded, address: string, sync: 
   return {
     unlocked: true,
     sync: { syncedBlock: chain.syncedBlock, head: chain.head, processed: chain.processed, queueLength: chain.queueLength, root: chain.root, updatedAt: Date.now(), error: sync.error },
-    chainNow: chain.chainNow, health: { readApi: true, relayer: !chain.relayerDown, rpc: true }, tokens: [...chain.tokens.values()], markets: chain.markets, pools: chain.pools, create: chain.create, exitBond: dep.exitBond, pool: dep.pool, relayerFee: chain.relayerFees,
+    chainNow: chain.chainNow, health: { readApi: true, relayer: !chain.relayerDown, rpc: true }, tokens: [...chain.tokens.values()], markets: chain.markets, pools: chain.pools, create: chain.create, createdChecked: chain.createdChecked, exitBond: dep.exitBond, pool: dep.pool, relayerFee: chain.relayerFees,
     address, balances, locks, positions, claims, lp, activity, legacy: d.legacy,
   };
 }

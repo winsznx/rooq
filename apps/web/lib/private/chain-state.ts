@@ -217,6 +217,12 @@ export class ChainState {
   create: CreateInfo | null = null;
   private marketsFrom: bigint | null = null;
   private createdMarkets: { id: bigint; feedId: Hex }[] = [];
+  /** Markets found by the chain scan, read once each and merged into every market list built after. */
+  private createdViews = new Map<bigint, MarketView>();
+  /** The chain scan for created markets runs beside the sync, never in front of the first paint. */
+  private createdRun: Promise<void> | null = null;
+  /** True once that scan has settled, so a missing created market or creation info means absent, not unread. */
+  createdChecked = false;
   relayerFees: { asset: Hex; amount: bigint }[] = [];
   relayerFeeAddress: { auth: bigint; pk: Point } | null = null;
   records: RecordRow[] = [];
@@ -308,6 +314,8 @@ export class ChainState {
     this.logsFrom = null;
     this.marketsFrom = null;
     this.createdMarkets = [];
+    this.createdViews.clear();
+    this.createdChecked = false;
     this.spent.clear();
     this.exits.clear();
     this.ends.clear();
@@ -492,16 +500,20 @@ export class ChainState {
       markAgeSeconds: now !== null ? Math.max(0, Number(now - BigInt(m.markUpdatedAt))) : null, imrWad: BigInt(m.imrWad), mmrWad: BigInt(m.mmrWad), penaltyBps: BigInt(m.penaltyBps), scale: BigInt(m.scale), takerFeeBps: BigInt(m.takerFeeBps),
       maxPairSize: BigInt(m.maxPairSize), maxCloseSpreadBps: caps[i] ?? null, maxOiUsdWad: BigInt(m.maxOiUsdWad), maxFundingPerHourWad: BigInt(m.maxFundingPerHourWad), fundingIndex: BigInt(m.funding.index), fundingLastEpoch: BigInt(m.funding.lastEpoch), fundingEpochs: m.funding.epochs,
     }));
-    for (const m of markets) {
-      const id = BigInt(m.market);
-      const known = this.funding.get(id)?.length ?? 0;
-      if (known >= m.funding.epochs) continue;
-      const res = await readJson<{ items: { index: string; mark: string; block: string; asOf: string; dt: string }[] }>(`/v1/markets/${m.market}/funding?from=0&limit=512`);
-      this.funding.set(id, res.items.map((e) => ({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) })));
-    }
-    await this.loadCreatedMarkets();
+    const stale = markets.filter((m) => (this.funding.get(BigInt(m.market))?.length ?? 0) < m.funding.epochs);
+    const [histories, pools] = await Promise.all([
+      Promise.all(stale.map((m) => readJson<{ items: { index: string; mark: string; block: string; asOf: string; dt: string }[] }>(`/v1/markets/${m.market}/funding?from=0&limit=512`))),
+      readJson<{ spot: Address | null; pools: { id: string; token0: Hex; token1: Hex; feeBps: string; seeded: boolean }[] }>("/v1/spot/pools"),
+    ]);
+    stale.forEach((m, i) => this.funding.set(BigInt(m.market), histories[i]!.items.map((e) => ({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) }))));
+    for (const [id, view] of this.createdViews) if (!this.markets.some((m) => m.id === id)) this.markets.push(view);
+    this.createdRun ??= this.loadCreatedMarkets()
+      .catch((error: unknown) => console.warn("rooq: created markets not read from chain yet", error))
+      .finally(() => {
+        this.createdChecked = true;
+        this.createdRun = null;
+      });
     await this.loadPriceHistory();
-    const pools = await readJson<{ spot: Address | null; pools: { id: string; token0: Hex; token1: Hex; feeBps: string; seeded: boolean }[] }>("/v1/spot/pools");
     const low = (x: Hex): Hex => `0x${x.slice(-40)}`;
     this.pools = pools.pools.map((p) => ({ id: BigInt(p.id), token0: low(p.token0), token1: low(p.token1), feeBps: BigInt(p.feeBps), seeded: p.seeded }));
   }
@@ -547,12 +559,12 @@ export class ChainState {
       if (this.createdMarkets.length === 0) return;
       const oracle = await client.readContract({ address: d.pool, abi: POOL_READS, functionName: "oracle" });
       for (const c of this.createdMarkets) {
-        if (this.markets.some((m) => m.id === c.id)) continue;
+        if (this.createdViews.has(c.id) || this.markets.some((m) => m.id === c.id)) continue;
         const [m, f, price, cap] = await Promise.all([
           client.readContract({ address: d.pool, abi: POOL_READS, functionName: "market", args: [c.id] }), client.readContract({ address: d.pool, abi: POOL_READS, functionName: "funding", args: [c.id] }),
           client.readContract({ address: oracle, abi: ORACLE_READS, functionName: "getPrice", args: [c.feedId] }), this.closeSpreadCap(c.id, undefined),
         ]);
-        this.markets.push({
+        this.createdViews.set(c.id, {
           id: c.id, label: keyForMarket(c.id) ?? `Market ${c.id}`, collateral: m.asset, feedId: c.feedId, fundingPerSecondWad: null, history: [], mark: price[2] ? price[0] : null, markFresh: price[2], markAgeSeconds: this.chainNow !== null ? Math.max(0, Number(this.chainNow - price[1])) : null,
           imrWad: m.imrWad, mmrWad: m.mmrWad, penaltyBps: m.penaltyBps, scale: m.scale, takerFeeBps: m.takerFeeBps, maxPairSize: m.maxPairSize, maxCloseSpreadBps: cap, maxOiUsdWad: m.maxOiUsdWad, maxFundingPerHourWad: m.maxFundingPerHourWad, fundingIndex: f.index, fundingLastEpoch: f.lastEpoch, fundingEpochs: 0,
         });
@@ -668,12 +680,11 @@ export class ChainState {
   /** What anyone can see with no account: market prices, pools and the current head. Pages no private data. */
   async syncPublic(): Promise<void> {
     assertDeployed();
-    const s = await readJson<{ syncedBlock: string | null; processed: number; queueLength: number; root: Hex }>("/v1/sync");
+    const [s, fromApi] = await Promise.all([readJson<{ syncedBlock: string | null; processed: number; queueLength: number; root: Hex }>("/v1/sync"), this.loadPublic()]);
     this.syncedBlock = s.syncedBlock === null ? null : BigInt(s.syncedBlock);
     this.queueLength = s.queueLength;
     this.processed = s.processed;
     this.root = s.root;
-    const fromApi = await this.loadPublic();
     await this.loadDeployment();
     if (!fromApi) {
       try {
@@ -683,8 +694,7 @@ export class ChainState {
         throw new ServiceDown(RPC_SOURCE, error instanceof Error ? error.message : "head unavailable");
       }
     }
-    await this.loadMarkets();
-    await this.loadRelayerStatus();
+    await Promise.all([this.loadMarkets(), this.loadRelayerStatus()]);
   }
 
   async sync(): Promise<void> {
@@ -714,8 +724,7 @@ export class ChainState {
       if (error instanceof ServiceDown) throw error;
       throw new ServiceDown(RPC_SOURCE, error instanceof Error ? error.message : "log read failed");
     }
-    await this.loadMarkets();
-    await this.loadRelayerStatus();
+    await Promise.all([this.loadMarkets(), this.loadRelayerStatus()]);
   }
 
   /** A dead relayer must not stop a wallet reading its own balances: that's when it needs the direct exit most. */

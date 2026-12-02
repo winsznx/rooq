@@ -132,11 +132,12 @@ export function PrivateSpotTicket({ m }: { m: ListedMarket }) {
 
 function SwapBody() {
   const view = useView();
-  if (!view) return <Offline title="Private swap" />;
+  const head = { title: "Private swap", sub: "Your trade, your wallet and the amounts stay private. The operator fills it inside the minimum you set, or it refunds at expiry." };
+  if (!view) return <Offline {...head} shape="split" />;
   const pending = view.locks.filter((l) => l.role === "swap" && (l.status === "live" || l.status === "queued" || l.status === "expired"));
   return (
     <div className={styles.page}>
-      <PageHead title="Private swap" sub="Your trade, your wallet and the amounts stay private. The operator fills it inside the minimum you set, or it refunds at expiry." actions={<SyncBadge />} />
+      <PageHead {...head} actions={<SyncBadge />} />
       <ServiceNotice />
       <div className={styles.split}>
         <section className={styles.card} aria-label="Swap"><SwapForm view={view} /></section>

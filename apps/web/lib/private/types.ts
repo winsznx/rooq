@@ -212,6 +212,8 @@ export interface PrivateView {
   readonly markets: readonly MarketView[];
   readonly pools: readonly PoolView[];
   readonly create: CreateInfo | null;
+  /** False until the chain scan for created markets and creation info has finished once. */
+  readonly createdChecked: boolean;
   readonly exitBond: bigint;
   readonly pool: Hex;
   readonly relayerFee: readonly { readonly asset: Hex; readonly amount: bigint }[];

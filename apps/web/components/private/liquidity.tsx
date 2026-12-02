@@ -266,11 +266,12 @@ function RemoveDialog({ lp, view, onClose }: { lp: LpView | null; view: PrivateV
 function Body() {
   const view = useView();
   const [removing, setRemoving] = useState<LpView | null>(null);
-  if (!view) return <Offline title="Private liquidity" />;
+  const head = { title: "Private liquidity", sub: "Deposit into a pool privately. Pool reserves and your share stay hidden." };
+  if (!view) return <Offline {...head} shape="split" />;
   const locks = view.locks.filter((l) => l.role === "lp" && (l.status === "live" || l.status === "queued" || l.status === "expired"));
   return (
     <div className={styles.page}>
-      <PageHead title="Private liquidity" sub="Deposit into a pool privately. Pool reserves and your share stay hidden." actions={<SyncBadge />} />
+      <PageHead {...head} actions={<SyncBadge />} />
       <ServiceNotice />
       <div className={styles.split}>
         <div className={styles.grid2}>

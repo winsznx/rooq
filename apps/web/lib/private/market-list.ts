@@ -28,10 +28,17 @@ function identity(key: string, label: string): Pick<ListedMarket, "symbol" | "na
   return { symbol: asset?.symbol ?? (crypto ? key : label), name, logoUrl, assetClass: isTestFixture ? "test-fixture" : (asset?.assetClass ?? "crypto"), isTestFixture };
 }
 
+/** Every key this build lists, perps or spot, in config order. */
+export const LISTED_KEYS: readonly string[] = [...new Set([...PRIVATE_MARKET_BY_KEY.keys(), ...PRIVATE_POOL_BY_KEY.keys()])];
+
+/** The identity of a listed key from static config, so a screen can name the market before chain state loads. */
+export function listedIdentity(key: string): Pick<ListedMarket, "symbol" | "name" | "logoUrl" | "assetClass" | "isTestFixture"> | null {
+  return PRIVATE_MARKET_BY_KEY.has(key) || PRIVATE_POOL_BY_KEY.has(key) ? identity(key, key) : null;
+}
+
 export function listedMarkets(view: Pick<PrivateView, "markets" | "pools">): ListedMarket[] {
-  const keys = new Set<string>([...PRIVATE_MARKET_BY_KEY.keys(), ...PRIVATE_POOL_BY_KEY.keys()]);
   const out: ListedMarket[] = [];
-  for (const key of keys) {
+  for (const key of LISTED_KEYS) {
     const id = PRIVATE_MARKET_BY_KEY.get(key);
     const poolId = PRIVATE_POOL_BY_KEY.get(key);
     const market = id === undefined ? null : (view.markets.find((m) => m.id === id) ?? null);

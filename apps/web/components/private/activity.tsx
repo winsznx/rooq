@@ -25,10 +25,11 @@ function saveReceipt(entry: ActivityEntry) {
 
 function Body() {
   const view = useView();
-  if (!view) return <Offline title="Private activity" />;
+  const head = { title: "Private activity", sub: "Rebuilt on this device from chain data with your keys. Nobody else can read these details." };
+  if (!view) return <Offline {...head} shape="list" />;
   return (
     <div className={styles.page}>
-      <PageHead title="Private activity" sub="Rebuilt on this device from chain data with your keys. Nobody else can read these details." actions={<SyncBadge />} />
+      <PageHead {...head} actions={<SyncBadge />} />
       <ServiceNotice />
       {!view.unlocked ? (
         <StateBlock kind="locked" title="Your activity is private" body="Open your account to rebuild it on this device." actions={<button type="button" className="btn btn-sm" onClick={() => void ensureAccount()}>Open account</button>} />

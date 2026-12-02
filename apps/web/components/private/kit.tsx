@@ -96,16 +96,62 @@ export const withAccount = (action: () => void | Promise<void>) => {
 /** No market data yet: quietly loading, or a true "unreachable" once the worker has tried. */
 export function PrivateUnavailable() {
   const { offline } = usePrivate();
-  if (!offline) return <Skeleton width="60%" height={16} />;
+  if (!offline) return <LoadingCards shape="card" />;
   if (offline === NOT_DEPLOYED) return <p className="notice" role="status">{NOT_DEPLOYED_COPY}</p>;
   return <p className="notice" data-tone="warning" role="alert">The private services can&apos;t be reached, so this can&apos;t be shown right now. Nothing falls back to a public path.</p>;
 }
 
-export function Offline({ title }: { title: string }) {
+/** The arrangement of a page's cards, so its placeholder takes the same boxes the content will. */
+export type PageShape = "card" | "list" | "split" | "form";
+
+function CardSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className={styles.card}>
+      <Skeleton width={140} height={14} />
+      <div>
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className={styles.rowLine}>
+            <Skeleton width={i % 2 ? 96 : 136} height={12} />
+            <Skeleton width={72} height={12} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FormSkeleton() {
+  return (
+    <div className={styles.card} style={{ maxWidth: 640 }}>
+      <Skeleton width={160} height={14} />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={styles.stack}>
+          <Skeleton width={88} height={12} />
+          <Skeleton width="100%" height={44} />
+        </div>
+      ))}
+      <Skeleton width="100%" height={48} round />
+    </div>
+  );
+}
+
+function LoadingCards({ shape }: { shape: PageShape }) {
+  return (
+    <div className={shape === "split" ? styles.split : styles.stack} aria-busy="true">
+      <span className="sr-only" role="status">Loading</span>
+      {shape === "form" ? <FormSkeleton /> : <CardSkeleton rows={shape === "card" ? 3 : 5} />}
+      {shape === "list" || shape === "split" ? <CardSkeleton rows={3} /> : null}
+    </div>
+  );
+}
+
+/** A private page before its view loads: the real heading, then placeholders in the page's own layout. */
+export function Offline({ title, sub, shape }: { title: string; sub: string; shape: PageShape }) {
+  const { offline } = usePrivate();
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>{title}</h1>
-      <PrivateUnavailable />
+      <PageHead title={title} sub={sub} />
+      {offline ? <PrivateUnavailable /> : <LoadingCards shape={shape} />}
     </div>
   );
 }

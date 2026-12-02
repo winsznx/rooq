@@ -9,7 +9,7 @@ import { fundingPerHour, price } from "@/lib/display";
 import { AssetEmblem, PerpStatusPill, Segmented, Skeleton, StateBlock, TestTag } from "@/components/primitives";
 import { PrivateUnavailable } from "@/components/private/kit";
 import { usePrivate } from "@/lib/private/client";
-import { listedMarkets, type ListedMarket } from "@/lib/private/market-list";
+import { LISTED_KEYS, listedIdentity, listedMarkets, type ListedMarket } from "@/lib/private/market-list";
 import { SPOT_ENABLED } from "@/lib/private/markets";
 import { toggleWatchlist, useWatchlist } from "@/lib/preferences";
 import { Search, Star } from "@/components/icons";
@@ -38,8 +38,31 @@ function WatchButton({ m, watched }: { m: ListedMarket; watched: boolean }) {
 const modeOf = (m: ListedMarket) => (m.market ? "perps" : "spot");
 const leverageOf = (m: ListedMarket) => (m.market ? `${(1e18 / Number(m.market.imrWad)).toFixed(1)}x` : "-");
 
+/** A listed market's row before chain state arrives: the real name and logo, placeholders for the numbers. */
+function LoadingRow({ marketKey }: { marketKey: string }) {
+  const id = listedIdentity(marketKey);
+  if (!id) return null;
+  return (
+    <tr aria-busy="true">
+      <td style={{ width: 36, paddingRight: 0 }} />
+      <td>
+        <div className={styles.marketCell}>
+          <AssetEmblem logoUrl={id.logoUrl} assetClass={id.assetClass} size={32} label={id.symbol} />
+          <div className={styles.marketText}>
+            <strong>{id.symbol}</strong>
+            <span className="t-small muted">{id.name}</span>
+          </div>
+        </div>
+      </td>
+      {[72, 56, 40, 40, 48].map((w, i) => <td key={i} className="n"><Skeleton width={w} height={14} /></td>)}
+      <td><Skeleton width={64} height={20} round /></td>
+      <td><Skeleton width={56} height={32} round /></td>
+    </tr>
+  );
+}
+
 export function MarketsDirectory() {
-  const { view } = usePrivate();
+  const { view, offline } = usePrivate();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [leverageOnly, setLeverageOnly] = useState(false);
@@ -81,7 +104,7 @@ export function MarketsDirectory() {
         </label>
       </div>
 
-      {!markets ? <PrivateUnavailable /> : null}
+      {!markets && offline ? <PrivateUnavailable /> : null}
 
       <div className={styles.tablePanel}>
         <div className="table-scroll">
@@ -101,7 +124,7 @@ export function MarketsDirectory() {
             </thead>
             <tbody>
               {!markets ? (
-                <tr><td colSpan={9}><Skeleton width="60%" /></td></tr>
+                offline ? null : LISTED_KEYS.map((key) => <LoadingRow key={key} marketKey={key} />)
               ) : rows.map((m) => (
                 <tr key={m.key} className="link-row" onClick={() => router.push(`/app/trade/${m.key}?mode=${modeOf(m)}`)}>
                   <td style={{ width: 36, paddingRight: 0 }}><WatchButton m={m} watched={watchlist.includes(m.key)} /></td>
