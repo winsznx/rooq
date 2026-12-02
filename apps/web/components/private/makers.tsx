@@ -63,7 +63,8 @@ function BackingForm({ markets }: { markets: readonly MarketView[] }) {
 function Body() {
   const view = useView();
   const [managing, setManaging] = useState<string | null>(null);
-  if (!view) return <Offline title="Maker desk" />;
+  const head = { title: "Maker desk", sub: "Back private perps from a private balance. Takers can't see who backs a fill." };
+  if (!view) return <Offline {...head} shape="split" />;
   if (view.markets.length === 0) return <StateBlock kind="unavailable" title="No private markets in this deployment" />;
   const locks = view.locks.filter((l) => l.role === "maker" && (l.status === "live" || l.status === "queued" || l.status === "expired"));
   const positions = view.positions.filter((p) => p.side === "maker" && p.status === "open");
@@ -71,7 +72,7 @@ function Body() {
   const asset = view.markets[0]!.collateral;
   return (
     <div className={styles.page}>
-      <PageHead title="Maker desk" sub="Back private perps from a private balance. Takers can't see who backs a fill." actions={<SyncBadge />} />
+      <PageHead {...head} actions={<SyncBadge />} />
       <ServiceNotice />
       <div className={styles.split}>
         <div className={styles.stack}>

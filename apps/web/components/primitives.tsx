@@ -253,8 +253,9 @@ export function Hint({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-export function Skeleton({ width, height = 14 }: { width: number | string; height?: number }) {
-  return <span className="skeleton" style={{ display: "inline-block", width, height }} aria-hidden />;
+/** A placeholder block. `round` draws a pill, for controls and tags. */
+export function Skeleton({ width, height = 14, round = false }: { width: number | string; height?: number | string; round?: boolean }) {
+  return <span className="skeleton" data-round={round || undefined} style={{ display: "inline-block", width, height }} aria-hidden />;
 }
 
 function SelectionFill() {

@@ -119,10 +119,11 @@ function Form({ view }: { view: PrivateView }) {
 
 export function PrivateCreate() {
   const view = useView();
-  if (!view) return <Offline title="Create a market" />;
+  const head = { title: "Create a market", sub: "Pick a risk tier and an approved price feed, then post a bond." };
+  if (!view?.createdChecked) return <Offline {...head} shape="form" />;
   return (
     <div className={styles.page}>
-      <PageHead title="Create a market" sub="Pick a risk tier and an approved price feed, then post a bond." />
+      <PageHead {...head} />
       {view.create ? <Form view={view} /> : <StateBlock kind="unavailable" title="Market creation isn't available on this deployment" />}
     </div>
   );

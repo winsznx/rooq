@@ -48,14 +48,15 @@ function PortfolioBody() {
   const funds = useFunds();
   const [tab, setTab] = useState<Tab>("open");
   const [managing, setManaging] = useState<string | null>(null);
-  if (!view) return <Offline title="Portfolio" />;
+  const head = { title: "Portfolio", sub: "Private balances and positions, decrypted on this device from chain data." };
+  if (!view) return <Offline {...head} shape="list" />;
   const open = view.positions.filter((p) => p.status === "open");
   const closed = view.positions.filter((p) => p.status !== "open");
   const pending = view.locks.filter((l) => l.status === "live" || l.status === "queued" || l.status === "expired");
   const claims = view.claims.filter((c) => c.status === "waiting" || c.status === "redeemable");
   return (
     <div className={styles.page}>
-      <PageHead title="Portfolio" sub="Private balances and positions, decrypted on this device from chain data." actions={<SyncBadge />} />
+      <PageHead {...head} actions={<SyncBadge />} />
       <ServiceNotice />
       <BalancesPanel {...funds.actions} />
       <RememberCard />

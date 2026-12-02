@@ -897,8 +897,17 @@ svg {
 }
 
 .skeleton {
-  border-radius: 4px;
-  background: var(--rq-surface-pressed);
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--rq-surface-pressed) 30%, color-mix(in oklab, var(--rq-surface-pressed) 45%, var(--rq-surface)) 50%, var(--rq-surface-pressed) 70%) 0 0 / 300% 100%;
+  animation: rq-skeleton 1.6s ease-in-out infinite;
+}
+.skeleton[data-round] { border-radius: 999px; }
+@keyframes rq-skeleton {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
 }
 
 .stack {

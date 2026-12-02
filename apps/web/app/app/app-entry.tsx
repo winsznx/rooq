@@ -6,7 +6,7 @@ import { useAccount } from "wagmi";
 import type { Route } from "next";
 import { copy } from "@rooq/ui";
 import { usePrivate } from "@/lib/private/client";
-import { findListed, listedMarkets, type ListedMarket } from "@/lib/private/market-list";
+import { findListed, LISTED_KEYS, listedIdentity, listedMarkets, type ListedMarket } from "@/lib/private/market-list";
 import { CHAIN_CONFIG, ENV, ENV_LABEL } from "@/lib/env";
 import { IS_ELYSIUM } from "@/lib/network";
 import { NETWORK_COPY } from "@/lib/network-copy";
@@ -136,6 +136,7 @@ function ConnectIntro() {
 }
 
 function MarketList({ markets }: { markets: readonly ListedMarket[] | undefined }) {
+  const { offline } = usePrivate();
   return (
     <section className={styles.block} aria-label={copy.nav.markets}>
       <BlockHead title={copy.nav.markets} link={{ href: "/app/markets", label: "See all" }} />
@@ -156,8 +157,25 @@ function MarketList({ markets }: { markets: readonly ListedMarket[] | undefined 
             </Link>
           ))}
         </div>
-      ) : (
-        <Skeleton width="60%" />
+      ) : offline ? null : (
+        <div aria-busy="true">
+          {LISTED_KEYS.map((key) => {
+            const id = listedIdentity(key);
+            return id ? (
+              <div key={key} className={styles.marketRow}>
+                <AssetEmblem logoUrl={id.logoUrl} assetClass={id.assetClass} size={32} label={id.symbol} />
+                <span className={styles.marketName}>
+                  <strong>{id.symbol}</strong>
+                  <span>{id.name}</span>
+                </span>
+                <Skeleton width={56} height={20} round />
+                <span className={styles.marketPrice}>
+                  <Skeleton width={72} height={14} />
+                </span>
+              </div>
+            ) : null;
+          })}
+        </div>
       )}
     </section>
   );

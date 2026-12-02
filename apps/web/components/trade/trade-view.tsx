@@ -10,12 +10,13 @@ import { PrivatePerpsTicket, PrivateTray, usePrivateLevels } from "@/components/
 import { PrivateSpotTicket } from "@/components/private/spot";
 import { NOT_DEPLOYED_COPY } from "@/components/private/kit";
 import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
-import { Skeleton, StateBlock, Tabs, tabId, tabPanelId } from "../primitives";
+import { StateBlock, Tabs, tabId, tabPanelId } from "../primitives";
 import { Menu } from "../icons";
 import { useShell } from "../shell/app-shell";
 import { MarketHeader, type Mode } from "./market-header";
 import { MarketFacts } from "./market-facts";
 import { PrivateChart } from "./private-chart";
+import { ChartSkeleton, MarketHeaderSkeleton, TicketSkeleton, TraySkeleton } from "./trade-skeleton";
 import styles from "./trade.module.css";
 
 type Section = "chart" | "trade" | "position";
@@ -44,14 +45,14 @@ export function TradeView({ marketKey, mode: requestedMode }: { marketKey: strin
   const hidden = useHideValues();
   const levels = usePrivateLevels(mode === "perps" ? privateMarket : null, hidden);
 
-  if (!markets) {
+  if (!markets && offline) {
     return (
       <div className={styles.stateWrap}>
-        {offline === NOT_DEPLOYED ? <StateBlock kind="empty" title="Not deployed yet" body={NOT_DEPLOYED_COPY} /> : offline ? <StateBlock kind="unavailable" title="This market can't be read right now" body="The private services can't be reached. Prices and balances aren't shown until they can be verified." /> : <><Skeleton width="60%" height={28} /><p className="muted t-small">Reading market state from the chain.</p></>}
+        {offline === NOT_DEPLOYED ? <StateBlock kind="empty" title="Not deployed yet" body={NOT_DEPLOYED_COPY} /> : <StateBlock kind="unavailable" title="This market can't be read right now" body="The private services can't be reached. Prices and balances aren't shown until they can be verified." />}
       </div>
     );
   }
-  if (!m) {
+  if (markets && !m && view?.createdChecked) {
     return (
       <div className={styles.stateWrap}>
         <StateBlock kind="empty" title="Market not found" body="This market isn't in the private deployment." actions={<Link className="btn" href="/app/markets">{copy.portfolio.openMarket}</Link>} />
@@ -71,8 +72,8 @@ export function TradeView({ marketKey, mode: requestedMode }: { marketKey: strin
     <div className={styles.page} data-mode={mode}>
       <div className={styles.grid}>
         <div className={styles.headArea}>
-          <MarketHeader m={m} mode={mode} factsOpen={factsOpen} onToggleFacts={() => setFactsOpen((o) => !o)} />
-          {factsOpen ? <MarketFacts m={m} mode={mode} /> : null}
+          {m ? <MarketHeader m={m} mode={mode} factsOpen={factsOpen} onToggleFacts={() => setFactsOpen((o) => !o)} /> : <MarketHeaderSkeleton marketKey={marketKey} mode={mode} />}
+          {m && factsOpen ? <MarketFacts m={m} mode={mode} /> : null}
         </div>
 
         <div className={styles.sectionBar}>
@@ -84,17 +85,17 @@ export function TradeView({ marketKey, mode: requestedMode }: { marketKey: strin
         </div>
 
         <div className={styles.chartArea} data-section-hidden={section !== "chart"} role="tabpanel" id={tabPanelId("trade-section", "chart")} aria-labelledby={tabId("trade-section", "chart")}>
-          <PrivateChart key={m.key} symbol={m.symbol} history={privateMarket?.history ?? []} levels={levels} />
+          {m ? <PrivateChart key={m.key} symbol={m.symbol} history={privateMarket?.history ?? []} levels={levels} /> : <ChartSkeleton />}
         </div>
 
         <div className={styles.ticketArea} data-section-hidden={section !== "trade"} role="tabpanel" id={tabPanelId("trade-section", "trade")} aria-labelledby={tabId("trade-section", "trade")}>
           <section className={styles.ticketPanel} aria-label={perps ? "Perpetual order ticket" : "Spot order ticket"}>
-            {perps ? <PrivatePerpsTicket key={m.key} m={m} /> : <PrivateSpotTicket key={m.key} m={m} />}
+            {!m ? <TicketSkeleton /> : perps ? <PrivatePerpsTicket key={m.key} m={m} /> : <PrivateSpotTicket key={m.key} m={m} />}
           </section>
         </div>
 
         <div className={styles.trayArea} data-section-hidden={section !== "position"} role="tabpanel" id={tabPanelId("trade-section", "position")} aria-labelledby={tabId("trade-section", "position")}>
-          <section className={styles.tray} aria-label={perps ? copy.portfolio.positions : "Your pool position"}>
+          {!m ? <TraySkeleton /> : <section className={styles.tray} aria-label={perps ? copy.portfolio.positions : "Your pool position"}>
             <Tabs
               group="trade-tray"
               label="Position tray"
@@ -109,7 +110,7 @@ export function TradeView({ marketKey, mode: requestedMode }: { marketKey: strin
             <div className={styles.trayBody} role="tabpanel" id={tabPanelId("trade-tray", trayTab)} aria-labelledby={tabId("trade-tray", trayTab)}>
               <PrivateTray market={privateMarket} kind={trayTab} />
             </div>
-          </section>
+          </section>}
         </div>
       </div>
     </div>
