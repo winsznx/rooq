@@ -1,6 +1,6 @@
 import type { Address } from "./types";
 
-export type EnvironmentId = "local" | "local-fork" | "testnet" | "elysium-testnet";
+export type EnvironmentId = "local" | "local-fork" | "testnet" | "elysium-testnet" | "bnb-testnet";
 
 export interface ChainConfig {
   readonly environment: EnvironmentId;
@@ -45,6 +45,21 @@ export const ELYSIUM_TESTNET: ChainConfig = {
   isTestnet: true,
 };
 
+/**
+ * BNB Smart Chain testnet, an L1 that pays gas in tBNB. Verified 2026-12-02: eth_chainId on the RPC below returned 97 and
+ * Safe v1.4.1 is deployed at its canonical addresses.
+ */
+export const BNB_TESTNET: ChainConfig = {
+  environment: "bnb-testnet",
+  chainId: 97,
+  name: "BNB Chain testnet",
+  rpcUrls: ["https://bsc-testnet-rpc.publicnode.com"],
+  explorerUrl: "https://testnet.bscscan.com",
+  nativeCurrency: { name: "BNB", symbol: "tBNB", decimals: 18 },
+  settlementLayer: null,
+  isTestnet: true,
+};
+
 /** Plain anvil with mock fixtures. Used by Foundry tests, E2E and offline development. */
 export const LOCAL_ANVIL: ChainConfig = {
   environment: "local",
@@ -76,6 +91,7 @@ export const CHAINS: Record<EnvironmentId, ChainConfig> = {
   "local-fork": LOCAL_FORK,
   testnet: ROBINHOOD_TESTNET,
   "elysium-testnet": ELYSIUM_TESTNET,
+  "bnb-testnet": BNB_TESTNET,
 };
 
 /** Mainnet is intentionally absent. It requires the audited release gate in docs/known-risks.md. */
