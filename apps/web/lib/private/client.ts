@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 import type { Hex } from "viem";
 import { setPrivateOperations } from "@/lib/operations";
 import type { PoolOracle } from "./chain-state";
-import type { AccountSource, Intent, PrivateOp, PrivateView, RememberedInfo, StartOp, VaultStatus, WorkerEvent, WorkerRequest } from "./types";
+import type { Disclosure, TradeReceipt } from "@rooq/private-sdk";
+import type { AccountSource, Intent, PrivateOp, PrivateView, ReceiptCompetition, RememberedInfo, StartOp, VaultStatus, WorkerEvent, WorkerRequest } from "./types";
 
 export class WalletError extends Error {
   constructor(readonly reason: string, message: string) {
@@ -119,6 +120,9 @@ export const wallet = {
   start: (intent: Intent, title: string, href: string) => call<string>({ m: "start", op: { intent, title, href } satisfies StartOp }),
   retryOp: (id: string) => call<boolean>({ m: "retryOp", id }),
   readMark: (market: bigint) => call<bigint | null>({ m: "readMark", market }),
+  /** Proves a trade receipt on this device for one ended position. */
+  tradeReceipt: (positionId: string, disclosure: Disclosure, competition: ReceiptCompetition | null) =>
+    call<TradeReceipt>({ m: "tradeReceipt", positionId, disclosure, competition }),
   readPoolOracle: (pool: bigint, market: bigint | null) => call<PoolOracle>({ m: "readPoolOracle", pool, market }),
   cancelOp: (id: string) => call<boolean>({ m: "cancelOp", id }),
   dismissOp: (id: string) => call<boolean>({ m: "dismissOp", id }),

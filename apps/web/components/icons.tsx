@@ -180,6 +180,12 @@ export const Docs = (p: IconProps) => (
     <path d="M12 3v3.5h3.5M8 10.5h5M8 13.5h5" />
   </Icon>
 );
+export const Trophy = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6.5 3.5h7v4a3.5 3.5 0 0 1-7 0z" />
+    <path d="M6.5 5H4a2 2 0 0 0 2.5 3M13.5 5H16a2 2 0 0 1-2.5 3M10 11v3M7 16.5h6M8 14h4" />
+  </Icon>
+);
 export const Pulse = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="10" cy="10" r="2" />

@@ -1,6 +1,6 @@
 import type { Address } from "viem";
-import { IS_ELYSIUM } from "@/lib/network";
-import { ELYSIUM_MODULES, ELYSIUM_PRIVATE_DEPLOYMENT } from "@/lib/private/deployment-pin";
+import { NETWORK_ID } from "@/lib/network";
+import { BNB_MODULES, BNB_PRIVATE_DEPLOYMENT, ELYSIUM_MODULES, ELYSIUM_PRIVATE_DEPLOYMENT, type DeploymentPin } from "@/lib/private/deployment-pin";
 
 type ContractList = Readonly<Record<string, { readonly name: string; readonly address: Address }>>;
 
@@ -20,17 +20,25 @@ const ROBINHOOD_CONTRACTS: ContractList = {
   oracleM36: { name: "OracleAdapter", address: "0x938218c1637B7A7c587E9d4F4FF370502b233DF0" },
 };
 
-/** Elysium's contracts come from its deployment pin, so the list fills the moment the pin does. */
-const ELYSIUM_CONTRACTS: ContractList = Object.fromEntries(
-  Object.entries({
-    pool: { name: "PrivatePairs", address: ELYSIUM_PRIVATE_DEPLOYMENT.pool },
-    spot: { name: "PrivateSpot", address: ELYSIUM_PRIVATE_DEPLOYMENT.spot },
-    markets: { name: "PrivateMarkets", address: ELYSIUM_MODULES.markets },
-    oracle: { name: "OracleAdapter", address: ELYSIUM_MODULES.oracle },
-  }).filter(([, c]) => BigInt(c.address) !== 0n),
-);
+/** A crypto network's contracts come from its deployment pin, so the list fills the moment the pin does. */
+function pinnedContracts(pin: DeploymentPin, modules: { readonly markets: Address; readonly oracle: Address }): ContractList {
+  return Object.fromEntries(
+    Object.entries({
+      pool: { name: "PrivatePairs", address: pin.pool },
+      spot: { name: "PrivateSpot", address: pin.spot },
+      markets: { name: "PrivateMarkets", address: modules.markets },
+      oracle: { name: "OracleAdapter", address: modules.oracle },
+    }).filter(([, c]) => BigInt(c.address) !== 0n),
+  );
+}
 
-export const ROOQ_CONTRACTS: ContractList = IS_ELYSIUM ? ELYSIUM_CONTRACTS : ROBINHOOD_CONTRACTS;
+const CONTRACTS_BY_NETWORK: Readonly<Record<typeof NETWORK_ID, () => ContractList>> = {
+  robinhood: () => ROBINHOOD_CONTRACTS,
+  elysium: () => pinnedContracts(ELYSIUM_PRIVATE_DEPLOYMENT, ELYSIUM_MODULES),
+  bnb: () => pinnedContracts(BNB_PRIVATE_DEPLOYMENT, BNB_MODULES),
+};
+
+export const ROOQ_CONTRACTS: ContractList = CONTRACTS_BY_NETWORK[NETWORK_ID]();
 
 /** Rooq's own public service wallets. Naming them is honest: they're operators, not users. */
 const ROBINHOOD_OPERATORS: Readonly<Record<string, string>> = {
@@ -43,7 +51,7 @@ const ROBINHOOD_OPERATORS: Readonly<Record<string, string>> = {
   "0xc1207e46f4f5322033685131a0e2640f2d3324da": "Rooq deployer",
 };
 
-/** Elysium's services sign with the same keys as Robinhood Chain's, so the same wallets are named on both. */
+/** Every network's services sign with the same keys as Robinhood Chain's, so the same wallets are named on all of them. */
 export const ROOQ_OPERATORS: Readonly<Record<string, string>> = ROBINHOOD_OPERATORS;
 
 export interface ActionFacts {

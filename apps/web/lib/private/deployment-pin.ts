@@ -71,10 +71,28 @@ export const ELYSIUM_MODULES: { readonly markets: Address; readonly oracle: Addr
   oracle: "0x18743eC251Fd6850FCA0aAC52CF362E1057ed7F3",
 };
 
+/** contracts/deployments/privacy-97.json, BNB Chain testnet (Dec 3). */
+export const BNB_PRIVATE_DEPLOYMENT: DeploymentPin = {
+  chainId: 97,
+  pool: "0x76CD5599233D90Bd83307eA43d4060e176e7A0b2",
+  spot: "0xfBa4dabC4B447B252ec28619983050f79A64bd01",
+  asset: "0xcbC6BE549f982d22e9EDe1484b5A3d43372452Da",
+  deploymentId: 142443898841474843891528053930080548848436840472754n,
+  accountDerivation: 2,
+  recordVersion: 2,
+};
+
+/** The same deploy's other modules, only so /inspect can name transactions sent to them. */
+export const BNB_MODULES: { readonly markets: Address; readonly oracle: Address } = {
+  markets: "0x2ADC781f68c98e19a005C99d62f2c4620F48EE3A",
+  oracle: "0x01b9a474797A81201FE16125c3b7cF7814f3089d",
+};
+
 /** Which pin a build trusts. A local chain is redeployed on every start, so it has none. */
 export function pinFor(env: EnvironmentId): DeploymentPin | null {
   if (env === "testnet") return TESTNET_PINS[ACTIVE_TESTNET_PIN];
   if (env === "elysium-testnet") return ELYSIUM_PRIVATE_DEPLOYMENT;
+  if (env === "bnb-testnet") return BNB_PRIVATE_DEPLOYMENT;
   return null;
 }
 

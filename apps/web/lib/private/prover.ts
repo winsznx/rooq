@@ -7,7 +7,7 @@ const CACHE_SIZE = 2;
 const MAX_THREADS = 4;
 const PROOF_TIMEOUT_MS = 300_000;
 
-export type WalletCircuit = "spend" | "lock" | "release" | "close_pair" | "pair_update" | "exit_request" | "redeem_claim" | "lp_set";
+export type WalletCircuit = "spend" | "lock" | "release" | "close_pair" | "pair_update" | "exit_request" | "redeem_claim" | "lp_set" | "trade_receipt";
 
 /** Serve bb.js's CRS from this origin, so proving makes no third-party request and works if Aztec's CDN doesn't. */
 export function installCrsMirror(): void {
@@ -78,6 +78,13 @@ export function prove(circuit: WalletCircuit, inputs: Inputs): Promise<Proof> {
       clearTimeout(timer);
     }
   });
+  chain = run.catch(() => undefined);
+  return run;
+}
+
+/** Verifies a proof against this origin's own copy of the circuit, never one that arrived with the proof. */
+export function verify(circuit: WalletCircuit, proof: Proof): Promise<boolean> {
+  const run = chain.then(async () => (await get(circuit)).verify(proof));
   chain = run.catch(() => undefined);
   return run;
 }

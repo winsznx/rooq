@@ -7,6 +7,7 @@ const MAKER = process.env.NEXT_PUBLIC_MAKER_URL ?? "http://127.0.0.1:8701";
 const READ = process.env.NEXT_PUBLIC_PRIVATE_READ_URL ?? "http://127.0.0.1:8710";
 const RELAYER = process.env.NEXT_PUBLIC_PRIVATE_RELAYER_URL ?? "http://127.0.0.1:8711";
 const PRIVATE_RPC = process.env.NEXT_PUBLIC_PRIVATE_RPC_URL ?? "http://127.0.0.1:8548";
+const COMPETITION = process.env.NEXT_PUBLIC_COMPETITION_API_URL ?? "";
 
 function origin(url: string): string {
   try {
@@ -16,11 +17,11 @@ function origin(url: string): string {
   }
 }
 
-/** The build's own public chain only: an Elysium build never allows Robinhood Chain's RPC, nor the reverse. */
+/** The build's own public chain only: a crypto network build never allows Robinhood Chain's RPC, nor the reverse. */
 const PUBLIC_CHAIN_ORIGINS: readonly string[] = [PUBLIC_CHAIN.rpcUrls[0] ?? "", PUBLIC_CHAIN.explorerUrl ?? ""];
 
 export function connectSources(isDev: boolean): string[] {
-  return ["'self'", origin(API), origin(RPC), origin(MAKER), origin(READ), origin(RELAYER), origin(PRIVATE_RPC), PV_URL ? origin(PV_URL) : "", "data:", ...PUBLIC_CHAIN_ORIGINS, isDev ? "ws://localhost:*" : ""].filter(Boolean);
+  return ["'self'", origin(API), origin(RPC), origin(MAKER), origin(READ), origin(RELAYER), origin(PRIVATE_RPC), COMPETITION ? origin(COMPETITION) : "", PV_URL ? origin(PV_URL) : "", "data:", ...PUBLIC_CHAIN_ORIGINS, isDev ? "ws://localhost:*" : ""].filter(Boolean);
 }
 
 /** No third-party script origin may run near key handling, and only scripts this response nonces may start. */

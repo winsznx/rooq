@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { referrerHost, routePattern, type DeviceClass, type PageviewBeacon } from "@rooq/private-sdk/admin";
 import { PV_URL } from "@/lib/pv-url";
 
-const OWN_HOSTS = ["rooq.trade", "elysium.rooq.trade", "docs.rooq.trade", "localhost", "127.0.0.1"] as const;
+const OWN_HOSTS = ["rooq.trade", "elysium.rooq.trade", "bnb.rooq.trade", "docs.rooq.trade", "localhost", "127.0.0.1"] as const;
 const DAY_KEY = "rooq-pv-day";
 
 function optedOut(): boolean {

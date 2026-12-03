@@ -49,6 +49,7 @@ export const DOC_SECTIONS: readonly DocSection[] = [
     title: "Privacy and safety",
     pages: [
       { slug: "how-privacy-works", title: "How privacy works", description: "Exactly what the public, your maker, the risk workers and you can each see." },
+      { slug: "trade-receipts", title: "Trade receipts", description: "Prove a trade's result without revealing the position, your address or the close. What a receipt shows and how it's checked." },
       { slug: "recovery", title: "Recovery", description: "Get back into your account on any device, and what happens while you are away." },
       { slug: "risks", title: "Risks", description: "What can go wrong on Rooq, in plain terms. Read this before you trade." },
     ],

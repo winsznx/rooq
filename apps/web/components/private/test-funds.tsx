@@ -5,7 +5,8 @@ import { formatFixed } from "@rooq/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { parseAbi, type Abi } from "viem";
 import { useAccount } from "wagmi";
-import { ELYSIUM_FAUCET_URL, IS_ELYSIUM } from "@/lib/network";
+import { CHAIN_CONFIG } from "@/lib/env";
+import { CRYPTO_NETWORK } from "@/lib/network";
 import { PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
 import { privatePublicClient } from "@/lib/private/public-client";
 import { useTxRunner } from "@/lib/tx";
@@ -24,11 +25,12 @@ const FAUCET_ABI = parseAbi([
 
 /** Where this network's test money comes from. `lead` opens the sentence, so each surface keeps its own wording. */
 export function FaucetNote({ lead }: { lead: "shield" | "guide" }) {
-  if (IS_ELYSIUM) {
+  if (CRYPTO_NETWORK) {
+    const gas = CHAIN_CONFIG.nativeCurrency.symbol;
     return (
       <>
-        {lead === "shield" ? "Need test funds? HYPE for gas comes from the " : "Get free test HYPE for gas from the "}
-        <a href={ELYSIUM_FAUCET_URL} target="_blank" rel="noreferrer">Elysium faucet</a>
+        {lead === "shield" ? `Need test funds? ${gas} for gas comes from the ` : `Get free test ${gas} for gas from the `}
+        <a href={CRYPTO_NETWORK.gasFaucetUrl} target="_blank" rel="noreferrer">{CRYPTO_NETWORK.gasFaucetLabel}</a>
         {lead === "shield" ? ". Test USDC comes from the button below." : ". Test USDC comes from Get test USDC in the Shield dialog. Then shield it."}
       </>
     );
@@ -47,11 +49,11 @@ export function FaucetNote({ lead }: { lead: "shield" | "guide" }) {
 }
 
 /**
- * Mints the faucet limit of the collateral fixture to the connected wallet. Elysium only: its collateral is a MockERC20
+ * Mints the faucet limit of the collateral fixture to the connected wallet. Crypto networks only: their collateral is a MockERC20
  * with a public, rate-limited faucet. Hidden until the deployment pin names the token, so it never calls a zero address.
  */
 export function GetTestUsdc() {
-  if (!IS_ELYSIUM || PRIVATE_NOT_DEPLOYED || !PRIVATE_DEPLOYMENT_PIN) return null;
+  if (!CRYPTO_NETWORK || PRIVATE_NOT_DEPLOYED || !PRIVATE_DEPLOYMENT_PIN) return null;
   return <FaucetButton token={PRIVATE_DEPLOYMENT_PIN.asset} />;
 }
 

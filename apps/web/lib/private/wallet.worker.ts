@@ -248,6 +248,9 @@ async function handle(r: WorkerRequest): Promise<unknown> {
     case "syncNow":
       void engine!.syncOnce();
       return true;
+    case "tradeReceipt":
+      if (!engine) throw new Named("LOCKED", "Open your account first.", false);
+      return engine.tradeReceipt(r.positionId, r.disclosure, r.competition);
   }
 }
 

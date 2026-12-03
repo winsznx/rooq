@@ -1,3 +1,4 @@
+import type { Disclosure } from "@rooq/private-sdk";
 import type { Hex } from "viem";
 import type { OperationKind, OperationStage, OperationStep } from "@/lib/operations";
 import type { ChangeGate } from "./position-gate";
@@ -184,6 +185,8 @@ export interface ActivityEntry {
   readonly fields: readonly { readonly label: string; readonly value: string }[];
   /** Openings of the private notes this entry created for the account, for a receipt anyone can check on chain. */
   readonly receipts: readonly NoteReceipt[];
+  /** Set on an ended position this account took: the id a zero-knowledge trade receipt is proved for. */
+  readonly tradeReceiptPosition?: string;
 }
 
 export interface SyncInfo {
@@ -305,7 +308,16 @@ export type WorkerRequest =
   | { m: "walletTxSent"; id: string; hash: Hex }
   | { m: "walletTxFailed"; id: string; reason: string; message: string }
   | { m: "dismissOp"; id: string }
-  | { m: "syncNow" };
+  | { m: "syncNow" }
+  | { m: "tradeReceipt"; positionId: string; disclosure: Disclosure; competition: ReceiptCompetition | null };
+
+/** A competition a trade receipt is made for: the proof is bound to its id and the entrant's handle, and to its window. */
+export interface ReceiptCompetition {
+  readonly id: string;
+  readonly handle: string;
+  /** First tree leaf of the competition window. */
+  readonly minLeaf: number;
+}
 
 export type WorkerEvent =
   | { e: "status"; status: VaultStatus; remembered: RememberedInfo | null; source: AccountSource | null; verified: boolean }

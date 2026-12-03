@@ -6,6 +6,7 @@ import { txUrl } from "@/lib/env";
 import type { ActivityEntry } from "@/lib/private/types";
 import { ensureAccount } from "@/lib/private/client";
 import { IconRow, Line, Offline, PageHead, PV, ServiceNotice, styles, SyncBadge, useView } from "./kit";
+import { ShareTradeResult } from "./trade-receipt";
 
 function saveReceipt(entry: ActivityEntry) {
   const file = {
@@ -50,6 +51,7 @@ function Body() {
                   {e.tx ? <Line label="Settlement">{txUrl(e.tx) ? <a href={txUrl(e.tx)!} target="_blank" rel="noreferrer">{`${e.tx.slice(0, 10)}…`}</a> : <span className="num">{`${e.tx.slice(0, 10)}…`}</span>}</Line> : null}
                   <p className={styles.note}>{e.tx ? "That link shows the proof landed. It doesn't show this trade." : ""}</p>
                   <button type="button" className="btn btn-sm" onClick={() => saveReceipt(e)}>Save this receipt</button>
+                  {e.tradeReceiptPosition ? <ShareTradeResult positionId={e.tradeReceiptPosition} /> : null}
                 </div>
               </details>
             </li>

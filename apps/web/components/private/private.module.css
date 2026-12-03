@@ -62,3 +62,8 @@
 .lpCard { display: flex; flex-direction: column; }
 .lpSubmit { margin-top: auto; }
 .glass[data-plain="true"] { font-family: var(--rq-font-ui-stack); font-variant-numeric: normal; }
+.receiptPicker { margin: 12px 0 0; padding: 12px 14px 14px; border: 1px solid var(--rq-line); border-radius: 14px; display: grid; gap: 10px; min-width: 0; }
+.receiptPicker legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.receiptFields { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; color: var(--rq-ink-secondary); cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--rq-accent); }

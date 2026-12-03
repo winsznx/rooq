@@ -494,7 +494,7 @@ function buildActivity(chain: ChainState, d: Decoded, positions: ReadonlyMap<num
         const o = closeOutcome(last.pair, end.mode, end.mark, market.scale, fundingIndex, market.takerFeeBps);
         fields.push({ label: "Fill", value: px(o.fill) }, { label: "Fee", value: amt(last.pair.asset, o.fee) }, { label: "Funding paid", value: amt(last.pair.asset, o.fundingPaid) }, { label: "Short-paid", value: amt(last.pair.asset, o.shortPaid) });
       }
-      out.push({ icons: [{ market: last.pair.market }], id: `end:${h.id}`, kind: end.kind === "liquidated" ? "liquidated" : end.mode === CLOSE_MATURED ? "forced" : "close", title: `${end.kind === "liquidated" ? "Liquidated" : end.mode === CLOSE_MATURED ? "Forced exit" : "Closed"} ${sideWord} ${formatFixed(last.pair.size, 18, 4)} ${label}, paid out ${amt(last.pair.asset, payout)}`, detail: `At mark ${px(end.mark)}.`, block: end.block, tx: end.tx, fields, receipts: receipts(payoutNote) });
+      out.push({ icons: [{ market: last.pair.market }], id: `end:${h.id}`, kind: end.kind === "liquidated" ? "liquidated" : end.mode === CLOSE_MATURED ? "forced" : "close", title: `${end.kind === "liquidated" ? "Liquidated" : end.mode === CLOSE_MATURED ? "Forced exit" : "Closed"} ${sideWord} ${formatFixed(last.pair.size, 18, 4)} ${label}, paid out ${amt(last.pair.asset, payout)}`, detail: `At mark ${px(end.mark)}.`, block: end.block, tx: end.tx, fields, receipts: receipts(payoutNote), ...(h.side === "taker" && payoutNote && !d.legacy ? { tradeReceiptPosition: h.id } : {}) });
     }
   }
   for (const l of d.locks) {

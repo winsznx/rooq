@@ -1,5 +1,5 @@
 import { LogoGrid, OG_CONTENT_TYPE, OG_SIZE, buildMarkets, marketLogos, renderOgCard } from "@/lib/og/card";
-import { IS_ELYSIUM } from "@/lib/network";
+import { CRYPTO_NETWORK } from "@/lib/network";
 
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
@@ -11,7 +11,7 @@ export default async function Image() {
   return renderOgCard({
     eyebrow: "Markets",
     title: `${markets.length} private markets`,
-    subtitle: IS_ELYSIUM ? "Priced from Hyperliquid's oracle. Long or short, privately." : "Stock Tokens and crypto perps. Long, short or swap, privately.",
+    subtitle: CRYPTO_NETWORK ? "Priced from Hyperliquid's oracle. Long or short, privately." : "Stock Tokens and crypto perps. Long, short or swap, privately.",
     visual: <LogoGrid logos={logos} />,
   });
 }

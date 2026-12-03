@@ -51,7 +51,8 @@ export default function Tokenomics() {
           </div>
           <div>
             <dt>Total supply</dt>
-            <dd className="num">1,000,000,000</dd>
+            <dd className="num">997,000,000</dd>
+            <dd className="muted t-small">1,000,000,000 at launch, 3,000,000 burned on Dec 1, 2026</dd>
           </div>
         </dl>
         <p className="muted t-small" style={{ marginTop: 16, marginBottom: 4 }}>Contract address</p>

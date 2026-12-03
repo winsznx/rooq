@@ -13,6 +13,7 @@ import { usePrivate } from "@/lib/private/client";
 import { PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
 import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
 import { SPOT_ENABLED } from "@/lib/private/markets";
+import { COMPETITION_API } from "@/lib/competition";
 import { NOT_DEPLOYED_COPY } from "../private/kit";
 import { AccountSheet, LockWatcher, WalletLink } from "../private/account";
 import { WalletTxBridge } from "../private/wallet-bridge";
@@ -29,6 +30,7 @@ import {
   Overview,
   Portfolio,
   Pulse,
+  Trophy,
   Search,
   Settings,
   SwapArrows,
@@ -65,6 +67,7 @@ const PRIMARY: readonly NavItem[] = ([
 
 const SECONDARY: readonly NavItem[] = [
   { href: "/app/activity", label: copy.nav.activity, icon: Activity, match: (p) => p.startsWith("/app/activity") },
+  ...(COMPETITION_API ? [{ href: "/app/competition", label: "Competition", icon: Trophy, match: (p: string) => p.startsWith("/app/competition") }] : []),
   { href: "/status", label: copy.system.status, icon: Pulse, match: (p) => p.startsWith("/status") },
   { href: "/docs", label: copy.nav.docs, icon: Docs, match: () => false, external: docsUrl() },
   { href: "/app/settings", label: copy.nav.settings, icon: Settings, match: (p) => p.startsWith("/app/settings") },

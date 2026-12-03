@@ -6,7 +6,7 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { shortAddress } from "@rooq/sdk";
 import { copy } from "@rooq/ui";
 import { CHAIN, CHAIN_CONFIG, ENV, ENV_LABEL } from "@/lib/env";
-import { IS_ELYSIUM } from "@/lib/network";
+import { CRYPTO_NETWORK } from "@/lib/network";
 import { NETWORK_COPY } from "@/lib/network-copy";
 import { Dialog } from "./feedback/dialog";
 import { Warning } from "./icons";
@@ -22,7 +22,7 @@ export function useWalletState() {
   };
 }
 
-const networkBody = ENV === "testnet" || IS_ELYSIUM ? NETWORK_COPY.wrongChainBody : `Rooq is running on ${ENV_LABEL[ENV].toLowerCase()}.`;
+const networkBody = ENV === "testnet" || CRYPTO_NETWORK ? NETWORK_COPY.wrongChainBody : `Rooq is running on ${ENV_LABEL[ENV].toLowerCase()}.`;
 
 /** AC02. Explicit switch; never silent. */
 export function NetworkDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
