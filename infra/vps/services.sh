@@ -16,7 +16,8 @@ case "$ROOQ_STACK" in
     ROOQ_BASE_PORT=8710
     ROOQ_API_HOST=api.rooq.trade
     ROOQ_RPC_URL=https://rpc.testnet.chain.robinhood.com
-    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade
+    # The competition runs on this stack for every chain, so the other networks' sites may call it too.
+    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade,https://elysium.rooq.trade,https://bnb.rooq.trade
     # Perp feeds read the Stock Token reference; crypto feeds were added to price-relay.env by hand.
     ROOQ_CRYPTO_PERPS=0
     # Seconds between routine funding updates per market when nothing trades (each one is a proof on chain).
@@ -47,8 +48,26 @@ case "$ROOQ_STACK" in
     ROOQ_SLICE_CPU=200%
     ROOQ_SLICE_MEMORY=2G
     ;;
+  bnb)
+    ROOQ_UNIT=rooq-bnb
+    ROOQ_DESCRIPTION="Rooq BNB Chain testnet private service"
+    ROOQ_ENV_ID=bnb-testnet
+    ROOQ_CHAIN_ID=97
+    ROOQ_BASE_PORT=8910
+    ROOQ_API_HOST=bnb-api.rooq.trade
+    ROOQ_RPC_URL=https://bsc-testnet-rpc.publicnode.com
+    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade,https://bnb.rooq.trade
+    ROOQ_CRYPTO_PERPS=1
+    ROOQ_CRYPTO_SOURCE=hyperliquid
+    # BNB testnet prices the proof verifiers high: at 30 minutes the 11 funding updates cost ~0.27 tBNB a day (measured
+    # Dec 3), so they run 50 minutes apart like Elysium's, inside the one-hour limit.
+    ROOQ_RISK_EPOCH_S=3000
+    ROOQ_TOKEN_SLICE=0
+    ROOQ_SLICE_CPU=200%
+    ROOQ_SLICE_MEMORY=2G
+    ;;
   *)
-    echo "unknown ROOQ_STACK=$ROOQ_STACK; use elysium, or leave it unset for the Robinhood Chain testnet stack" >&2
+    echo "unknown ROOQ_STACK=$ROOQ_STACK; use elysium or bnb, or leave it unset for the Robinhood Chain testnet stack" >&2
     return 1
     ;;
 esac

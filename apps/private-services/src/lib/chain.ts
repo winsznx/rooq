@@ -110,12 +110,20 @@ const priceAbi = parseAbi(["function getPrice(bytes32 feedId) view returns (uint
 
 const FIRST_CREATED_MARKET = 100n;
 const PROTOCOL_SHARE_REFRESH_MS = 60_000;
+/** A key rotation waits out a 48h timelock, so checking for one each minute instead of every tick loses nothing. */
+const KEY_EPOCH_CHECK_MS = 60_000;
+/**
+ * Calldata bytes per Multicall3 call. viem's default (1,024) splits a risk tick's 33 reads across two calls; this fits one
+ * tick of every market in one eth_call, which a provider bills as a single read.
+ */
+const MULTICALL_BATCH_BYTES = 8_192;
 
 /** The canonical Multicall3 address, the same on every chain that has it. */
 const MULTICALL3: Address = "0xcA11bde05977b3631167028862bE2a173976CA11";
 
 export class ChainContext {
   private keyEpochSeen: bigint | null = null;
+  private keyEpochCheckedAt = 0;
   private protocolSharesReadAt = Date.now();
 
   private constructor(
@@ -152,7 +160,7 @@ export class ChainContext {
       rpcUrls: { default: { http: [config.rpcUrl] } },
       ...(config.multicall ? { contracts: { multicall3: { address: MULTICALL3 } } } : {}),
     });
-    const client = createPublicClient({ chain, ...(config.multicall ? { batch: { multicall: true } } : {}), transport: rpcTransport(config) });
+    const client = createPublicClient({ chain, ...(config.multicall ? { batch: { multicall: { batchSize: MULTICALL_BATCH_BYTES } } } : {}), transport: rpcTransport(config) });
     if (config.multicall && ((await client.getCode({ address: MULTICALL3 })) ?? "0x") === "0x") throw new Error(`RPC_MULTICALL is set but chain ${cfg.chainId} has no Multicall3 at ${MULTICALL3}`);
     const actual = await client.getChainId();
     if (actual === MAINNET_CHAIN_ID_BLOCKED) throw new Error("Refusing to run against Robinhood Chain mainnet");
@@ -288,6 +296,8 @@ export class ChainContext {
   /** Public keys are read fresh, because a rotation can take effect while a service runs (D-24). */
   async refreshKeys(): Promise<void> {
     if (!this.rotationSupported) return;
+    if (this.keyEpochSeen !== null && Date.now() - this.keyEpochCheckedAt < KEY_EPOCH_CHECK_MS) return;
+    this.keyEpochCheckedAt = Date.now();
     const epoch = await this.readMarkets<bigint>("keyEpoch");
     if (epoch === this.keyEpochSeen) return;
     const [cx, cy, ax, ay, bx, by] = await Promise.all(["coordinatorX", "coordinatorY", "riskAX", "riskAY", "riskBX", "riskBY"].map((name) => this.read<bigint>(name)));

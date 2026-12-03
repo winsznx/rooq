@@ -438,12 +438,11 @@ class RiskWorker {
     this.scan();
     const now = await chain.blockTime();
     const live = this.livePairs();
-    const prices = new Map<bigint, PriceRead>();
-    const funding = new Map<bigint, Awaited<ReturnType<typeof chain.funding>>>();
-    for (const m of chain.markets) {
-      prices.set(m.id, await chain.price(m));
-      funding.set(m.id, await chain.funding(m.id));
-    }
+    // Issued together so a multicall client folds every market's reads into one eth_call instead of one call each.
+    const reads = await Promise.all(chain.markets.map((m) => Promise.all([chain.price(m), chain.funding(m.id), chain.oiDeltaCount(m.id)])));
+    const prices = new Map<bigint, PriceRead>(chain.markets.map((m, i) => [m.id, reads[i]![0]]));
+    const funding = new Map<bigint, Awaited<ReturnType<typeof chain.funding>>>(chain.markets.map((m, i) => [m.id, reads[i]![1]]));
+    let deltaCounts = new Map<bigint, bigint>(chain.markets.map((m, i) => [m.id, reads[i]![2]]));
     const backlog = { unhealthy: 0, epochsDue: 0, foldsPending: 0, settlementsDue: 0, exitsMatured: 0, queueBehind: ledger.queueLength - ledger.processed };
 
     // Liquidations first: every other job can wait a block, these cannot.
@@ -458,7 +457,11 @@ class RiskWorker {
       backlog.unhealthy++;
       if (this.due(`liq:${h.nullifier}`)) await this.liquidate(m, h, price.price, state.index);
     }
-    if (backlog.unhealthy > 0) await ledger.sync();
+    if (backlog.unhealthy > 0) {
+      await ledger.sync();
+      // A liquidation appends an open-interest delta, so the counts read before it are stale.
+      deltaCounts = new Map(await Promise.all(chain.markets.map(async (m) => [m.id, await chain.oiDeltaCount(m.id)] as const)));
+    }
     this.scan();
 
     // Funding epochs and folds: fold what is queued soon, otherwise keep the clock inside the one-hour staleness limit.
@@ -466,7 +469,8 @@ class RiskWorker {
       const st = funding.get(m.id);
       const price = prices.get(m.id);
       if (!st || !price) continue;
-      const count = await chain.oiDeltaCount(m.id);
+      const count = deltaCounts.get(m.id);
+      if (count === undefined) continue;
       const pending = count - st.consumed;
       this.pendingDeltas.set(m.id, await this.deltaCommitments(m.id, st.consumed, count));
       const age = now - st.lastEpoch;
