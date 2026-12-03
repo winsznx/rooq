@@ -11,3 +11,4 @@ export * from "./scan";
 export * from "./spot";
 export * from "./tree";
 export * from "./witness";
+export * from "./receipts";
