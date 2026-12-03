@@ -91,7 +91,7 @@ export const operationsKey = (seed: bigint): Promise<CryptoKey> => hkdfKey(seedB
 
 // A remembered seed belongs to one account derivation; after a switch the wallet signs again instead of reopening the old account.
 const versioned = (base: string, derivation: AccountDerivation, address: string) => `${base}${derivation === 1 ? "" : `:v${derivation}`}:${address.toLowerCase()}`;
-const DERIVATIONS: readonly AccountDerivation[] = [1, 2];
+const DERIVATIONS: readonly AccountDerivation[] = [1, 2, 3];
 const rememberName = (address: string) => versioned("remember", ACCOUNT_DERIVATION, address);
 const verifiedName = (address: string) => `verified:${address.toLowerCase()}`;
 const deviceKeyName = (address: string) => versioned("device-key", ACCOUNT_DERIVATION, address);

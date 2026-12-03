@@ -17,20 +17,30 @@ Whoever has this signature controls your private account. Only sign this on Rooq
 Network: ${CHAIN_CONFIG.name} (chain ${CHAIN_CONFIG.chainId})
 Version: 1`;
 
-/**
- * Every field is a frozen literal: the domain, URI, nonce and time never follow the page's origin or the clock, so the
- * same wallet always signs the same bytes. Wallets that check SIWE domains warn when another site asks for it.
- */
-const ACCOUNT_SIWE_V2 = {
-  domain: "rooq.trade",
-  uri: "https://rooq.trade",
-  version: "1",
-  nonce: "rooqprivateaccountv2",
-  issuedAt: new Date("2026-11-17T00:00:00.000Z"),
-  statement: "Open your Rooq private account. This signature is the key to your private balance: anyone who gets it can spend it. Only sign this on rooq.trade.",
-} as const;
+/** The host derivation 2 always names. */
+const ROOQ_HOST = "rooq.trade";
 
-export function accountMessage(address: string, derivation: AccountDerivation = ACCOUNT_DERIVATION): string {
+/** The host this build's accounts sign for: the pinned one under derivation 3, rooq.trade otherwise. */
+export const ACCOUNT_DOMAIN: string = (ACCOUNT_DERIVATION === 3 ? PRIVATE_DEPLOYMENT_PIN?.accountDomain : undefined) ?? ROOQ_HOST;
+
+/**
+ * Every field is frozen: the domain comes from the deployment pin, never the page, and the nonce and time never follow the
+ * clock, so the same wallet always signs the same bytes. Wallets compare the domain with the site asking for the signature
+ * and show a danger warning on any other host, so each site signs for its own host (derivation 3).
+ */
+function siweFields(host: string) {
+  return {
+    domain: host,
+    uri: `https://${host}`,
+    version: "1",
+    nonce: "rooqprivateaccountv2",
+    issuedAt: new Date("2026-11-17T00:00:00.000Z"),
+    statement: `Open your Rooq private account. This signature is the key to your private balance: anyone who gets it can spend it. Only sign this on ${host}.`,
+  } as const;
+}
+
+export function accountMessage(address: string, derivation: AccountDerivation = ACCOUNT_DERIVATION, domain: string = ACCOUNT_DOMAIN): string {
   if (derivation === 1) return ACCOUNT_MESSAGE_V1;
-  return createSiweMessage({ ...ACCOUNT_SIWE_V2, address: getAddress(address), chainId: CHAIN_CONFIG.chainId });
+  const host = derivation === 2 ? ROOQ_HOST : domain;
+  return createSiweMessage({ ...siweFields(host), address: getAddress(address), chainId: CHAIN_CONFIG.chainId });
 }

@@ -12,6 +12,28 @@ async function signed(): Promise<Hex> {
   return signer.signMessage({ message: accountMessage(signer.address, 2) });
 }
 
+describe("account derivation v3 (each site signs for its own host)", () => {
+  it("names the site's host, so wallets don't flag a sign-in for another site", () => {
+    // #given the v3 message for bnb.rooq.trade
+    const message = accountMessage(signer.address, 3, "bnb.rooq.trade");
+    // #then the domain, URI and statement all name that host, and nothing else changes from v2
+    expect(message.startsWith("bnb.rooq.trade wants you to sign in with your Ethereum account:")).toBe(true);
+    expect(message).toContain("URI: https://bnb.rooq.trade");
+    expect(message).toContain("Only sign this on bnb.rooq.trade.");
+    expect(message).not.toContain("https://rooq.trade");
+    expect(message.replaceAll("bnb.rooq.trade", "rooq.trade")).toBe(accountMessage(signer.address, 2));
+  });
+
+  it("signs the same bytes as v2 on rooq.trade, so Robinhood Chain accounts don't change", () => {
+    expect(accountMessage(signer.address, 3, "rooq.trade")).toBe(accountMessage(signer.address, 2));
+  });
+
+  it("derives a different account on another host, which is why the host is pinned per deployment", async () => {
+    const bnb = await signer.signMessage({ message: accountMessage(signer.address, 3, "bnb.rooq.trade") });
+    expect(seedFromSignature(bnb, 3)).not.toBe(seedFromSignature(await signed(), 2));
+  });
+});
+
 describe("account derivation v2 (audit findings 26, 27)", () => {
   it("binds the message to the Rooq origin with fixed fields", () => {
     // #given the v2 message for one wallet
@@ -63,9 +85,18 @@ describe("account derivation v2 (audit findings 26, 27)", () => {
 });
 
 describe("forgetting a remembered wallet (re-audit)", () => {
-  it("names the v1 and v2 remembered seeds and both device keys", () => {
+  it("names the remembered seed and device key under every derivation", () => {
     const address = "0xF39FD6E51AAD88F6F4CE6AB8827279CFFFB92266";
     const lower = address.toLowerCase();
-    expect(rememberedNames(address).sort()).toEqual([`device-key:${lower}`, `device-key:v2:${lower}`, `remember:${lower}`, `remember:v2:${lower}`]);
+    expect(rememberedNames(address).sort()).toEqual([
+      `device-key:${lower}`, `device-key:v2:${lower}`, `device-key:v3:${lower}`, `remember:${lower}`, `remember:v2:${lower}`, `remember:v3:${lower}`,
+    ]);
+  });
+});
+
+describe("account derivation v3 on rooq.trade", () => {
+  it("opens the same account as v2, so moving rooq.trade to v3 would change nothing", async () => {
+    const sig = await signer.signMessage({ message: accountMessage(signer.address, 3, "rooq.trade") });
+    expect(seedFromSignature(sig, 3)).toBe(seedFromSignature(await signed(), 2));
   });
 });

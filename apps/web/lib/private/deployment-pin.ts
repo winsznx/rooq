@@ -1,8 +1,13 @@
 import { zeroAddress, type Address } from "viem";
 import type { EnvironmentId } from "@rooq/config";
 
-/** 1 is the plain personal_sign text; 2 is an origin-bound SIWE message with a normalized signature (audit 26, 27). */
-export type AccountDerivation = 1 | 2;
+/**
+ * 1 is the plain personal_sign text; 2 is a SIWE message for rooq.trade with a normalized signature (audit 26, 27); 3 is
+ * the same SIWE message naming the host the site is served from. Wallets compare a SIWE domain with the requesting site
+ * and warn on any other host, subdomains included, so a site off rooq.trade needs 3. On rooq.trade, 3 and 2 sign the same
+ * bytes.
+ */
+export type AccountDerivation = 1 | 2 | 3;
 
 /** The record layout a deployment's circuits commit to. 1 is before M36; 2 adds pair timestamps, LP price bands and fee outputs. */
 export type RecordVersion = 1 | 2;
@@ -19,6 +24,11 @@ export interface DeploymentPin {
   readonly deploymentId: bigint;
   /** Which account-derivation message this deployment's accounts were opened with (lib/private/account.ts). */
   readonly accountDerivation: AccountDerivation;
+  /**
+   * The host a derivation-3 message names: the host this deployment's site is served from. Fixed here rather than read
+   * from the page, because a different host derives a different account.
+   */
+  readonly accountDomain?: string;
   /** Selects the record reader (`@rooq/private-sdk/legacy/v1` for 1). Never inferred by trial decoding. */
   readonly recordVersion: RecordVersion;
 }
@@ -61,7 +71,9 @@ export const ELYSIUM_PRIVATE_DEPLOYMENT: DeploymentPin = {
   spot: "0x6538A197C8e652124670171B26caC25A1910e11F",
   asset: "0xcbC6BE549f982d22e9EDe1484b5A3d43372452Da",
   deploymentId: 145860459367690915072050103830040223526793022972497692n,
-  accountDerivation: 2,
+  // 3 since Dec 3: every deposit before then came from Rooq's own deployer, so no tester account moves.
+  accountDerivation: 3,
+  accountDomain: "elysium.rooq.trade",
   recordVersion: 2,
 };
 
@@ -78,7 +90,8 @@ export const BNB_PRIVATE_DEPLOYMENT: DeploymentPin = {
   spot: "0xfBa4dabC4B447B252ec28619983050f79A64bd01",
   asset: "0xcbC6BE549f982d22e9EDe1484b5A3d43372452Da",
   deploymentId: 142443898841474843891528053930080548848436840472754n,
-  accountDerivation: 2,
+  accountDerivation: 3,
+  accountDomain: "bnb.rooq.trade",
   recordVersion: 2,
 };
 
