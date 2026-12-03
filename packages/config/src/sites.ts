@@ -7,6 +7,8 @@ const isProduction = process.env.NODE_ENV === "production";
 export const DOCS_URL: string = trimSlash(process.env.NEXT_PUBLIC_DOCS_URL ?? (isProduction ? "https://docs.rooq.trade" : "http://localhost:3300"));
 export const APP_URL: string = trimSlash(process.env.NEXT_PUBLIC_APP_URL ?? (isProduction ? "https://rooq.trade" : "http://localhost:3200"));
 export const SUPPORT_EMAIL: string = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "contact@rooq.trade";
+/** The blog's root. Served by the docs app from /blog; in production it has its own host, which the docs app rewrites. */
+export const BLOG_URL: string = trimSlash(process.env.NEXT_PUBLIC_BLOG_URL ?? (isProduction ? "https://blog.rooq.trade" : `${DOCS_URL}/blog`));
 
 /** A page on the docs site, for links from other apps. */
 export function docsUrl(path = ""): string {
