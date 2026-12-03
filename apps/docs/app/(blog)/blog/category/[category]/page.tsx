@@ -11,7 +11,18 @@ export function generateStaticParams(): { category: string }[] {
 
 export async function generateMetadata({ params }: PageProps<"/blog/category/[category]">): Promise<Metadata> {
   const category = categoryFromSlug((await params).category);
-  return category ? { title: `${category} | Blog`, alternates: { canonical: blogHref(`/category/${categorySlug(category)}`) } } : {};
+  if (!category) return {};
+  const url = blogHref(`/category/${categorySlug(category)}`);
+  const title = `${category} posts`;
+  const description = `${category} posts from the Rooq blog: how Rooq is built, what we ship and why.`;
+  const images = [{ url: blogHref("/cover.png"), width: 1200, height: 630 }];
+  return {
+    title: `${title} | Blog`,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: "website", title: `${title} | Rooq Blog`, description, url, images },
+    twitter: { card: "summary_large_image", title: `${title} | Rooq Blog`, description, images: [blogHref("/cover.png")] },
+  };
 }
 
 export default async function CategoryRoute({ params }: PageProps<"/blog/category/[category]">) {

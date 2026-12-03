@@ -5,7 +5,7 @@ import { DOCS_URL, SITE_NAME } from "@/lib/site";
 import { mono, sans } from "./fonts";
 import "./globals.css";
 
-const description = "How Rooq works: private spot and perps on Robinhood Chain and Elysium testnet. What others can see, what you can lose and how to use it.";
+const description = "How Rooq works: private spot and perps on Robinhood Chain, Elysium and BNB Chain testnet. What others can see, what you can lose and how to use it.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(DOCS_URL),

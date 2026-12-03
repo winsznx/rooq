@@ -54,7 +54,7 @@ export async function renderDocCard(page: { section: string; title: string; desc
  * A blog post's share card, also its cover on the blog: category and title on the glow, author, date and read time along
  * the bottom.
  */
-export async function renderBlogCard(post: { category: string; title: string; author: string; date: string; readMinutes: number }): Promise<ImageResponse> {
+export async function renderBlogCard(post: { category: string; title: string; author: string; date?: string; readMinutes?: number }): Promise<ImageResponse> {
   const { logoSrc, fonts } = await cardAssets();
   return new ImageResponse(
     (
@@ -71,8 +71,8 @@ export async function renderBlogCard(post: { category: string; title: string; au
         </div>
         <div style={{ display: "flex", gap: 28, fontFamily: "Plex Mono", fontSize: 22, color: "rgba(246, 248, 248, 0.72)" }}>
           <span>{post.author}</span>
-          <span>{post.date}</span>
-          <span>{`${post.readMinutes} min read`}</span>
+          {post.date ? <span>{post.date}</span> : null}
+          {post.readMinutes ? <span>{`${post.readMinutes} min read`}</span> : null}
         </div>
       </div>
     ),

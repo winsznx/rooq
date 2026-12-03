@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   title: "Blog",
   description,
   alternates: { canonical: blogHref(), types: { "application/rss+xml": blogHref("/rss.xml") } },
-  openGraph: { type: "website", title: "Rooq Blog", description, url: blogHref() },
-  twitter: { card: "summary_large_image", title: "Rooq Blog", description },
+  openGraph: { type: "website", title: "Rooq Blog", description, url: blogHref(), images: [{ url: blogHref("/cover.png"), width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", title: "Rooq Blog", description, images: [blogHref("/cover.png")] },
 };
 
 export default function BlogRoute() {
