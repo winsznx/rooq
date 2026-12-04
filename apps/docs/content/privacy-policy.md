@@ -4,19 +4,30 @@ Rooq is built to know as little about you as possible. This policy covers the Ro
 
 ## The short version
 
-Rooq has no accounts and no sign-up. Your private account stays on your device. Rooq doesn't collect your name, email or location. It counts page views as hourly totals, with no cookies and nothing that tells one visitor from another.
+Rooq has no accounts and no sign-up. Your private account stays on your device. Rooq doesn't collect your name, email or location. If you allow it, Rooq counts page views as hourly totals, with no cookies and nothing that tells one visitor from another.
 
 Using a public chain has its own effects, and those are covered below.
 
-## What stays in your browser
+## Cookies and storage
+
+Rooq sets no cookies when you browse or trade. It sets cookies only for signing in to its admin pages: starting a sign-in there sets a short-lived cookie that expires within minutes, and a successful sign-in by Rooq's operator sets a session cookie.
+
+What Rooq keeps is browser storage on your device, in two kinds.
+
+**Essential.** The app can't work without these, so they're always on:
 
 - Your private keys, derived in your browser and held in memory while your account is open. They never reach a server.
 - If you choose to remember this device, your account encrypted under a passkey or a key that can't leave the browser.
-- Your theme, slippage limit, last market and leverage acknowledgement.
 - Your in-progress operations, encrypted until you unlock.
-- The date of your last visit, so a page view can count as your first one that day. See [Page views](#page-views).
+- Your wallet connection, so you don't have to reconnect on every page.
+- Your theme, slippage limit, hidden-values setting, watchlist, last market and leverage acknowledgement.
+- Your answer to the cookie banner, under the key `rooq-consent-v1`.
 
-Rooq's servers don't receive these. Your account signature and keys never leave your device. Clearing your browser data removes them from this browser.
+**Optional: visit counting.** Only if you allow it, Rooq counts your page views as anonymous hourly totals and keeps the date of your last visit under the key `rooq-pv-day`. [Page views](#page-views) describes exactly what's sent.
+
+The first time you visit, a banner asks which you allow. "Essential only" turns visit counting off. "Accept all" turns it on. You can change your answer any time with Cookie settings at the bottom of every page, or with "Count my visits" in the app's Settings.
+
+Rooq's servers don't receive anything in your browser storage. Your account signature and keys never leave your device. Clearing your browser data removes all of it from this browser.
 
 ## What the services handle
 
@@ -32,7 +43,7 @@ Rate limits hold your IP address in memory for one minute. They aren't written t
 
 ## Page views
 
-Rooq counts page views on the app and these docs to see which pages people use. Each view sends five things:
+If you allow visit counting, Rooq counts page views on the app, these docs and the blog to see which pages people use. Nothing is sent until you choose "Accept all" in the cookie banner or turn on "Count my visits" in Settings. Each view sends five things:
 
 - Whether it was the app or these docs.
 - The page's pattern, such as `/app/perps/[market]`, in place of the real address. Search terms, query strings and anything after the page's address are left out.
@@ -42,9 +53,7 @@ Rooq counts page views on the app and these docs to see which pages people use. 
 
 The service adds each view to a total for its hour and keeps only the totals. It doesn't use cookies or any identifier, and it doesn't store your IP address, a hash of it or your browser's user agent. Like every request, a page view goes through the rate limit, which holds your IP address in memory for one minute.
 
-To tell whether a view is your first today, your browser keeps the date of your last visit under the key `rooq-pv-day`. It holds only a date, which is the same for everyone who visits that day, so it can't identify you. If your browser blocks storage, the view is still counted but not as a visit. If your browser sends Global Privacy Control or Do Not Track, Rooq sends nothing.
-
-Rooq sets cookies only for signing in to its admin pages. Starting a sign-in there sets a short-lived cookie that expires within minutes, and a successful sign-in by Rooq's operator sets a session cookie. Reading the app or these docs never sets a cookie.
+To tell whether a view is your first today, your browser keeps the date of your last visit under the key `rooq-pv-day`. It holds only a date, which is the same for everyone who visits that day, so it can't identify you. If your browser blocks storage, the view is still counted but not as a visit. If your browser sends Global Privacy Control or Do Not Track, Rooq sends nothing, even if you allowed counting.
 
 ## What is public on the chain
 
@@ -52,7 +61,7 @@ A public chain is permanent. Shields and unshields show the address, token, amou
 
 ## These docs
 
-These docs count page views the way [Page views](#page-views) describes, with no cookies. Search terms go to the docs server to find results and aren't stored by it. The companies that host Rooq keep standard server logs, including IP addresses and page requests.
+These docs and the blog count page views the way [Page views](#page-views) describes, only if you allow it, and with no cookies. Search terms go to the docs server to find results and aren't stored by it. The companies that host Rooq keep standard server logs, including IP addresses and page requests.
 
 ## Third parties
 
@@ -60,7 +69,7 @@ Your wallet, RPC provider and network provider can see your activity under their
 
 ## Your choices
 
-You can use a VPN or Tor. You can clear your browser data whenever you want. Your wallet and any passkey are yours to manage.
+You can turn visit counting on or off any time with Cookie settings at the bottom of every page. You can use a VPN or Tor. You can clear your browser data whenever you want. Your wallet and any passkey are yours to manage.
 
 Rooq doesn't hold personal data about you, so there's usually nothing to give you, change or delete. If you have a question or a request, write to [{{support_email}}](mailto:{{support_email}}).
 

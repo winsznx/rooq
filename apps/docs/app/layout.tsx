@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AnalyticsBeacon } from "@/components/analytics/beacon";
+import { ConsentBanner } from "@/components/consent-banner";
 import { DOCS_URL, SITE_NAME } from "@/lib/site";
 import { mono, sans } from "./fonts";
 import "./globals.css";
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {children}
         <AnalyticsBeacon />
+        <ConsentBanner />
       </body>
     </html>
   );

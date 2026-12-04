@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
-    "./copy.json": "./src/copy.json"
+    "./copy.json": "./src/copy.json",
+    "./consent": "./src/consent.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

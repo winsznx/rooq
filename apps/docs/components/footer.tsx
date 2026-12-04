@@ -1,5 +1,6 @@
 import { X_HANDLE, X_URL } from "@rooq/config";
 import { APP_URL, BLOG_URL, DOCS_URL, SUPPORT_EMAIL } from "@/lib/site";
+import { CookieSettingsButton } from "./cookie-settings";
 import styles from "./footer.module.css";
 import { Wordmark } from "./wordmark";
 
@@ -51,6 +52,7 @@ export function Footer() {
           <a href={docs("/terms")}>Terms</a>
           <a href={docs("/privacy-policy")}>Privacy</a>
           <a href={docs("/llms.txt")}>llms.txt</a>
+          <CookieSettingsButton className={styles.linkButton} />
         </nav>
       </div>
       <div aria-hidden="true" className={styles.ghost}>

@@ -100,6 +100,22 @@
   color: var(--rq-ink-secondary);
 }
 
+.linkButton {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--rq-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  color: var(--rq-ink-secondary);
+}
+
 .ghost {
   color: var(--rq-ink);
   user-select: none;

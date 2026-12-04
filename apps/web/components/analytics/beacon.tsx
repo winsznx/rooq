@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { analyticsAllowed, subscribeConsent } from "@rooq/ui/consent";
 import { referrerHost, routePattern, type DeviceClass, type PageviewBeacon } from "@rooq/private-sdk/admin";
 import { PV_URL } from "@/lib/pv-url";
 
-const OWN_HOSTS = ["rooq.trade", "elysium.rooq.trade", "bnb.rooq.trade", "docs.rooq.trade", "localhost", "127.0.0.1"] as const;
+const OWN_HOSTS = ["rooq.trade", "elysium.rooq.trade", "bnb.rooq.trade", "docs.rooq.trade", "blog.rooq.trade", "localhost", "127.0.0.1"] as const;
 const DAY_KEY = "rooq-pv-day";
 
 function optedOut(): boolean {
@@ -43,15 +44,17 @@ export function AnalyticsBeacon(): null {
   const pathname = usePathname();
   const lastSent = useRef<string | null>(null);
   const landed = useRef(false);
+  // Counting is the optional storage category: nothing is sent until the visitor accepts it in the consent banner.
+  const allowed = useSyncExternalStore(subscribeConsent, analyticsAllowed, () => false);
 
   useEffect(() => {
-    if (pathname === lastSent.current) return;
+    if (!allowed || pathname === lastSent.current) return;
     lastSent.current = pathname;
     if (!PV_URL || pathname === "/admin" || pathname.startsWith("/admin/") || optedOut()) return;
     const ref = landed.current ? null : referrerHost(document.referrer, OWN_HOSTS);
     landed.current = true;
     send(PV_URL, { site: "web", route: routePattern("web", pathname), ref, device: device(), first: firstToday() });
-  }, [pathname]);
+  }, [pathname, allowed]);
 
   return null;
 }

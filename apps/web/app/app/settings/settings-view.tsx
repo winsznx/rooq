@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { analyticsAllowed, saveConsent, subscribeConsent } from "@rooq/ui/consent";
 import { formatBps, parseDecimal } from "@rooq/sdk";
 import { copy } from "@rooq/ui";
 import { applyTheme, readThemePreference, type ThemePreference } from "@/lib/theme";
@@ -136,6 +137,8 @@ export function SettingsView() {
 
       <AccountSettings />
 
+      <StorageSettings />
+
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Notifications</h2>
         <div className={styles.body}>
@@ -150,5 +153,24 @@ export function SettingsView() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** The same choice as the consent banner, kept here so it can be changed any time. */
+function StorageSettings() {
+  const counting = useSyncExternalStore(subscribeConsent, analyticsAllowed, () => false);
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Cookies and storage</h2>
+      <div className={styles.body}>
+        <label className={styles.switch}>
+          <input type="checkbox" checked={counting} onChange={(e) => saveConsent(e.target.checked)} />
+          <span>
+            <strong>Count my visits</strong>
+            <span>Adds this visit to anonymous hourly totals. No cookies and nothing that tells you apart from anyone else. Your encrypted account and settings stay in this browser either way.</span>
+          </span>
+        </label>
+      </div>
+    </section>
   );
 }

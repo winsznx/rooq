@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AnalyticsBeacon } from "@/components/analytics/beacon";
+import { ConsentBanner } from "@/components/feedback/consent-banner";
 import { Providers } from "@/lib/providers";
 import { THEME_BOOTSTRAP } from "@/lib/theme";
 import { CRYPTO_SHARE } from "@/lib/network-copy";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </a>
         <Providers>{children}</Providers>
         <AnalyticsBeacon />
+        <ConsentBanner />
       </body>
     </html>
   );
