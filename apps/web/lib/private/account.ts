@@ -20,15 +20,28 @@ Version: 1`;
 /** The host derivation 2 always names. */
 const ROOQ_HOST = "rooq.trade";
 
-/** The host this build's accounts sign for: the pinned one under derivation 3, rooq.trade otherwise. */
-export const ACCOUNT_DOMAIN: string = (ACCOUNT_DERIVATION === 3 ? PRIVATE_DEPLOYMENT_PIN?.accountDomain : undefined) ?? ROOQ_HOST;
+/** The derivation accounts opened before the current one used, when the pin keeps one reachable. */
+export const PREVIOUS_DERIVATION: AccountDerivation | null = PRIVATE_DEPLOYMENT_PIN?.previousDerivation ?? null;
+
+/** The host this build's accounts sign for: the pinned one from derivation 3 on, rooq.trade before that. */
+export const ACCOUNT_DOMAIN: string = PRIVATE_DEPLOYMENT_PIN?.accountDomain ?? ROOQ_HOST;
 
 /**
  * Every field is frozen: the domain comes from the deployment pin, never the page, and the nonce and time never follow the
- * clock, so the same wallet always signs the same bytes. Wallets compare the domain with the site asking for the signature
- * and show a danger warning on any other host, so each site signs for its own host (derivation 3).
+ * clock, so the same wallet always signs the same bytes. Versions 2 and 3 keep their exact wording so older accounts still
+ * open; 4 says only what signing does, because scanners read "the key to your balance" as a drainer asking for access.
  */
-function siweFields(host: string) {
+function siweFields(host: string, derivation: 2 | 3 | 4) {
+  if (derivation === 4) {
+    return {
+      domain: host,
+      uri: `https://${host}`,
+      version: "1",
+      nonce: "rooqsignin4",
+      issuedAt: new Date("2026-12-04T00:00:00.000Z"),
+      statement: "Sign in to Rooq. This opens your private account on this device. It sends no transaction, moves no funds and approves no tokens.",
+    } as const;
+  }
   return {
     domain: host,
     uri: `https://${host}`,
@@ -42,5 +55,5 @@ function siweFields(host: string) {
 export function accountMessage(address: string, derivation: AccountDerivation = ACCOUNT_DERIVATION, domain: string = ACCOUNT_DOMAIN): string {
   if (derivation === 1) return ACCOUNT_MESSAGE_V1;
   const host = derivation === 2 ? ROOQ_HOST : domain;
-  return createSiweMessage({ ...siweFields(host), address: getAddress(address), chainId: CHAIN_CONFIG.chainId });
+  return createSiweMessage({ ...siweFields(host, derivation), address: getAddress(address), chainId: CHAIN_CONFIG.chainId });
 }

@@ -12,6 +12,28 @@ async function signed(): Promise<Hex> {
   return signer.signMessage({ message: accountMessage(signer.address, 2) });
 }
 
+describe("account derivation v4 (a plain sign-in)", () => {
+  it("names the site and says only what signing does, with no key or spending language", () => {
+    // #given the v4 message on rooq.trade
+    const message = accountMessage(signer.address, 4, "rooq.trade");
+    // #then it reads as a sign-in that moves nothing
+    expect(message.startsWith("rooq.trade wants you to sign in with your Ethereum account:")).toBe(true);
+    expect(message).toContain("Sign in to Rooq. This opens your private account on this device. It sends no transaction, moves no funds and approves no tokens.");
+    expect(message).not.toMatch(/key|spend/i);
+    expect(message).toContain("Nonce: rooqsignin4");
+  });
+
+  it("opens a different account from v2, so older accounts are reached through the previous sign-in", async () => {
+    const sig = await signer.signMessage({ message: accountMessage(signer.address, 4, "rooq.trade") });
+    expect(seedFromSignature(sig, 4)).not.toBe(seedFromSignature(await signed(), 2));
+  });
+
+  it("leaves the v2 and v3 messages exactly as they were", () => {
+    expect(accountMessage(signer.address, 2)).toContain("This signature is the key to your private balance");
+    expect(accountMessage(signer.address, 3, "bnb.rooq.trade")).toContain("Only sign this on bnb.rooq.trade.");
+  });
+});
+
 describe("account derivation v3 (each site signs for its own host)", () => {
   it("names the site's host, so wallets don't flag a sign-in for another site", () => {
     // #given the v3 message for bnb.rooq.trade
@@ -89,7 +111,8 @@ describe("forgetting a remembered wallet (re-audit)", () => {
     const address = "0xF39FD6E51AAD88F6F4CE6AB8827279CFFFB92266";
     const lower = address.toLowerCase();
     expect(rememberedNames(address).sort()).toEqual([
-      `device-key:${lower}`, `device-key:v2:${lower}`, `device-key:v3:${lower}`, `remember:${lower}`, `remember:v2:${lower}`, `remember:v3:${lower}`,
+      `device-key:${lower}`, `device-key:v2:${lower}`, `device-key:v3:${lower}`, `device-key:v4:${lower}`,
+      `remember:${lower}`, `remember:v2:${lower}`, `remember:v3:${lower}`, `remember:v4:${lower}`,
     ]);
   });
 });

@@ -37,7 +37,7 @@ describe("pinned private deployment (audit finding 2)", () => {
 describe("deployment pin selection (M36 redeploy)", () => {
   it("serves the M36 deployment, recorded in contracts/deployments/privacy-46630.json", () => {
     expect(deploymentIdOf(TESTNET_PINS.m36.chainId, TESTNET_PINS.m36.pool)).toBe(TESTNET_PINS.m36.deploymentId);
-    expect([TESTNET_PINS.m36.recordVersion, TESTNET_PINS.m36.accountDerivation]).toEqual([2, 2]);
+    expect([TESTNET_PINS.m36.recordVersion, TESTNET_PINS.m36.accountDerivation, TESTNET_PINS.m36.previousDerivation]).toEqual([2, 4, 2]);
     expect(TESTNET_PINS[ACTIVE_TESTNET_PIN]).toBe(TESTNET_PINS.m36);
   });
 
@@ -50,8 +50,8 @@ describe("deployment pin selection (M36 redeploy)", () => {
     expect([PIN.recordVersion, PIN.accountDerivation]).toEqual([1, 1]);
   });
 
-  it("opens new-deployment accounts with derivation 2 and reads v2 records", () => {
-    expect([TESTNET_PINS.m36.accountDerivation, TESTNET_PINS.m36.recordVersion, TESTNET_PINS.m36.chainId]).toEqual([2, 2, 46630]);
+  it("opens accounts with the plain sign-in (4) on rooq.trade and keeps 2 reachable for older ones", () => {
+    expect([TESTNET_PINS.m36.accountDerivation, TESTNET_PINS.m36.accountDomain, TESTNET_PINS.m36.previousDerivation, TESTNET_PINS.m36.recordVersion, TESTNET_PINS.m36.chainId]).toEqual([4, "rooq.trade", 2, 2, 46630]);
   });
 
   it("refuses every read API while the new pin is a placeholder", () => {

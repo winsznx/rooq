@@ -103,8 +103,8 @@ export function usePrivate(): Snapshot {
 /** Worker commands. Nothing here returns a key or seed to the page. */
 export const wallet = {
   setWallet: (address: string | null) => call<boolean>({ m: "wallet", address }),
-  openSigned: (address: string, signature: Hex) => call<boolean>({ m: "signature", address, signature }),
-  openSignedTwice: (address: string, first: Hex, second: Hex) => call<boolean>({ m: "signatures", address, first, second }),
+  openSigned: (address: string, signature: Hex, previous = false) => call<boolean>({ m: "signature", address, signature, previous }),
+  openSignedTwice: (address: string, first: Hex, second: Hex, previous = false) => call<boolean>({ m: "signatures", address, first, second, previous }),
   openPasskey: (address: string, output: Uint8Array) => call<boolean>({ m: "prfSeed", address, output }),
   unlockRemembered: (address: string, output: Uint8Array | null) => call<boolean>({ m: "unlockRemembered", address, output }),
   rememberPasskey: (output: Uint8Array, credentialId: string) => call<boolean>({ m: "rememberPasskey", output, credentialId }),

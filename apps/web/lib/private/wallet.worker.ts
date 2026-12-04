@@ -1,5 +1,5 @@
 import { keccak256 } from "viem";
-import { ACCOUNT_DERIVATION } from "./account";
+import { ACCOUNT_DERIVATION, PREVIOUS_DERIVATION } from "./account";
 import { ChainState, ServiceDown } from "./chain-state";
 import { PRIVATE_RECORD_VERSION } from "./config";
 import type { Engine } from "./engine";
@@ -93,6 +93,13 @@ async function stopEngine() {
   if (runtime) await (await runtime).destroyProvers();
 }
 
+/** The derivation a signature was made under: the current one, or the pin's previous one when the sheet asked for it. */
+function signedDerivation(previous: boolean | undefined) {
+  if (!previous) return ACCOUNT_DERIVATION;
+  if (PREVIOUS_DERIVATION === null) throw new Named("NO_PREVIOUS_ACCOUNT", "This deployment has no previous sign-in.", false);
+  return PREVIOUS_DERIVATION;
+}
+
 async function openAccount(address: string, seed: bigint, source: AccountSource) {
   const r = await loadRuntime();
   chain ??= new ChainState();
@@ -170,12 +177,12 @@ async function handle(r: WorkerRequest): Promise<unknown> {
       requireCurrentWallet(r.address);
       if (r.first.toLowerCase() !== r.second.toLowerCase()) throw new Named("NON_DETERMINISTIC", "This wallet signed the same message two different ways, so it can't hold a stable private account. Use a passkey instead.", false);
       await markVerified(r.address);
-      await openAccount(r.address, (await loadRuntime()).seedFromSignature(r.first, ACCOUNT_DERIVATION), "signature");
+      await openAccount(r.address, (await loadRuntime()).seedFromSignature(r.first, signedDerivation(r.previous)), r.previous ? "previous" : "signature");
       return true;
     }
     case "signature": {
       requireCurrentWallet(r.address);
-      await openAccount(r.address, (await loadRuntime()).seedFromSignature(r.signature, ACCOUNT_DERIVATION), "signature");
+      await openAccount(r.address, (await loadRuntime()).seedFromSignature(r.signature, signedDerivation(r.previous)), r.previous ? "previous" : "signature");
       return true;
     }
     case "prfSeed": {
@@ -190,12 +197,14 @@ async function handle(r: WorkerRequest): Promise<unknown> {
     }
     case "rememberPasskey": {
       if (!session) throw new Named("LOCKED", "Open your account first.", false);
+      if (session.source === "previous") throw new Named("PREVIOUS_ACCOUNT", "Only your current account can be remembered here.", false);
       await rememberWithPasskey(session.address, session.seed, r.output, r.credentialId, session.accountId);
       await publishStatus();
       return true;
     }
     case "rememberDevice": {
       if (!session) throw new Named("LOCKED", "Open your account first.", false);
+      if (session.source === "previous") throw new Named("PREVIOUS_ACCOUNT", "Only your current account can be remembered here.", false);
       await rememberWithDeviceKey(session.address, session.seed, session.accountId);
       await publishStatus();
       return true;

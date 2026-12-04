@@ -14,7 +14,8 @@ export interface RememberedInfo {
   readonly credentialId: string | null;
 }
 
-export type AccountSource = "signature" | "passkey" | "remembered";
+/** `previous` is an account opened with the pin's previous sign-in, kept reachable so its funds can move to the current one. */
+export type AccountSource = "signature" | "passkey" | "remembered" | "previous";
 
 export interface MarketView {
   readonly id: bigint;
@@ -288,8 +289,8 @@ export interface PrepareShield {
 
 export type WorkerRequest =
   | { m: "wallet"; address: string | null }
-  | { m: "signature"; address: string; signature: Hex }
-  | { m: "signatures"; address: string; first: Hex; second: Hex }
+  | { m: "signature"; address: string; signature: Hex; previous?: boolean }
+  | { m: "signatures"; address: string; first: Hex; second: Hex; previous?: boolean }
   | { m: "prfSeed"; address: string; output: Uint8Array }
   | { m: "unlockRemembered"; address: string; output: Uint8Array | null }
   | { m: "rememberPasskey"; output: Uint8Array; credentialId: string }
