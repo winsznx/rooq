@@ -2,11 +2,11 @@
 
 Rooq runs a third deployment on BNB Chain testnet. It's the same protocol as on Robinhood Chain and Elysium: the same proofs, the same privacy and the same contracts, with one addition described under [Contracts](#contracts). What differs is the markets, the collateral and the gas token.
 
-Open it at [bnb.rooq.trade](https://bnb.rooq.trade).
+Open it at [{{bnb_host}}]({{bnb_url}}).
 
 | | Robinhood Chain testnet | Elysium testnet | BNB Chain testnet |
 | --- | --- | --- | --- |
-| App | [rooq.trade](https://rooq.trade) | [elysium.rooq.trade](https://elysium.rooq.trade) | [bnb.rooq.trade](https://bnb.rooq.trade) |
+| App | [{{robinhood_host}}]({{robinhood_url}}) | [{{elysium_host}}]({{elysium_url}}) | [{{bnb_host}}]({{bnb_url}}) |
 | Chain ID | 46630 | 99801 | 97 |
 | Gas token | ETH | HYPE | tBNB |
 | Markets | Stock Token spot and perps, BTC and ETH perps | 11 crypto perps | 11 crypto perps |
@@ -41,7 +41,7 @@ This is a single relay that Rooq runs. The app labels it **TEST price relay, sin
 ## Getting started on BNB Chain
 
 1. **Get tBNB for gas.** Claim it from the [BNB Chain testnet faucet](https://www.bnbchain.org/en/testnet-faucet). You need it for public transactions like shielding.
-2. **Connect your wallet** at [bnb.rooq.trade](https://bnb.rooq.trade). If it's on another network, Rooq asks you to switch to BNB Chain testnet.
+2. **Connect your wallet** at [{{bnb_host}}]({{bnb_url}}). If it's on another network, Rooq asks you to switch to BNB Chain testnet.
 3. **Get test USDC.** In the Shield dialog, choose **Get test USDC**. It mints up to 10,000 tUSDC to your wallet, once an hour.
 4. **Create your private account and shield.** This works the same as on Robinhood Chain. See [Getting started](/getting-started).
 5. **Trade.** Pick a market, set size and margin, and place the order. Your browser builds the proof, a relayer sends it, and a maker takes the other side.
@@ -52,7 +52,7 @@ Private balances on each chain are separate. Tokens you shield on BNB Chain stay
 
 On BNB Chain a trade looks the same as on the other two chains. The relayer's address sends the transaction, it carries no value, and its input is a proof and encrypted notes. Size, side, entry and liquidation price aren't published.
 
-Shielding and unshielding are public, as on every chain. [How privacy works](/how-privacy-works) lists exactly who can see what. Paste any transaction into [Inspect](https://bnb.rooq.trade/inspect) to see it for yourself.
+Shielding and unshielding are public, as on every chain. [How privacy works](/how-privacy-works) lists exactly who can see what. Paste any transaction into [Inspect]({{bnb_url}}/inspect) to see it for yourself.
 
 ## Contracts
 

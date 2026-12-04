@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDoc, type DocHeading } from "./markdown";
-import { APP_URL, BLOG_URL, DOCS_URL, SUPPORT_EMAIL } from "./site";
+import { BLOG_URL, CONTENT_VALUES, DOCS_URL } from "./site";
 
 /** Fixed so the index tabs never show an empty or misspelled category. A post naming another one fails the build. */
 export const BLOG_CATEGORIES = ["Announcements", "Engineering", "Security", "Markets"] as const;
@@ -43,7 +43,6 @@ export interface BlogPost {
 
 const BLOG_DIR = path.join(process.cwd(), "content", "blog");
 const PUBLIC_DIR = path.join(process.cwd(), "public");
-const VALUES: Readonly<Record<string, string>> = { app_url: APP_URL, docs_url: DOCS_URL, support_email: SUPPORT_EMAIL };
 const WORDS_PER_MINUTE = 230;
 
 export function categorySlug(category: BlogCategory): string {
@@ -75,7 +74,7 @@ function frontmatter(source: string, file: string): { fields: Record<string, str
 
 function load(file: string): BlogPost {
   const slug = file.replace(/\.md$/, "");
-  const source = readFileSync(path.join(BLOG_DIR, file), "utf8").replace(/\{\{(\w+)\}\}/g, (m, key: string) => VALUES[key] ?? m);
+  const source = readFileSync(path.join(BLOG_DIR, file), "utf8").replace(/\{\{(\w+)\}\}/g, (m, key: string) => CONTENT_VALUES[key] ?? m);
   const { fields, body } = frontmatter(source, file);
   const required = (key: string): string => fields[key] || (() => { throw new Error(`${file}: "${key}" is required`); })();
   const date = required("date");

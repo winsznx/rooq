@@ -44,7 +44,7 @@ A receipt can also be tied to a statement, such as a competition and your handle
 
 ### Check one
 
-Open [rooq.trade/inspect](https://rooq.trade/inspect) and drop in the file. The check runs in your browser. It verifies the proof against the circuit this site ships and confirms the tree state it refers to exists on chain. Nothing is sent to Rooq.
+Open [{{robinhood_host}}/inspect]({{robinhood_url}}/inspect) and drop in the file. The check runs in your browser. It verifies the proof against the circuit this site ships and confirms the tree state it refers to exists on chain. Nothing is sent to Rooq.
 
 ### Competitions
 
@@ -54,6 +54,6 @@ Competition entries are trade receipts made for that competition and your X hand
 
 - Receipts cover positions you took. Receipts for makers come later.
 - If you reduced a position before closing it, the receipt covers the final version, and its return is on the margin that version ended with.
-- Receipts are for this deployment's chain. A receipt from Elysium is checked on [elysium.rooq.trade/inspect](https://elysium.rooq.trade/inspect).
+- Receipts are for this deployment's chain. A receipt from Elysium is checked on [{{elysium_host}}/inspect]({{elysium_url}}/inspect).
 
 The circuit is `trade_receipt` in the [repository](https://github.com/winsznx/rooq/tree/main/zk/circuits/trade_receipt), built with the same reproducible build as every other Rooq circuit.

@@ -2,11 +2,12 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { SITE_HOSTS } from "@rooq/config";
 import { analyticsAllowed, subscribeConsent } from "@rooq/ui/consent";
 import { referrerHost, routePattern, type DeviceClass, type PageviewBeacon } from "@rooq/private-sdk/admin";
 import { PV_URL } from "@/lib/pv-url";
 
-const OWN_HOSTS = ["rooq.trade", "elysium.rooq.trade", "bnb.rooq.trade", "docs.rooq.trade", "blog.rooq.trade", "localhost", "127.0.0.1"] as const;
+const OWN_HOSTS = [...SITE_HOSTS, "localhost", "127.0.0.1"];
 const DAY_KEY = "rooq-pv-day";
 
 function optedOut(): boolean {

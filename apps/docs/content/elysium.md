@@ -2,11 +2,11 @@
 
 Rooq runs a second deployment on Elysium testnet, the chain built by Kinetiq for the Hyperliquid ecosystem. It's the same protocol as on Robinhood Chain: the same contracts, the same proofs and the same privacy. What differs is the markets, the collateral and where prices come from.
 
-Open it at [elysium.rooq.trade](https://elysium.rooq.trade).
+Open it at [{{elysium_host}}]({{elysium_url}}).
 
 | | Robinhood Chain testnet | Elysium testnet |
 | --- | --- | --- |
-| App | [rooq.trade](https://rooq.trade) | [elysium.rooq.trade](https://elysium.rooq.trade) |
+| App | [{{robinhood_host}}]({{robinhood_url}}) | [{{elysium_host}}]({{elysium_url}}) |
 | Chain ID | 46630 | 99801 |
 | Gas token | ETH | HYPE |
 | Markets | Stock Token spot and perps, BTC and ETH perps | 11 crypto perps |
@@ -41,7 +41,7 @@ This is a single relay that Rooq runs. The app labels it **TEST price relay, sin
 ## Getting started on Elysium
 
 1. **Get HYPE for gas.** Claim test HYPE from the [Elysium faucet](https://elysium.kinetiq.xyz/testnet-faucet). You need it for public transactions like shielding. HYPE on HyperEVM testnet can also be bridged to Elysium.
-2. **Connect your wallet** at [elysium.rooq.trade](https://elysium.rooq.trade). If it's on another network, Rooq asks you to switch to Elysium testnet.
+2. **Connect your wallet** at [{{elysium_host}}]({{elysium_url}}). If it's on another network, Rooq asks you to switch to Elysium testnet.
 3. **Get test USDC.** In the Shield dialog, choose **Get test USDC**. It mints up to 10,000 tUSDC to your wallet, once an hour.
 4. **Create your private account and shield.** This works the same as on Robinhood Chain. See [Getting started](/getting-started).
 5. **Trade.** Pick a market, set size and margin, and place the order. Your browser builds the proof, a relayer sends it, and a maker takes the other side.

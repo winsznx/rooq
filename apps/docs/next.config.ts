@@ -2,8 +2,9 @@ import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
 // Same defaults as packages/config/src/sites.ts, which this config can't import.
-const DOCS_URL = (process.env.NEXT_PUBLIC_DOCS_URL ?? (isProduction ? "https://docs.rooq.trade" : "http://localhost:3300")).replace(/\/+$/, "");
-const BLOG_URL = (process.env.NEXT_PUBLIC_BLOG_URL ?? (isProduction ? "https://blog.rooq.trade" : `${DOCS_URL}/blog`)).replace(/\/+$/, "");
+const SITE_DOMAIN = process.env.NEXT_PUBLIC_SITE_DOMAIN ?? "rooq.trade";
+const DOCS_URL = (process.env.NEXT_PUBLIC_DOCS_URL ?? (isProduction ? `https://docs.${SITE_DOMAIN}` : "http://localhost:3300")).replace(/\/+$/, "");
+const BLOG_URL = (process.env.NEXT_PUBLIC_BLOG_URL ?? (isProduction ? `https://blog.${SITE_DOMAIN}` : `${DOCS_URL}/blog`)).replace(/\/+$/, "");
 const DOCS_HOST = new URL(DOCS_URL).hostname;
 /** Set when the blog has its own host: its paths are served from /blog here, and /blog on the docs host moves there. */
 const BLOG_HOST = new URL(BLOG_URL).hostname !== DOCS_HOST ? new URL(BLOG_URL).hostname : null;
