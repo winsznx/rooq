@@ -10,13 +10,17 @@ import type { ChainContext } from "../lib/chain";
 import { runService, type ServiceContext } from "../lib/service";
 import { toHex32 } from "@rooq/private-sdk";
 import { FoldedRatios } from "../lib/folded-ratios";
+import { lastGood } from "../lib/last-good";
 import { PublicIndex } from "../lib/public-index";
 import { forwardQuote } from "../lib/quote-proxy";
 import type { Hex } from "viem";
 
 const PAGE_LIMIT = 512;
-/** Market views read the chain; every visitor polls them, so one read serves everyone for this long. */
-const MARKETS_CACHE_MS = 2_000;
+/**
+ * Market views read the chain and every visitor polls them, so one read serves everyone for `ttlMs`. Over its rate limit
+ * the public RPC refuses every request for 60 seconds; `staleMs` covers that. Each view carries its own price time.
+ */
+const MARKETS_CACHE = { ttlMs: 2_000, staleMs: 90_000 };
 const PUBLIC_EVENTS_LIMIT = 5_000;
 const BATCH_LIMIT = 256;
 /** /v1/claims/ratio reads the chain for every delta nobody asked about recently, so its batch and rate are much smaller. */
@@ -57,25 +61,19 @@ async function marketView(chain: ChainContext, ledgerEpochs: number, id: bigint)
 
 function buildRoutes(ctx: ServiceContext, index: PublicIndex): Route[] {
   const { chain, ledger } = ctx;
-  let marketsCache: { at: number; body: { markets: unknown[] }; byId: Map<bigint, unknown> } | null = null;
-  const marketsBody = async (): Promise<{ body: { markets: unknown[] }; byId: Map<bigint, unknown> }> => {
-    if (marketsCache && Date.now() - marketsCache.at < MARKETS_CACHE_MS) return marketsCache;
+  const marketsBody = lastGood(async () => {
     const ids = chain.markets.map((m) => m.id);
     const views = await Promise.all(ids.map((id) => marketView(chain, ledger.funding.filter((e) => e.market === id).length, id)));
-    marketsCache = { at: Date.now(), body: { markets: views }, byId: new Map(ids.map((id, i) => [id, views[i]])) };
-    return marketsCache;
-  };
-  let poolsCache: { at: number; body: unknown } | null = null;
-  const poolsBody = async (): Promise<unknown> => {
-    if (poolsCache && Date.now() - poolsCache.at < MARKETS_CACHE_MS) return poolsCache.body;
+    return { body: { markets: views }, byId: new Map(ids.map((id, i) => [id, views[i]])) };
+  }, MARKETS_CACHE);
+  const poolsBody = lastGood(async () => {
     await chain.refreshProtocolShares();
     const pools = await Promise.all(chain.spotPools.map(async (p) => {
       const head = await chain.spotHead(p.id);
       return { id: p.id, token0: toHex32(p.token0), token1: toHex32(p.token1), feeBps: p.feeBps, protocolBps: p.protocolBps, seeded: head !== 0n, head: toHex32(head), updates: ledger.spotUpdates.filter((u) => u.pool === p.id).length };
     }));
-    poolsCache = { at: Date.now(), body: { spot: chain.spot, pools, syncedBlock: ledger.syncedBlock } };
-    return poolsCache.body;
-  };
+    return { spot: chain.spot, pools, syncedBlock: ledger.syncedBlock };
+  }, MARKETS_CACHE);
   const folded = new FoldedRatios((d) => chain.read<bigint>("foldedRatioPlusOne", [d]), { foldedTtlMs: 600_000, unfoldedTtlMs: 15_000, maxEntries: 50_000, concurrency: 4 });
   const after = <T extends { block: bigint }>(rows: readonly T[], from: bigint): T[] => {
     let i = rows.length;
