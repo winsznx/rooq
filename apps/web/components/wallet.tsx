@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useAccount, useDisconnect, useSwitchChain } from "wagmi";
-import { useConnectModal } from "@rainbow-me/rainbowkit";
+import { useAccount, useSwitchChain } from "wagmi";
+import { useAccountModal, useConnectModal } from "@rainbow-me/rainbowkit";
 import { shortAddress } from "@rooq/sdk";
 import { copy } from "@rooq/ui";
 import { CHAIN, CHAIN_CONFIG, ENV, ENV_LABEL } from "@/lib/env";
@@ -63,7 +63,7 @@ export function NetworkDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
 export function WalletButton({ compact = false }: { compact?: boolean }) {
   const { address, isConnected, wrongChain } = useWalletState();
-  const { disconnect } = useDisconnect();
+  const { openAccountModal } = useAccountModal();
   const { openConnectModal } = useConnectModal();
   const [networkOpen, setNetworkOpen] = useState(false);
   if (!isConnected || !address) {
@@ -85,7 +85,7 @@ export function WalletButton({ compact = false }: { compact?: boolean }) {
     );
   }
   return (
-    <button type="button" className="btn" onClick={() => disconnect()} title="Disconnect wallet" aria-label={`Connected ${address}. Disconnect`}>
+    <button type="button" className="btn" onClick={() => openAccountModal?.()} aria-haspopup="dialog" aria-label={`Connected ${address}. Wallet details`}>
       <span className="num">{shortAddress(address)}</span>
     </button>
   );
