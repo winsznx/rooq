@@ -5,9 +5,12 @@
  * of user addresses, and nothing a service decrypted.
  */
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { APP_URL, DOCS_URL } from "@rooq/config";
 import { getAddress, numberToHex, parseAbi, type Address, type Hex } from "viem";
-import { intEnv, PORTS, type Env } from "../lib/config";
+import { intEnv, PORTS, REPO_ROOT, type Env } from "../lib/config";
+import { competitionRoutes, parseCompetitionConfig } from "../lib/competition";
+import { CompetitionStore } from "../lib/competition-store";
 import { errorMessage } from "../lib/log";
 import { runService, type ServiceContext, type ServiceHandlers } from "../lib/service";
 import type { DeploymentFile } from "../lib/chain";
@@ -145,7 +148,16 @@ async function init(ctx: ServiceContext, env: Env): Promise<ServiceHandlers> {
     log.warn("admin_routes_disabled", { reason: admin.reason });
   }
   const origins = beaconOrigins(ctx.config.allowedOrigins, [APP_URL, DOCS_URL, ...(env.ANALYTICS_PV_ORIGINS ?? "").split(",")]);
-  const routes = [pageviewRoute(store, origins, () => ctx.bump("pageviews")), ...(admin.ok ? adminRoutes(reports, admin.token) : [])];
+  // The competition is optional and its entries live in their own file beside the analytics database.
+  const competition = parseCompetitionConfig(env.COMPETITION_CONFIG);
+  const competitionStore = competition ? new CompetitionStore(env.COMPETITION_DB_PATH ?? join(dirname(dbPath), "competition.db")) : null;
+  const routes = [
+    pageviewRoute(store, origins, () => ctx.bump("pageviews")),
+    ...(admin.ok ? adminRoutes(reports, admin.token) : []),
+    ...(competition && competitionStore
+      ? competitionRoutes({ config: competition, store: competitionStore, log, circuitPath: `${env.CIRCUITS_DIR ?? `${REPO_ROOT}zk/circuits/target`}/trade_receipt.json` }, admin.ok ? admin.token : null)
+      : []),
+  ];
   ctx.liveness.details = { adminEnabled: admin.ok, operators: operators.operators.length, feeds: feeds.size, tokenSlice: token !== null };
 
   return {
@@ -166,6 +178,7 @@ async function init(ctx: ServiceContext, env: Env): Promise<ServiceHandlers> {
     },
     async shutdown() {
       store.close();
+      competitionStore?.close();
       token?.close();
     },
   };

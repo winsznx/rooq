@@ -177,7 +177,7 @@ contracts=()
 if [ "$CIRCUITS_ONLY" = 0 ]; then
   echo "== contracts"
   cp "$VERIFIERS"/*.sol "$WORK/contracts/src/privacy/verifiers/"
-  targets=(src/privacy/verifiers src/privacy/PairInputs.sol src/privacy/PrivatePairs.sol src/privacy/PrivateSpot.sol src/privacy/PrivateMarkets.sol)
+  targets=(src/privacy/verifiers src/privacy/PairInputs.sol src/privacy/PrivatePairs.sol src/privacy/PrivateSpot.sol src/privacy/PrivateMarkets.sol src/privacy/KeyPossession.sol)
   (cd "$WORK/contracts" && forge build --offline --force --build-info --use "$SOLC" \
     --out "$OUT/forge/out" --cache-path "$OUT/forge/cache" "${targets[@]}") > "$LOGS/forge.log" 2>&1 \
     || { tail -40 "$LOGS/forge.log" >&2; exit 1; }

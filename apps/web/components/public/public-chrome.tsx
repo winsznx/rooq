@@ -5,6 +5,7 @@ import { copy } from "@rooq/ui";
 import { PublicNav } from "./public-nav";
 import styles from "./public.module.css";
 import { BrandMark } from "./brand-mark";
+import { CookieSettingsButton } from "@/components/feedback/cookie-settings";
 import { CHAIN_CONFIG } from "@/lib/env";
 
 /** `surface` pins the logo colours when the footer sits on a light block inside a dark page. */
@@ -52,6 +53,7 @@ export function PublicFooter({ surface }: { surface?: "light" } = {}) {
             <Link href="/status">{copy.system.status}</Link>
             <Link href="/docs#terms">{copy.system.terms}</Link>
             <Link href="/docs#privacy">{copy.system.privacy}</Link>
+            <CookieSettingsButton className={styles.footerButton} />
           </nav>
         </div>
       </div>

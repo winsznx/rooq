@@ -31,6 +31,8 @@ pub global T_OI: Field = 14;
 pub global T_CLAIM: Field = 18;
 pub global T_POOL: Field = 19;
 pub global T_LP: Field = 20;
+/// Trade receipts (trade_receipt): the per-position receipt nullifier and the competition statement.
+pub global T_RECEIPT: Field = 21;
 
 pub global ROLE_TAKER: Field = 1;
 pub global ROLE_MAKER: Field = 2;

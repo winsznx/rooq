@@ -1,17 +1,21 @@
 "use client";
 
 
+import { APP_URL } from "@rooq/config";
 import { StateBlock } from "@/components/primitives";
 import { txUrl } from "@/lib/env";
 import type { ActivityEntry } from "@/lib/private/types";
 import { ensureAccount } from "@/lib/private/client";
 import { IconRow, Line, Offline, PageHead, PV, ServiceNotice, styles, SyncBadge, useView } from "./kit";
+import { ShareTradeResult } from "./trade-receipt";
+
+const INSPECT_LABEL = `${new URL(APP_URL).host}/inspect`;
 
 function saveReceipt(entry: ActivityEntry) {
   const file = {
     title: entry.title, detail: entry.detail, block: entry.block?.toString() ?? null, tx: entry.tx, fields: entry.fields, receipts: entry.receipts,
     note: entry.receipts.length > 0
-      ? "Anyone can check the notes in this receipt against the chain at https://rooq.trade/inspect. Each one shows a token, an amount and a leaf. It doesn't include your keys, your address or your other activity."
+      ? `Anyone can check the notes in this receipt against the chain at ${APP_URL}/inspect. Each one shows a token, an amount and a leaf. It doesn't include your keys, your address or your other activity.`
       : "A receipt you chose to export. It doesn't include your keys or other activity, and nothing in it can be checked on chain.",
   };
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
@@ -50,13 +54,14 @@ function Body() {
                   {e.tx ? <Line label="Settlement">{txUrl(e.tx) ? <a href={txUrl(e.tx)!} target="_blank" rel="noreferrer">{`${e.tx.slice(0, 10)}…`}</a> : <span className="num">{`${e.tx.slice(0, 10)}…`}</span>}</Line> : null}
                   <p className={styles.note}>{e.tx ? "That link shows the proof landed. It doesn't show this trade." : ""}</p>
                   <button type="button" className="btn btn-sm" onClick={() => saveReceipt(e)}>Save this receipt</button>
+                  {e.tradeReceiptPosition ? <ShareTradeResult positionId={e.tradeReceiptPosition} /> : null}
                 </div>
               </details>
             </li>
           ))}
         </ol>
       )}
-      <p className={styles.note}>Private receipts are decrypted locally. Saving one writes a single file, for you to share by hand. Whoever you send it to can check the amounts at rooq.trade/inspect.</p>
+      <p className={styles.note}>Private receipts are decrypted locally. Saving one writes a single file, for you to share by hand. Whoever you send it to can check the amounts at {INSPECT_LABEL}.</p>
     </div>
   );
 }

@@ -3,16 +3,20 @@
  * Keys come from the environment only.
  *
  *   DEPLOYER_KEY=... MAKER_SEED=... bun run scripts/seed-maker.ts
- *   CHAIN=elysium RPC_URL=... NOTE_USDG=1000000000 MAX_NOTIONAL_USD=300 ...   funds the Elysium maker with test USDC
+ *   ROOQ_ENV=elysium-testnet NOTE_USDG=1000000000 MAX_NOTIONAL_USD=300 ...   funds the Elysium maker with test USDC
+ *   ROOQ_ENV=bnb-testnet ...                                                  the same on BNB Chain testnet
  */
 import { readFileSync } from "node:fs";
+import { CHAINS, type EnvironmentId } from "@rooq/config";
 import { depositDerivation, depositOpening, deriveKeys, initCrypto, noteInner, toHex32 } from "@rooq/private-sdk";
 import { createPublicClient, createWalletClient, defineChain, erc20Abi, http, parseAbi, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-const ELYSIUM = process.env.CHAIN === "elysium";
-const RPC_URL = process.env.RPC_URL ?? (ELYSIUM ? "https://testnet-rpc.elysium.kinetiq.xyz" : "https://rpc.testnet.chain.robinhood.com");
-const CHAIN_ID = ELYSIUM ? 99801 : 46630;
+const ENV_ID = process.env.ROOQ_ENV ?? "testnet";
+if (!Object.hasOwn(CHAINS, ENV_ID)) throw new Error(`Unknown ROOQ_ENV "${ENV_ID}"`);
+const CHAIN_CONFIG = CHAINS[ENV_ID as EnvironmentId];
+const RPC_URL = process.env.RPC_URL ?? CHAIN_CONFIG.rpcUrls[0]!;
+const CHAIN_ID = CHAIN_CONFIG.chainId;
 const NOTE_USDG = BigInt(process.env.NOTE_USDG ?? "100000000");
 /** Each deposit index makes a distinct note; a later top-up must start after the ones already used. */
 const START_K = Number(process.env.START_K ?? 0);
@@ -38,8 +42,8 @@ function required(name: string): string {
 const deployment = JSON.parse(readFileSync(new URL(`../../../contracts/deployments/privacy-${CHAIN_ID}.json`, import.meta.url), "utf8")) as Deployment;
 const chain = defineChain({
   id: CHAIN_ID,
-  name: ELYSIUM ? "Elysium testnet" : "Robinhood Chain testnet",
-  nativeCurrency: ELYSIUM ? { name: "HYPE", symbol: "HYPE", decimals: 18 } : { name: "ETH", symbol: "ETH", decimals: 18 },
+  name: CHAIN_CONFIG.name,
+  nativeCurrency: CHAIN_CONFIG.nativeCurrency,
   rpcUrls: { default: { http: [RPC_URL] } },
 });
 const client = createPublicClient({ chain, transport: http(RPC_URL) });

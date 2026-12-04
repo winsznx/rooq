@@ -202,6 +202,7 @@ export const PV_ROUTES: Record<PvSite, readonly string[]> = {
     "/app/liquidity",
     "/app/funds",
     "/app/activity",
+    "/app/competition",
     "/app/makers",
     "/app/markets",
     "/app/markets/[market]",

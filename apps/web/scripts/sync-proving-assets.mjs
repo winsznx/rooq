@@ -19,7 +19,7 @@ const G1_BYTES = CRS_POINTS * 32;
 const CRS_CDN = "https://crs.aztec-cdn.foundation";
 
 /** Circuits a wallet proves. append, liquidate, funding_epoch and the like belong to services. */
-const WALLET_CIRCUITS = ["spend", "lock", "release", "close_pair", "pair_update", "exit_request", "redeem_claim", "lp_set"];
+const WALLET_CIRCUITS = ["spend", "lock", "release", "close_pair", "pair_update", "exit_request", "redeem_claim", "lp_set", "trade_receipt"];
 
 async function crs() {
   const g1 = join(OUT, "g1_compressed.dat");

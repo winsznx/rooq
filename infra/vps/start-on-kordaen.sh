@@ -168,7 +168,7 @@ $HOST {
 	}
 	@relayer path /v1/relay/* /v1/jobs/* /v1/relayer
 	reverse_proxy @relayer $RELAYER
-	@analytics path /v1/pv /v1/admin/*
+	@analytics path /v1/pv /v1/admin/* /v1/competition/*
 	reverse_proxy @analytics $ANALYTICS
 	reverse_proxy $READ
 }

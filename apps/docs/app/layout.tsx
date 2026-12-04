@@ -1,13 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AnalyticsBeacon } from "@/components/analytics/beacon";
-import { DocsChrome } from "@/components/docs-chrome";
-import { Footer } from "@/components/footer";
+import { ConsentBanner } from "@/components/consent-banner";
 import { DOCS_URL, SITE_NAME } from "@/lib/site";
 import { mono, sans } from "./fonts";
 import "./globals.css";
 
-const description = "How Rooq works: private spot and perps on Robinhood Chain and Elysium testnet. What others can see, what you can lose and how to use it.";
+const description = "How Rooq works: private spot and perps on Robinhood Chain, Elysium and BNB Chain testnet. What others can see, what you can lose and how to use it.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(DOCS_URL),
@@ -37,8 +36,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       <body>
-        <DocsChrome footer={<Footer />}>{children}</DocsChrome>
+        {children}
         <AnalyticsBeacon />
+        <ConsentBanner />
       </body>
     </html>
   );

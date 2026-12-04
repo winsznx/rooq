@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { DOC_SECTIONS, docPath } from "@/lib/manifest";
-import { APP_URL } from "@/lib/site";
+import { APP_URL, BLOG_URL } from "@/lib/site";
 import styles from "./docs.module.css";
 import { DocsSearch } from "./docs-search";
 import { ReadingRule } from "./reading-rule";
@@ -87,6 +87,7 @@ export function DocsChrome({ children, footer }: { children: ReactNode; footer: 
             <DocsSearch />
           </div>
           <nav aria-label="Site" className={styles.headerLinks}>
+            <a href={BLOG_URL}>Blog</a>
             <Link href="/risks">Risks</Link>
             <a className={styles.cta} href={APP_URL}>
               Open Rooq

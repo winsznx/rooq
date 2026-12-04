@@ -590,51 +590,6 @@
   margin-left: auto;
 }
 
-.footer {
-  border-top: 1px solid var(--rq-line);
-  margin: 40px auto 0;
-  padding: 24px 0 40px;
-  max-width: 1000px;
-  font-size: 13px;
-  color: var(--rq-ink-secondary);
-}
-
-.footerNotice {
-  margin: 0 0 12px;
-  max-width: 620px;
-}
-
-.footerLinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-}
-
-.footerLinks a {
-  text-decoration: none;
-}
-
-.footerLinks a:hover {
-  color: var(--rq-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.footerEnd {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
-  color: var(--rq-ink-tertiary);
-}
-
-.footerMark {
-  height: 18px;
-  width: auto;
-  color: var(--rq-ink-secondary);
-}
-
 .lens {
   max-width: 720px;
   margin: 24px 0 32px;

@@ -1,0 +1,139 @@
+/* Mirrors apps/web/components/public/public.module.css (.footer, .disclosure, .footerGrid, .ghost) so every Rooq site ends the same way. */
+
+.footer {
+  position: relative;
+  margin-top: 96px;
+  overflow: hidden;
+}
+
+.disclosure {
+  display: grid;
+  gap: 12px;
+  padding: 32px 0;
+  border-top: 1px solid var(--rq-line);
+  border-bottom: 1px solid var(--rq-line);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--rq-ink-secondary);
+}
+
+.disclosure p {
+  margin: 0;
+  max-width: 72ch;
+}
+
+.runsOn {
+  color: var(--rq-ink-tertiary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 24px;
+  padding: 48px 0 56px;
+}
+
+.brand {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  align-content: start;
+}
+
+.brand p {
+  margin: 0;
+  max-width: 40ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--rq-ink-secondary);
+}
+
+.wordmark {
+  display: block;
+  color: var(--rq-ink);
+}
+
+.wordmark svg {
+  display: block;
+  height: 28px;
+  width: auto;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--rq-line);
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--rq-ink);
+  text-decoration: none;
+}
+
+.pill:hover {
+  background: var(--rq-surface-raised);
+}
+
+.grid nav {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.grid h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--rq-ink-tertiary);
+}
+
+.grid nav a {
+  font-size: 14px;
+  color: var(--rq-ink);
+  text-decoration: none;
+}
+
+.grid nav a:hover {
+  color: var(--rq-ink-secondary);
+}
+
+.linkButton {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--rq-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  color: var(--rq-ink-secondary);
+}
+
+.ghost {
+  color: var(--rq-ink);
+  user-select: none;
+}
+
+.ghost svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 0.08;
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .brand {
+    grid-column: auto;
+  }
+}

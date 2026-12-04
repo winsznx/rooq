@@ -1,4 +1,4 @@
-import { IS_ELYSIUM } from "@/lib/network";
+import { NETWORK_ID } from "@/lib/network";
 
 /**
  * Which private market and pool back which listed market. The market list, header and chart come from the public market
@@ -11,9 +11,14 @@ function parse(raw: string | undefined, fallback: string): ReadonlyMap<string, b
   }));
 }
 
-/** Elysium launches perps only, so its defaults name the three crypto markets and no pool. */
-export const PRIVATE_MARKET_BY_KEY = parse(process.env.NEXT_PUBLIC_PRIVATE_MARKET_MAP, IS_ELYSIUM ? "BTC:1,ETH:2,PAXG:3,HYPE:4,SOL:5,ZEC:6,BNB:7,AAVE:8,TAO:9,LTC:10,VVV:11" : "TSLA:1,AMZN:2");
-export const PRIVATE_POOL_BY_KEY = parse(process.env.NEXT_PUBLIC_PRIVATE_POOL_MAP, IS_ELYSIUM ? "" : "TSLA:1");
+/** Crypto networks launch perps only, so their defaults name their deploy's markets (scripts/deploy-private-chain.sh) and no pool. */
+const DEFAULT_MARKET_MAP: Readonly<Record<typeof NETWORK_ID, string>> = {
+  robinhood: "TSLA:1,AMZN:2",
+  elysium: "BTC:1,ETH:2,PAXG:3,HYPE:4,SOL:5,ZEC:6,BNB:7,AAVE:8,TAO:9,LTC:10,VVV:11",
+  bnb: "BNB:1,BTC:2,ETH:3,SOL:4,HYPE:5,PAXG:6,ZEC:7,AAVE:8,TAO:9,LTC:10,VVV:11",
+};
+export const PRIVATE_MARKET_BY_KEY = parse(process.env.NEXT_PUBLIC_PRIVATE_MARKET_MAP, DEFAULT_MARKET_MAP[NETWORK_ID]);
+export const PRIVATE_POOL_BY_KEY = parse(process.env.NEXT_PUBLIC_PRIVATE_POOL_MAP, NETWORK_ID === "robinhood" ? "TSLA:1" : "");
 /** No mapped pool means no spot: swap, liquidity and the spot tab are hidden rather than shown empty. */
 export const SPOT_ENABLED: boolean = PRIVATE_POOL_BY_KEY.size > 0;
 
@@ -33,6 +38,14 @@ export const CRYPTO_PERPS: Readonly<Record<string, { readonly name: string; read
   TAO: { name: "Bittensor", logoUrl: "/logos/tao.png" },
   LTC: { name: "Litecoin", logoUrl: "/logos/ltc.png" },
   VVV: { name: "Venice", logoUrl: "/logos/vvv.png" },
+};
+
+/**
+ * Partner markets on a partner's own TEST price feed (scripts/partner-market.ts). The key is the script's uppercased symbol;
+ * the symbol shown is the partner's own spelling. No logo until the partner sends one, so the emblem shows the symbol.
+ */
+export const PARTNER_PERPS: Readonly<Record<string, { readonly symbol: string; readonly name: string; readonly logoUrl: string | null }>> = {
+  SMAG7: { symbol: "sMAG7", name: "Stax Mag 7 basket", logoUrl: null },
 };
 
 export function keyForMarket(id: bigint): string | null {

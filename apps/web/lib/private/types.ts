@@ -1,3 +1,4 @@
+import type { Disclosure } from "@rooq/private-sdk";
 import type { Hex } from "viem";
 import type { OperationKind, OperationStage, OperationStep } from "@/lib/operations";
 import type { ChangeGate } from "./position-gate";
@@ -13,7 +14,8 @@ export interface RememberedInfo {
   readonly credentialId: string | null;
 }
 
-export type AccountSource = "signature" | "passkey" | "remembered";
+/** `previous` is an account opened with the pin's previous sign-in, kept reachable so its funds can move to the current one. */
+export type AccountSource = "signature" | "passkey" | "remembered" | "previous";
 
 export interface MarketView {
   readonly id: bigint;
@@ -184,6 +186,8 @@ export interface ActivityEntry {
   readonly fields: readonly { readonly label: string; readonly value: string }[];
   /** Openings of the private notes this entry created for the account, for a receipt anyone can check on chain. */
   readonly receipts: readonly NoteReceipt[];
+  /** Set on an ended position this account took: the id a zero-knowledge trade receipt is proved for. */
+  readonly tradeReceiptPosition?: string;
 }
 
 export interface SyncInfo {
@@ -285,8 +289,8 @@ export interface PrepareShield {
 
 export type WorkerRequest =
   | { m: "wallet"; address: string | null }
-  | { m: "signature"; address: string; signature: Hex }
-  | { m: "signatures"; address: string; first: Hex; second: Hex }
+  | { m: "signature"; address: string; signature: Hex; previous?: boolean }
+  | { m: "signatures"; address: string; first: Hex; second: Hex; previous?: boolean }
   | { m: "prfSeed"; address: string; output: Uint8Array }
   | { m: "unlockRemembered"; address: string; output: Uint8Array | null }
   | { m: "rememberPasskey"; output: Uint8Array; credentialId: string }
@@ -305,7 +309,16 @@ export type WorkerRequest =
   | { m: "walletTxSent"; id: string; hash: Hex }
   | { m: "walletTxFailed"; id: string; reason: string; message: string }
   | { m: "dismissOp"; id: string }
-  | { m: "syncNow" };
+  | { m: "syncNow" }
+  | { m: "tradeReceipt"; positionId: string; disclosure: Disclosure; competition: ReceiptCompetition | null };
+
+/** A competition a trade receipt is made for: the proof is bound to its id and the entrant's handle, and to its window. */
+export interface ReceiptCompetition {
+  readonly id: string;
+  readonly handle: string;
+  /** First tree leaf of the competition window. */
+  readonly minLeaf: number;
+}
 
 export type WorkerEvent =
   | { e: "status"; status: VaultStatus; remembered: RememberedInfo | null; source: AccountSource | null; verified: boolean }

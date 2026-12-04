@@ -1,6 +1,6 @@
 ## What Rooq does
 
-Rooq lets you trade privately on chain. On Robinhood Chain testnet you can trade stock tokens, BTC and ETH. On [Elysium testnet](/elysium) you can trade eleven crypto perps priced from Hyperliquid's oracle. You can do two different things with an asset.
+Rooq lets you trade privately on chain. On Robinhood Chain testnet you can trade stock tokens, BTC and ETH. On [Elysium testnet](/elysium) and [BNB Chain testnet](/bnb) you can trade eleven crypto perps priced from Hyperliquid's oracle. You can do two different things with an asset.
 
 **Spot** means you own the token. You swap one token for another through a Rooq pool. Nothing can be liquidated.
 
@@ -18,7 +18,7 @@ Privacy has limits, and they matter. Moving tokens in and out of Rooq is public.
 
 ## This is testnet
 
-Rooq runs on Robinhood Chain testnet and on [Elysium testnet](/elysium). Test tokens come from faucets, so you can learn the product without real money.
+Rooq runs on Robinhood Chain testnet, [Elysium testnet](/elysium) and [BNB Chain testnet](/bnb). Test tokens come from faucets, so you can learn the product without real money.
 
 - Leverage can lose your entire margin.
 - Prices on testnet come from a single relay that Rooq runs, so they are not an independent oracle.

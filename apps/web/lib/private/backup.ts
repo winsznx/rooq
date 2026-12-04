@@ -5,6 +5,9 @@ import type { AccountDerivation } from "./deployment-pin";
 const SIGNATURE_DOMAIN: Record<AccountDerivation, Uint8Array> = {
   1: toBytes("rooq/private-account/v1/signature"),
   2: toBytes("rooq/private-account/v2/signature"),
+  // 3 changes only the host the message names, so on rooq.trade it must give the same seed as 2.
+  3: toBytes("rooq/private-account/v2/signature"),
+  4: toBytes("rooq/private-account/v4/signature"),
 };
 const SECP256K1_N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 const PRF_DOMAIN = toBytes("rooq/private-account/v1/passkey");

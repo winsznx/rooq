@@ -100,7 +100,7 @@ contract GovernanceDeployTest is Test {
         _setPoint("RISK_B", 3);
         _setPoint("FEE", 4);
         vm.setEnv("FEE_AUTH", "9");
-        // Real key_pop proofs for points 1-4, bound to the custody address this deterministic run creates (0xaC33...9f72 on
+        // Real key_pop proofs for points 1-4, bound to the custody address this deterministic run creates (0xBf98...3126 on
         // 31337). A change to the script's deployment order moves that address, and the proofs must be made again for the new
         // deployment id with nargo execute and bb prove on zk/circuits/key_pop.
         vm.setEnv("PRIVACY_POP_DIR", "test/vectors/key_pop/governance");
@@ -244,7 +244,7 @@ contract GovernanceDeployTest is Test {
         vm.setEnv("PRIVACY_RELAY_OPERATOR", vm.toString(relay));
         vm.setEnv("PRIVACY_TIER_COUNT", "4");
         vm.setEnv("PRIVACY_OUT", "deployments/roles-testnet.dryrun.json");
-        // Bound to this run's custody, 0x4462...1C6e on 46630.
+        // Bound to this run's custody, 0x66ad...F5DF on 46630.
         vm.setEnv("PRIVACY_POP_DIR", "test/vectors/key_pop/governance_testnet");
         (address p, , address m,) = new DeployPrivatePairs().run();
         // spec-pairs #7: the pair size cap comes from tier B of config/risk-testnet.json, not a constant.
