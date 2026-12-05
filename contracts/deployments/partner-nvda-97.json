@@ -1,0 +1,10 @@
+{
+  "symbol": "NVDA",
+  "token": "0x4F61be30eE3D6193724BE0C4A6a4cA618Ea16894",
+  "feedId": "0xcf5e14764dd3d3ab7d820693206845d921a3226525c616b9dba5320bdab93be2",
+  "referencePrice": "134.07",
+  "minPriceWad": "1340700000000000000",
+  "maxPriceWad": "13407000000000000000000",
+  "feed": "0xE725be82476E2Cc88e459afccA423437Ae0e8404",
+  "salt": "0xfccd1b9a68a2ece3c0b36a5157ee0ba84c856714aaacf32b9424ae96e5e5b944"
+}

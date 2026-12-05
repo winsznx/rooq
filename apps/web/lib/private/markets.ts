@@ -41,6 +41,18 @@ export const CRYPTO_PERPS: Readonly<Record<string, { readonly name: string; read
 };
 
 /**
+ * Stock perps on the networks with no Stock Tokens, priced by Hyperliquid's xyz dex. Nobody can hold the share here, so they
+ * carry the "stock" class and never the "Stock Token" label.
+ */
+export const STOCK_PERPS: Readonly<Record<string, { readonly name: string; readonly logoUrl: string }>> = {
+  TSLA: { name: "Tesla", logoUrl: "/logos/tsla.png" },
+  NVDA: { name: "Nvidia", logoUrl: "/logos/nvda.png" },
+  CRCL: { name: "Circle", logoUrl: "/logos/crcl.png" },
+  MU: { name: "Micron", logoUrl: "/logos/mu.png" },
+  NFLX: { name: "Netflix", logoUrl: "/logos/nflx.png" },
+};
+
+/**
  * Partner markets on a partner's own TEST price feed (scripts/partner-market.ts). The key is the script's uppercased symbol;
  * the symbol shown is the partner's own spelling. No logo until the partner sends one, so the emblem shows the symbol.
  */

@@ -101,3 +101,34 @@ describe("HyperliquidPriceSource", () => {
     expect(() => parseCryptoSource("binance")).toThrow();
   });
 });
+
+describe("stocks on Hyperliquid's xyz dex", () => {
+  const TSLA_FEED = `0x${"12".repeat(32)}` as const;
+  const book: Record<string, unknown> = {
+    main: [{ universe: [{ name: "BTC" }, { name: "TSLA" }] }, [{ oraclePx: "60051.0", markPx: "60040.0" }, { oraclePx: "1.0", markPx: "1.0" }]],
+    xyz: [{ universe: [{ name: "xyz:NVDA" }, { name: "xyz:TSLA" }] }, [{ oraclePx: "134.04", markPx: "134.09" }, { oraclePx: "406.48", markPx: "406.39" }]],
+  };
+  const make = (asked: unknown[]) => new HyperliquidPriceSource(2_000, async (_url, body) => {
+    asked.push(body);
+    return book[(body as { dex?: string }).dex ?? "main"];
+  }, () => 1_000_000);
+
+  test("a stock reads the xyz dex, never a same-named asset on the main dex", async () => {
+    const asked: unknown[] = [];
+    const q = await make(asked).quote("TSLA");
+    expect([q.status === "ok" && q.answer8, asked]).toEqual([40_648_000_000n, [{ type: "metaAndAssetCtxs", dex: "xyz" }]]);
+  });
+
+  test("crypto and stocks keep separate snapshots, one request each", async () => {
+    const asked: unknown[] = [];
+    const src = make(asked);
+    const all = [await src.quote("BTC"), await src.quote("TSLA"), await src.quote("NVDA"), await src.quote("BTC")];
+    expect([all.map((q) => q.status === "ok" && q.answer8), asked.length]).toEqual([[6_005_100_000_000n, 40_648_000_000n, 13_404_000_000n, 6_005_100_000_000n], 2]);
+  });
+
+  test("RELAY_CRYPTO_FEEDS takes a stock, and Coinbase refuses to price one", async () => {
+    expect(parseCryptoFeeds(`${TSLA_FEED}:TSLA`).get(TSLA_FEED)).toEqual({ feedId: TSLA_FEED, symbol: "TSLA" });
+    const urls: string[] = [];
+    expect([(await sourceFor({}, urls).quote("TSLA")).status, urls]).toEqual(["invalid", []]);
+  });
+});

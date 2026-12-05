@@ -2,14 +2,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import type { ReactNode } from "react";
-import { CRYPTO_PERPS, PRIVATE_MARKET_BY_KEY } from "@/lib/private/markets";
+import { CRYPTO_PERPS, PRIVATE_MARKET_BY_KEY, STOCK_PERPS } from "@/lib/private/markets";
 import { NETWORK_ID } from "@/lib/network";
 
 export const OG_SIZE = { width: 1200, height: 630 } as const;
 export const OG_CONTENT_TYPE = "image/png";
 
-/** Stock Token names for market cards. Crypto names come from CRYPTO_PERPS. */
-const STOCK_NAMES: Readonly<Record<string, string>> = { TSLA: "Tesla", AMZN: "Amazon", PLTR: "Palantir", NFLX: "Netflix", AMD: "AMD" };
+/** Stock Token names CRYPTO_PERPS and STOCK_PERPS don't have. */
+const STOCK_NAMES: Readonly<Record<string, string>> = { AMZN: "Amazon", PLTR: "Palantir", AMD: "AMD" };
 
 const INK = "#f6f8f8";
 const MUTED = "rgba(246, 248, 248, 0.68)";
@@ -38,7 +38,7 @@ export interface MarketTile {
 export function buildMarkets(): MarketTile[] {
   return [...PRIVATE_MARKET_BY_KEY.entries()]
     .sort((a, b) => Number(a[1] - b[1]))
-    .map(([key]) => ({ key, name: CRYPTO_PERPS[key]?.name ?? STOCK_NAMES[key] ?? key }));
+    .map(([key]) => ({ key, name: CRYPTO_PERPS[key]?.name ?? STOCK_PERPS[key]?.name ?? STOCK_NAMES[key] ?? key }));
 }
 
 async function dataUri(path: string, type: string): Promise<string> {

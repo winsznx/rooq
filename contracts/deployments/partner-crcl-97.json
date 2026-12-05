@@ -1,0 +1,10 @@
+{
+  "symbol": "CRCL",
+  "token": "0x5626E8B6ACd4D81514aF7A4516BF0e203b392F48",
+  "feedId": "0x1b2edfd9a64a6c8a802a3191405700af3fa8ebf3635fe1d50e39d941e7b7a763",
+  "referencePrice": "43.504",
+  "minPriceWad": "435040000000000000",
+  "maxPriceWad": "4350400000000000000000",
+  "feed": "0x05d3Ea1aa2BC7159ef470C1697d83d5F6EfBd83b",
+  "salt": "0xef0f7bd98cc3c79bdaeb4f2f07e1f94102674b5fe87447025895e9b833b8bac1"
+}

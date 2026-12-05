@@ -1,0 +1,10 @@
+{
+  "symbol": "TSLA",
+  "token": "0x90880ea1F062Ec1871Cb83601FeAd3c55f9Ec9F9",
+  "feedId": "0x6de2f904a76a65d9c44155d61fa357669d6ee6469abbaaeaf73bbcd8418a1078",
+  "referencePrice": "406.84",
+  "minPriceWad": "4068400000000000000",
+  "maxPriceWad": "40684000000000000000000",
+  "feed": "0xb1308c6a1BC6e7E1f525F31f9A85ba309B013dff",
+  "salt": "0xf60c5b05a001b7fa4519e250964b8e2c278691922d5203567483d09a4bfcf44a"
+}
