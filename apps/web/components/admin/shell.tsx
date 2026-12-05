@@ -22,6 +22,7 @@ interface AdminNavItem {
 const NAV: Record<AdminNetwork, readonly AdminNavItem[]> = {
   testnet: [
     { href: "/admin", label: "Overview" },
+    { href: "/admin/volume", label: "Volume" },
     { href: "/admin/money", label: "Money" },
     { href: "/admin/activity", label: "Activity" },
     { href: "/admin/wallets", label: "Wallets" },

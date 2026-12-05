@@ -66,7 +66,9 @@ for w in a b; do
     "# Keychain: rooq-private-reward-$w" \
     'RISK_REWARD_SEED=' \
     '# Seconds between routine funding updates when nothing trades. Must stay well under the one-hour limit.' \
-    "RISK_EPOCH_INTERVAL_S=$ROOQ_RISK_EPOCH_S"
+    "RISK_EPOCH_INTERVAL_S=$ROOQ_RISK_EPOCH_S" \
+    '# Trading volume for the owner admin: the same random value here and in analytics.env. Blank turns it off.' \
+    'VOLUME_API_TOKEN='
 done
 
 put maker \
@@ -97,6 +99,10 @@ put price-relay "${relay_lines[@]}"
 put analytics \
   '# Keychain: rooq-private-admin-token. The bearer token for /v1/admin/*; Vercel rooq-web holds the same value.' \
   'ADMIN_API_TOKEN=' \
+  '# Trading volume: the same value as in the risk workers. Blank turns it off.' \
+  'VOLUME_API_TOKEN=' \
+  "# Networks to read it from, comma separated: name=http://127.0.0.1:port|http://127.0.0.1:port. This stack's own workers if blank." \
+  'VOLUME_SOURCES=' \
   "# Rooq's own wallets, shown by label in the admin. Public, not secret: label:address, comma separated." \
   'ADMIN_OPERATORS=' \
   '# Blocks behind head left unindexed so a reorg cannot rewrite counted rows; 64 if blank.' \

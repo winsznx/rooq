@@ -19,6 +19,7 @@ import type { Reason } from "../lib/errors";
 import type { Route } from "../lib/http";
 import { countAfter, currentKeySince, retiredDeltas, retiredUnspent, type DeltaSource } from "../lib/key-health";
 import { quoteRoute, releaseExpiredLocks, SpotExecutor, type LpHeld } from "../lib/spot-exec";
+import { takeVolumeToken, VolumeSource, volumeRoutes, type DecodedRecords } from "../lib/volume-source";
 
 type WorkerId = "A" | "B";
 
@@ -145,6 +146,9 @@ class RiskWorker {
       }
     }
   }
+
+  /** Every record this worker has read so far, closed positions included. */
+  readonly decoded: DecodedRecords = { pair: (commitment) => this.pairCache.get(commitment), lock: (commitment) => this.lockCache.get(commitment) };
 
   private livePairs(): HeldPair[] {
     const { ledger, chain } = this.ctx;
@@ -713,7 +717,17 @@ await runService({
     const minGap = await ctx.chain.read<bigint>("MIN_UPDATE_GAP");
     if (minGap !== MIN_UPDATE_GAP) ctx.log.warn("min_update_gap_differs", { chain: minGap, sdk: MIN_UPDATE_GAP });
     const worker = new RiskWorker(ctx, id, ring, rewardTo, sender, provers, minGap);
-    const routes: Route[] = ctx.chain.spot ? [quoteRoute(worker.spot)] : [];
-    return { routes, tick: () => worker.tick(), shutdown: () => provers.destroyAll() };
+    const volumeToken = takeVolumeToken(process.env, ctx.log);
+    const volume = new VolumeSource(ctx, worker.decoded);
+    const volumeEndpoint = volumeRoutes(volume, volumeToken, ctx.config.hostname, ctx.log);
+    const routes: Route[] = [...(ctx.chain.spot ? [quoteRoute(worker.spot)] : []), ...volumeEndpoint];
+    return {
+      routes,
+      async tick() {
+        await worker.tick();
+        if (volumeEndpoint.length > 0) await volume.tick();
+      },
+      shutdown: () => provers.destroyAll(),
+    };
   },
 });

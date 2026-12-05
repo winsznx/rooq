@@ -3,6 +3,7 @@ import type { Address, Hex } from "viem";
 import { OperatorBook } from "../../src/lib/analytics-operators";
 import { AdminReports } from "../../src/lib/analytics-report";
 import { adminRoutes } from "../../src/lib/analytics-routes";
+import { VolumeBook } from "../../src/lib/analytics-volume";
 import { parseWindow } from "../../src/lib/analytics-series";
 import { AnalyticsStore, type IndexBatch, type TxRow } from "../../src/lib/analytics-store";
 import { TokenBook } from "../../src/lib/analytics-tokens";
@@ -189,6 +190,8 @@ describe("kinds", () => {
   });
 });
 
+const NO_VOLUME = new VolumeBook([], null, log);
+
 describe("new slices", () => {
   test("never return a user address", async () => {
     const reports = await reportsOver(seeded());
@@ -200,14 +203,14 @@ describe("new slices", () => {
   test("the token slice answers 503 NOT_CONFIGURED when it isn't configured", async () => {
     const reports = await reportsOver(seeded());
     expect(() => reports.token(window("range=7d"))).toThrow(ServiceError);
-    const route = adminRoutes(reports, "t".repeat(64), () => NOW).find((r) => r.pattern === "/v1/admin/token")!;
+    const route = adminRoutes(reports, NO_VOLUME, "t".repeat(64), () => NOW).find((r) => r.pattern === "/v1/admin/token")!;
     const req = new Request("http://x/v1/admin/token", { headers: { authorization: `Bearer ${"t".repeat(64)}` } });
     await expect(Promise.resolve().then(() => route.handler({ req, url: new URL(req.url), params: {} }))).rejects.toMatchObject({ statusCode: 503, reasonCode: "NOT_CONFIGURED" });
   });
 
   test("every new slice is routed behind the bearer token", async () => {
-    const routes = adminRoutes(await reportsOver(seeded()), "t".repeat(64), () => NOW);
-    for (const slice of ["money", "vault", "fees", "people", "kinds", "token"]) {
+    const routes = adminRoutes(await reportsOver(seeded()), NO_VOLUME, "t".repeat(64), () => NOW);
+    for (const slice of ["money", "vault", "fees", "people", "kinds", "token", "volume"]) {
       const route = routes.find((r) => r.pattern === `/v1/admin/${slice}`)!;
       const req = new Request(`http://x/v1/admin/${slice}`);
       await expect(Promise.resolve().then(() => route.handler({ req, url: new URL(req.url), params: {} }))).rejects.toMatchObject({ statusCode: 401 });

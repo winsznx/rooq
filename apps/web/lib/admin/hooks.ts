@@ -20,6 +20,7 @@ import {
   type AdminToken,
   type AdminTraffic,
   type AdminVault,
+  type AdminVolume,
   type AdminWallets,
 } from "@rooq/private-sdk/admin";
 import { adminDataPath, type AdminErrorBody, type AdminReason, type AdminSliceData } from "./api";
@@ -172,6 +173,11 @@ export function useAdminPeople(range: AdminRange): UseQueryResult<AdminPeople, A
 
 export function useAdminKinds(range: AdminRange): UseQueryResult<AdminKinds, AdminApiError> {
   return useSlice("kinds", range, true, SLOW);
+}
+
+/** The charts cover fixed spans; only the market and venue totals follow the range. */
+export function useAdminVolume(range: AdminRange): UseQueryResult<AdminVolume, AdminApiError> {
+  return useSlice("volume", range, false, MEDIUM);
 }
 
 export function useAdminToken(range: AdminRange): UseQueryResult<AdminToken, AdminApiError> {
