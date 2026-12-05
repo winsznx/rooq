@@ -21,6 +21,12 @@ const REQUIRED: Disclosure = { returnOnMargin: true, margin: true, pnl: false, m
 
 const date = (s: number): string => new Date(s * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
+/** Every network's collateral is a 6-decimal test dollar. Networks with different minimums are listed one by one. */
+function minimumMargin(info: CompetitionInfo): string {
+  const amounts = info.chains.map((c) => `$${formatFixed(BigInt(c.minMargin), 6, 0)}`);
+  return new Set(amounts).size === 1 ? amounts[0]! : info.chains.map((c, i) => `${amounts[i]} on ${c.name}`).join(", ");
+}
+
 function Rules({ info }: { info: CompetitionInfo }) {
   return (
     <section className={styles.card} aria-labelledby="rules">
@@ -28,6 +34,7 @@ function Rules({ info }: { info: CompetitionInfo }) {
       <ul className={styles.note} style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
         <li>{`Open between ${date(info.startsAt)} and ${date(info.endsAt)}, on ${info.chains.map((c) => c.name).join(", ")}. Test funds only.`}</li>
         <li>Trade private perps, then enter your closed trades here. Each one is a zero-knowledge proof made on your device.</li>
+        <li>{`Each trade needs at least ${minimumMargin(info)} in margin.`}</li>
         <li>The board ranks your best single trade by return on margin. You pick which trades to enter, because nobody, us included, can link your trades together.</li>
         <li>A proof shows the return and the margin. Your position, your addresses and the close transaction stay private. You can choose to show more.</li>
         <li>{`Prizes: ${PRIZES.join(", ")}. We confirm winners by DM from the X account on the board before paying.`}</li>
@@ -143,7 +150,7 @@ function Entry({ info }: { info: CompetitionInfo }) {
 export function Competition() {
   const view = useView();
   const info = useQuery({ queryKey: ["competition", "info"], queryFn: competitionInfo, enabled: COMPETITION_API !== null, staleTime: 300_000 });
-  const head = { title: "Testers competition", sub: "Trade privately for a week. The best traders get paid, and nobody sees a position." };
+  const head = { title: "Testers competition", sub: "Trade privately for a week. The best traders get paid, and positions stay off the chain." };
   if (!COMPETITION_API) return <div className={styles.page}><PageHead {...head} /><StateBlock kind="empty" title="No competition is running" body="Watch @rooqtrade for the next round." /></div>;
   if (!view) return <Offline {...head} shape="list" />;
   return (
