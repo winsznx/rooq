@@ -50,7 +50,7 @@ Private balances on each chain are separate. Tokens you shield on BNB Chain stay
 
 ## What the chain shows
 
-On BNB Chain a trade looks the same as on the other two chains. The relayer's address sends the transaction, it carries no value, and its input is a proof and encrypted notes. Size, side, entry and liquidation price aren't published.
+On BNB Chain a trade looks the same as on the other two chains. The relayer's address sends the transaction, it carries no value, and its input is a proof and encrypted notes. Size, margin and liquidation price aren't published. In a market with only one position open, the public funding index can still show its side ([thin markets](/how-privacy-works)).
 
 Shielding and unshielding are public, as on every chain. [How privacy works](/how-privacy-works) lists exactly who can see what. Paste any transaction into [Inspect]({{bnb_url}}/inspect) to see it for yourself.
 

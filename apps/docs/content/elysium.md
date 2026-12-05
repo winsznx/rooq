@@ -50,7 +50,7 @@ Private balances on Elysium and on Robinhood Chain are separate. Tokens you shie
 
 ## What the chain shows
 
-On Elysium a trade looks the same as on Robinhood Chain. The relayer's address sends the transaction, it carries no value, and its input is a proof and encrypted notes. Size, side, entry and liquidation price aren't published.
+On Elysium a trade looks the same as on Robinhood Chain. The relayer's address sends the transaction, it carries no value, and its input is a proof and encrypted notes. Size, margin and liquidation price aren't published. In a market with only one position open, the public funding index can still show its side ([thin markets](/how-privacy-works)).
 
 Shielding and unshielding are public, as on every chain. [How privacy works](/how-privacy-works) lists exactly who can see what.
 

@@ -10,7 +10,7 @@ export default async function Image() {
   const logos = await marketLogos(markets.map((m) => m.key));
   return renderOgCard(
     CRYPTO_NETWORK
-      ? { eyebrow: `Rooq on ${CRYPTO_NETWORK.name}`, title: "Private perps on Hyperliquid prices", subtitle: `${markets.length} markets. Size, side and liquidation price never reach the chain.`, visual: <LogoGrid logos={logos} /> }
+      ? { eyebrow: `Rooq on ${CRYPTO_NETWORK.name}`, title: "Private perps on Hyperliquid prices", subtitle: `${markets.length} markets. Size, margin and liquidation price never reach the chain.`, visual: <LogoGrid logos={logos} /> }
       : { eyebrow: "Rooq", title: "Private markets on Robinhood Chain", subtitle: "Stock Tokens, BTC and ETH. Your position never reaches the chain.", visual: <LogoGrid logos={logos} /> },
   );
 }

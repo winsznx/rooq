@@ -42,8 +42,8 @@ export const CRYPTO_SHARE: { readonly title: string; readonly description: strin
       const rest = more > 0 ? ` and ${COUNT_WORDS[more] ?? String(more)} more` : "";
       return {
         title: `Rooq | Private perps on ${CRYPTO_NETWORK.name}`,
-        description: `Trade ${a}, ${b}, ${c}${rest} perps on ${CRYPTO_NETWORK.name}, priced from Hyperliquid's oracle, while your size, side and liquidation price stay out of public view. Testnet.`,
-        appDescription: `Private crypto perps on ${CHAIN_CONFIG.name}, priced from Hyperliquid's oracle. Size, side and liquidation price stay out of public view.`,
+        description: `Trade ${a}, ${b}, ${c}${rest} perps on ${CRYPTO_NETWORK.name}, priced from Hyperliquid's oracle, while your size, margin and liquidation price stay out of public view. Testnet.`,
+        appDescription: `Private perps on ${CHAIN_CONFIG.name}, priced from Hyperliquid's oracle. Size, margin and liquidation price stay out of public view.`,
       };
     })()
   : null;
