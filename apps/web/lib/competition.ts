@@ -4,6 +4,9 @@ import type { TradeReceipt } from "@rooq/private-sdk";
  * The running trading competition's API, e.g. https://api.rooq.trade/v1/competition/round-1. Every network's build points
  * at the same one, so one leaderboard covers every chain. Unset means no competition on this build.
  */
+/** The round's X post, for sites whose competition service predates postUrl in its config. */
+const POST_URL_FALLBACK: string | null = process.env.NEXT_PUBLIC_COMPETITION_POST_URL?.trim() || null;
+
 export const COMPETITION_API: string | null = process.env.NEXT_PUBLIC_COMPETITION_API_URL?.replace(/\/+$/, "") || null;
 
 export interface CompetitionInfo {
@@ -11,14 +14,20 @@ export interface CompetitionInfo {
   readonly title: string;
   readonly startsAt: number;
   readonly endsAt: number;
+  /** The X post entrants quote with their result; null until the round's post is out. */
+  readonly postUrl: string | null;
   readonly chains: readonly { readonly chainId: number; readonly name: string; readonly minLeaf: number; readonly minMargin: string }[];
 }
 
 export interface Standing {
   readonly rank: number;
   readonly handle: string;
+  readonly scoreBps: number;
+  readonly avgReturnBps: number;
   readonly bestReturnBps: number;
   readonly trades: number;
+  readonly wins: number;
+  readonly eligible: boolean;
   readonly chainId: number;
 }
 
@@ -31,7 +40,10 @@ async function get<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-export const competitionInfo = (): Promise<CompetitionInfo> => get<CompetitionInfo>("");
+export const competitionInfo = async (): Promise<CompetitionInfo> => {
+  const info = await get<CompetitionInfo>("");
+  return { ...info, postUrl: info.postUrl ?? POST_URL_FALLBACK };
+};
 export const leaderboard = async (): Promise<readonly Standing[]> => (await get<{ standings: Standing[] }>("/leaderboard")).standings;
 
 /** Sends a receipt made for this competition and handle. A refusal carries the server's reason in plain words. */

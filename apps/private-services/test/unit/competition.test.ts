@@ -4,7 +4,7 @@ import {
   recNullifier, tradeReceipt, tradeReceiptWitness, type CompiledCircuit, type Disclosure, type PairRecord, type TradeReceipt,
 } from "@rooq/private-sdk";
 import { readFileSync } from "node:fs";
-import { competitionRoutes, parseCompetitionConfig, standings, type CompetitionConfig } from "../../src/lib/competition";
+import { competitionRoutes, parseCompetitionConfig, scoreOf, standings, type CompetitionConfig } from "../../src/lib/competition";
 import { CompetitionStore } from "../../src/lib/competition-store";
 import { createLogger } from "../../src/lib/log";
 import type { Route } from "../../src/lib/http";
@@ -121,9 +121,41 @@ describe("competition entries", () => {
 });
 
 describe("standings", () => {
+  const e = (handle: string, returnBps: number, createdAt: number) => ({ receiptNf: `${handle}${createdAt}${returnBps}`, competition: "c", handle, chainId: 1, returnBps, margin: "1", pnl: null, market: null, receipt: "{}", createdAt });
+  const many = (handle: string, returns: number[], from = 0) => returns.map((r, i) => e(handle, r, from + i));
+
   test("breaks a tie by who entered first", () => {
-    const e = (handle: string, returnBps: number, createdAt: number) => ({ receiptNf: handle + createdAt, competition: "c", handle, chainId: 1, returnBps, margin: "1", pnl: null, market: null, receipt: "{}", createdAt });
-    expect(standings([e("late", 500, 20), e("early", 500, 10)]).map((s) => s.handle)).toEqual(["early", "late"]);
+    // #given two entrants with identical records
+    const entries = [...many("late", [500, 500, 500], 20), ...many("early", [500, 500, 500], 10)];
+    // #when ranked / #then the first to enter leads
+    expect(standings(entries).map((s) => s.handle)).toEqual(["early", "late"]);
+  });
+
+  test("ranks a steady record over many trades above one lucky trade", () => {
+    // #given one +100% trade against ten +30% trades
+    const entries = [...many("lucky", [10_000, 0, 0]), ...many("steady", Array(10).fill(3_000))];
+    // #then the steady trader leads
+    expect(standings(entries)[0]!.handle).toBe("steady");
+  });
+
+  test("caps a single huge return", () => {
+    // #given a +900% trade
+    // #then it counts as +100%, shrunk over 1 + 3 trades
+    expect(scoreOf([90_000])).toBe(2_500);
+  });
+
+  test("keeps entrants below the trade minimum under every eligible one", () => {
+    // #given a two-trade entrant with big wins and a three-trade entrant with small ones
+    const entries = [...many("two", [10_000, 10_000]), ...many("three", [100, 100, 100])];
+    // #then the eligible entrant ranks first
+    expect(standings(entries).map((s) => [s.handle, s.eligible])).toEqual([["three", true], ["two", false]]);
+  });
+
+  test("counts wins, trades and the plain average", () => {
+    // #given two wins and one loss
+    const [s] = standings(many("a", [2_000, -1_000, 500]));
+    // #then the record is reported as entered
+    expect([s!.trades, s!.wins, s!.avgReturnBps, s!.bestReturnBps, s!.scoreBps]).toEqual([3, 2, 500, 2_000, 250]);
   });
 });
 
@@ -131,5 +163,20 @@ describe("COMPETITION_CONFIG", () => {
   test("is optional and refuses a bad config", () => {
     expect(parseCompetitionConfig(undefined)).toBeNull();
     expect(() => parseCompetitionConfig(JSON.stringify({ id: "Bad Id", title: "x", startsAt: "2026-12-07T00:00:00Z", endsAt: "2026-12-14T00:00:00Z", chains: [] }))).toThrow();
+  });
+
+  const chain = { chainId: 97, name: "BNB", deploymentId: "1", pool: `0x${"1".repeat(40)}`, rpcUrl: "http://x", minLeaf: 0, minMargin: 0 };
+  const base = { id: "round-1", title: "Round 1", startsAt: "2026-12-07T13:00:00Z", endsAt: "2026-12-14T13:00:00Z", chains: [chain] };
+
+  test("keeps the round's X post link", () => {
+    expect(parseCompetitionConfig(JSON.stringify({ ...base, postUrl: "https://x.com/rooqtrade/status/2129900734720176628" }))?.postUrl).toBe("https://x.com/rooqtrade/status/2129900734720176628");
+  });
+
+  test("treats a missing post link as none", () => {
+    expect(parseCompetitionConfig(JSON.stringify(base))?.postUrl).toBeNull();
+  });
+
+  test("refuses a post link that isn't an X status", () => {
+    expect(() => parseCompetitionConfig(JSON.stringify({ ...base, postUrl: "https://evil.example/rooqtrade/status/1" }))).toThrow();
   });
 });

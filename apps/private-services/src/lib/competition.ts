@@ -33,11 +33,14 @@ export interface CompetitionConfig {
   readonly title: string;
   readonly startsAt: number;
   readonly endsAt: number;
+  /** The X post entrants quote with their result. Optional, so a round can open before the post goes out. */
+  readonly postUrl: string | null;
   readonly chains: readonly CompetitionChain[];
 }
 
 const ID = /^[a-z0-9-]{1,32}$/;
 const HANDLE = /^@?[A-Za-z0-9_]{1,15}$/;
+const X_POST = /^https:\/\/(x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/status\/\d+$/;
 
 function fail(message: string): never {
   throw new Error(`COMPETITION_CONFIG: ${message}`);
@@ -52,6 +55,7 @@ export function parseCompetitionConfig(raw: string | undefined): CompetitionConf
   const startsAt = typeof c.startsAt === "string" ? Date.parse(c.startsAt) / 1000 : NaN;
   const endsAt = typeof c.endsAt === "string" ? Date.parse(c.endsAt) / 1000 : NaN;
   if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt) fail("startsAt and endsAt must be ISO times, end after start");
+  const postUrl = c.postUrl === undefined || c.postUrl === null ? null : typeof c.postUrl === "string" && X_POST.test(c.postUrl) ? c.postUrl : fail("postUrl must be an x.com status link");
   if (!Array.isArray(c.chains) || c.chains.length === 0) fail("chains must list at least one chain");
   const chains = (c.chains as Record<string, unknown>[]).map((x, i) => {
     const where = `chains[${i}]`;
@@ -64,7 +68,7 @@ export function parseCompetitionConfig(raw: string | undefined): CompetitionConf
     };
   });
   if (new Set(chains.map((x) => x.chainId)).size !== chains.length) fail("each chain may appear once");
-  return { id, title, startsAt, endsAt, chains };
+  return { id, title, startsAt, endsAt, postUrl, chains };
 }
 
 export function normalizeHandle(raw: unknown): string {
@@ -93,23 +97,48 @@ const POOL = parseAbi(["function rootSeqOf(bytes32 root) view returns (uint256)"
 export interface Standing {
   readonly rank: number;
   readonly handle: string;
+  /** The ranking score: the entrant's average return on margin, pulled toward zero when they have entered few trades. */
+  readonly scoreBps: number;
+  readonly avgReturnBps: number;
   readonly bestReturnBps: number;
   readonly trades: number;
+  readonly wins: number;
+  /** Whether the entrant has entered enough trades to win a prize. */
+  readonly eligible: boolean;
   readonly chainId: number;
   readonly enteredAt: number;
 }
 
-/** Best trade per handle, highest return first; a tie goes to whoever entered it first. */
+/**
+ * Ranking rules. One trade can't carry the board: each return counts up to SCORE_CAP_BPS, and the average is shrunk
+ * toward zero as if every entrant had PRIOR_TRADES extra flat trades, so a steady record over many trades beats one lucky
+ * one. Receipts are unlinkable and entrants pick which trades to enter, so wins and averages describe entered trades only.
+ */
+export const SCORE_CAP_BPS = 10_000;
+export const PRIOR_TRADES = 3;
+export const MIN_TRADES_FOR_PRIZE = 3;
+
+export function scoreOf(returnsBps: readonly number[]): number {
+  const sum = returnsBps.reduce((total, r) => total + Math.min(r, SCORE_CAP_BPS), 0);
+  return Math.round(sum / (returnsBps.length + PRIOR_TRADES));
+}
+
+/** Prize-eligible entrants first, then by score, then by trades entered; a tie goes to whoever entered first. */
 export function standings(entries: readonly Entry[]): Standing[] {
-  const best = new Map<string, { entry: Entry; trades: number }>();
-  for (const e of entries) {
-    const held = best.get(e.handle);
-    if (!held) best.set(e.handle, { entry: e, trades: 1 });
-    else best.set(e.handle, { entry: e.returnBps > held.entry.returnBps ? e : held.entry, trades: held.trades + 1 });
-  }
-  return [...best.values()]
-    .sort((a, b) => b.entry.returnBps - a.entry.returnBps || a.entry.createdAt - b.entry.createdAt)
-    .map((b, i) => ({ rank: i + 1, handle: b.entry.handle, bestReturnBps: b.entry.returnBps, trades: b.trades, chainId: b.entry.chainId, enteredAt: b.entry.createdAt }));
+  const byHandle = new Map<string, Entry[]>();
+  for (const e of entries) byHandle.set(e.handle, [...(byHandle.get(e.handle) ?? []), e]);
+  return [...byHandle.values()]
+    .map((list) => {
+      const returns = list.map((e) => e.returnBps);
+      const best = list.reduce((a, b) => (b.returnBps > a.returnBps ? b : a));
+      return {
+        handle: best.handle, scoreBps: scoreOf(returns), avgReturnBps: Math.round(returns.reduce((a, b) => a + b, 0) / returns.length),
+        bestReturnBps: best.returnBps, trades: list.length, wins: returns.filter((r) => r > 0).length, eligible: list.length >= MIN_TRADES_FOR_PRIZE,
+        chainId: best.chainId, enteredAt: Math.min(...list.map((e) => e.createdAt)),
+      };
+    })
+    .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.scoreBps - a.scoreBps || b.trades - a.trades || a.enteredAt - b.enteredAt)
+    .map((s, i) => ({ rank: i + 1, ...s }));
 }
 
 export interface CompetitionDeps {
@@ -145,7 +174,7 @@ export function competitionRoutes(d: CompetitionDeps, adminToken: string | null)
       pattern: base,
       perMinute: 120,
       handler: () => json({
-        id: d.config.id, title: d.config.title, startsAt: d.config.startsAt, endsAt: d.config.endsAt, scoring: "best-trade-return-on-margin",
+        id: d.config.id, title: d.config.title, startsAt: d.config.startsAt, endsAt: d.config.endsAt, postUrl: d.config.postUrl, scoring: "best-trade-return-on-margin",
         chains: d.config.chains.map((c) => ({ chainId: c.chainId, name: c.name, deploymentId: c.deploymentId.toString(), minLeaf: Number(c.minLeaf), minMargin: c.minMargin.toString() })),
       }),
     },
