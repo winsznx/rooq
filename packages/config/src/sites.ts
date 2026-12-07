@@ -24,6 +24,31 @@ export const BNB_APP_URL: string = siteUrl("bnb");
 /** Every host the public sites answer on, for telling our own pages apart from referrers. */
 export const SITE_HOSTS: readonly string[] = [...new Set(["", "www", "elysium", "bnb", "docs", "blog"].flatMap((sub) => [SITE_DOMAIN, "rooq.trade"].map((domain) => (sub ? `${sub}.${domain}` : domain))))];
 
+/** Registrable domains every public site answers on. rooq.trade is the main one; rooq.space serves the same sites. */
+export const SITE_DOMAINS: readonly string[] = ["rooq.trade", "rooq.space"];
+/** API hosts stay on rooq.trade whichever domain the visitor is on. */
+const API_HOST = /(^|\.)([a-z]+-)?api\./;
+
+/**
+ * Moves a link to one of our sites onto the registrable domain the visitor is browsing, swapping only the domain:
+ * docs.rooq.space on a rooq.trade page becomes docs.rooq.trade. Anything else (API hosts, other sites, localhost and
+ * previews) comes back unchanged.
+ */
+export function onVisitorDomain(url: string, visitorHostname: string): string {
+  const visitorDomain = SITE_DOMAINS.find((d) => visitorHostname === d || visitorHostname.endsWith(`.${d}`));
+  if (!visitorDomain) return url;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  const linkDomain = SITE_DOMAINS.find((d) => parsed.hostname === d || parsed.hostname.endsWith(`.${d}`));
+  if (!linkDomain || linkDomain === visitorDomain || API_HOST.test(parsed.hostname)) return url;
+  parsed.hostname = `${parsed.hostname.slice(0, -linkDomain.length)}${visitorDomain}`;
+  return parsed.toString();
+}
+
 /** A page on the docs site, for links from other apps. */
 export function docsUrl(path = ""): string {
   return path === "" ? DOCS_URL : `${DOCS_URL}/${path.replace(/^\/+/, "")}`;
