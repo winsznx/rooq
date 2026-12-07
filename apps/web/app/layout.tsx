@@ -4,6 +4,8 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { AnalyticsBeacon } from "@/components/analytics/beacon";
 import { ConsentBanner } from "@/components/feedback/consent-banner";
+import { DomainMoveNotice } from "@/components/feedback/domain-move";
+import { SameDomainLinks } from "@/components/feedback/same-domain-links";
 import { Providers } from "@/lib/providers";
 import { THEME_BOOTSTRAP } from "@/lib/theme";
 import { CRYPTO_SHARE } from "@/lib/network-copy";
@@ -57,9 +59,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <DomainMoveNotice />
+        </Providers>
         <AnalyticsBeacon />
         <ConsentBanner />
+        <SameDomainLinks />
       </body>
     </html>
   );
