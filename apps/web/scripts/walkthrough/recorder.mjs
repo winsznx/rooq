@@ -122,7 +122,7 @@ export async function startRecorder(out, key) {
       }
       await page.waitForTimeout(pause);
       await sheet.getByRole("button", { name: /Sign to continue/ }).click({ timeout: 30000 });
-      await sheet.waitFor({ state: "detached", timeout: 120000 });
+      await sheet.waitFor({ state: "detached", timeout: 600000 });
     },
     /** Opens the private account from the overview, off camera time that the edit cuts. */
     async openAccount() {
