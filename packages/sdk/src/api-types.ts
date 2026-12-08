@@ -94,7 +94,7 @@ export interface AssetView {
   readonly symbol: string;
   readonly name: string;
   readonly decimals: number;
-  readonly assetClass: "stock-token" | "stablecoin" | "crypto" | "test-fixture";
+  readonly assetClass: "stock-token" | "stock" | "stablecoin" | "crypto" | "test-fixture";
   /** True only for canonical third-party assets whose identity was verified (packages/config/src/tokens.ts). */
   readonly verified: boolean;
   readonly verificationSource: string | null;
