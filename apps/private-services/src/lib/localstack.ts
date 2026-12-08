@@ -137,7 +137,8 @@ export class LocalStack {
     } finally {
       await prover.destroy();
     }
-    forge(["--broadcast", "--slow", "--silent"]);
+    // Forge estimates from its own simulation, which lands under what anvil charges for the possession-proof calls.
+    forge(["--broadcast", "--slow", "--silent", "--gas-estimate-multiplier", "200"]);
     const d = JSON.parse(readFileSync(this.opts.deploymentFile, "utf8")) as { pool: Address; asset: Address; feed: Address; otherFeed: Address; deploymentId: number | string; market: number; startBlock: number; spot: Address; spotTokens: Address[]; markets: Address; thirdFeed: Address; thirdFeedId: Hex; governance: { timelock: Address } | string };
     if (BigInt(d.deploymentId) !== deploymentId) throw new Error("the deployment landed at another address than predicted; were other transactions sent from the deployer in between?");
     this.deployment = { pool: d.pool, asset: d.asset, feed: d.feed, otherFeed: d.otherFeed, deploymentId: BigInt(d.deploymentId), market: BigInt(d.market), startBlock: d.startBlock, file: this.opts.deploymentFile, spot: d.spot, spotTokens: d.spotTokens, markets: d.markets, thirdFeed: d.thirdFeed, thirdFeedId: d.thirdFeedId,

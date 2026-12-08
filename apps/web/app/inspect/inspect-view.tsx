@@ -6,11 +6,11 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { INSPECT_CHAIN, InspectError, inspectTransaction, isTxHash, type InspectResult, type Party } from "@/lib/inspect/inspect";
 import { addressUrl, txUrl } from "@/lib/env";
-import { IS_ELYSIUM } from "@/lib/network";
+import { CRYPTO_NETWORK } from "@/lib/network";
 import styles from "./inspect.module.css";
 
-/** Robinhood Chain testnet transactions. Elysium has none to show until it has traffic of its own. */
-const EXAMPLES: readonly { readonly label: string; readonly hash: string }[] = IS_ELYSIUM ? [] : [
+/** Robinhood Chain testnet transactions. A crypto network has none to show until it has traffic of its own. */
+const EXAMPLES: readonly { readonly label: string; readonly hash: string }[] = CRYPTO_NETWORK ? [] : [
   { label: "A Rooq swap", hash: "0x86a4421bae76f8e6cb5ec4ae3b9d7e96b1ed60bd8becc48dc3689072a22a9552" },
   { label: "A Rooq perp close", hash: "0x1d1907cc4ebdc6d77a9d25f337c51a0cb5d6d4c0c78bf1273dedd4967975a538" },
   { label: "A Rooq deposit", hash: "0x1f8ce1f24500bc557f9336559471fa3b31d9696f8f39597fb37fdfb0b21db3ff" },

@@ -7,6 +7,7 @@ ROOQ_DEFAULT_SERVICES=(read-api relayer queue coordinator risk-a risk-b price-re
 # always run here. A named stack is a second, independent copy for another chain: its own units, env dir, install prefix,
 # cache and state dirs, ports and API host, so installing or restarting one never touches the other.
 ROOQ_STACK="${ROOQ_STACK:-}"
+# Every site also answers on rooq.space while Google reviews rooq.trade (Dec 4, 2026). Drop those origins once it clears.
 case "$ROOQ_STACK" in
   "")
     ROOQ_UNIT=rooq
@@ -16,7 +17,8 @@ case "$ROOQ_STACK" in
     ROOQ_BASE_PORT=8710
     ROOQ_API_HOST=api.rooq.trade
     ROOQ_RPC_URL=https://rpc.testnet.chain.robinhood.com
-    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade
+    # The competition runs on this stack for every chain, so the other networks' sites may call it too.
+    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade,https://elysium.rooq.trade,https://bnb.rooq.trade,https://rooq.space,https://www.rooq.space,https://elysium.rooq.space,https://bnb.rooq.space
     # Perp feeds read the Stock Token reference; crypto feeds were added to price-relay.env by hand.
     ROOQ_CRYPTO_PERPS=0
     # Seconds between routine funding updates per market when nothing trades (each one is a proof on chain).
@@ -35,7 +37,7 @@ case "$ROOQ_STACK" in
     ROOQ_BASE_PORT=8810
     ROOQ_API_HOST=elysium-api.rooq.trade
     ROOQ_RPC_URL=https://testnet-rpc.elysium.kinetiq.xyz
-    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade,https://elysium.rooq.trade
+    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade,https://elysium.rooq.trade,https://rooq.space,https://www.rooq.space,https://elysium.rooq.space
     # Every perp feed on this deployment is a Coinbase-referenced relay feed, listed in the deployment file.
     ROOQ_CRYPTO_PERPS=1
     # Crypto feeds read Hyperliquid's validator oracle (RELAY_CRYPTO_SOURCE in the price relay).
@@ -47,8 +49,26 @@ case "$ROOQ_STACK" in
     ROOQ_SLICE_CPU=200%
     ROOQ_SLICE_MEMORY=2G
     ;;
+  bnb)
+    ROOQ_UNIT=rooq-bnb
+    ROOQ_DESCRIPTION="Rooq BNB Chain testnet private service"
+    ROOQ_ENV_ID=bnb-testnet
+    ROOQ_CHAIN_ID=97
+    ROOQ_BASE_PORT=8910
+    ROOQ_API_HOST=bnb-api.rooq.trade
+    ROOQ_RPC_URL=https://bsc-testnet-rpc.publicnode.com
+    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade,https://bnb.rooq.trade,https://rooq.space,https://www.rooq.space,https://bnb.rooq.space
+    ROOQ_CRYPTO_PERPS=1
+    ROOQ_CRYPTO_SOURCE=hyperliquid
+    # BNB testnet prices the proof verifiers high: at 30 minutes the 11 funding updates cost ~0.27 tBNB a day (measured
+    # Dec 3), so they run 50 minutes apart like Elysium's, inside the one-hour limit.
+    ROOQ_RISK_EPOCH_S=3000
+    ROOQ_TOKEN_SLICE=0
+    ROOQ_SLICE_CPU=200%
+    ROOQ_SLICE_MEMORY=2G
+    ;;
   *)
-    echo "unknown ROOQ_STACK=$ROOQ_STACK; use elysium, or leave it unset for the Robinhood Chain testnet stack" >&2
+    echo "unknown ROOQ_STACK=$ROOQ_STACK; use elysium or bnb, or leave it unset for the Robinhood Chain testnet stack" >&2
     return 1
     ;;
 esac

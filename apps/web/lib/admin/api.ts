@@ -14,6 +14,7 @@ import {
   type AdminToken,
   type AdminTraffic,
   type AdminVault,
+  type AdminVolume,
   type AdminWallets,
 } from "@rooq/private-sdk/admin";
 
@@ -33,6 +34,7 @@ export interface AdminSliceData {
   people: AdminPeople;
   kinds: AdminKinds;
   token: AdminToken;
+  volume: AdminVolume;
 }
 
 export function isAdminSlice(value: string): value is AdminSliceName {

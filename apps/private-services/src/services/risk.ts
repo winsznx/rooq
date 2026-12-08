@@ -19,6 +19,7 @@ import type { Reason } from "../lib/errors";
 import type { Route } from "../lib/http";
 import { countAfter, currentKeySince, retiredDeltas, retiredUnspent, type DeltaSource } from "../lib/key-health";
 import { quoteRoute, releaseExpiredLocks, SpotExecutor, type LpHeld } from "../lib/spot-exec";
+import { takeVolumeToken, VolumeSource, volumeRoutes, type DecodedRecords } from "../lib/volume-source";
 
 type WorkerId = "A" | "B";
 
@@ -145,6 +146,9 @@ class RiskWorker {
       }
     }
   }
+
+  /** Every record this worker has read so far, closed positions included. */
+  readonly decoded: DecodedRecords = { pair: (commitment) => this.pairCache.get(commitment), lock: (commitment) => this.lockCache.get(commitment) };
 
   private livePairs(): HeldPair[] {
     const { ledger, chain } = this.ctx;
@@ -438,12 +442,11 @@ class RiskWorker {
     this.scan();
     const now = await chain.blockTime();
     const live = this.livePairs();
-    const prices = new Map<bigint, PriceRead>();
-    const funding = new Map<bigint, Awaited<ReturnType<typeof chain.funding>>>();
-    for (const m of chain.markets) {
-      prices.set(m.id, await chain.price(m));
-      funding.set(m.id, await chain.funding(m.id));
-    }
+    // Issued together so a multicall client folds every market's reads into one eth_call instead of one call each.
+    const reads = await Promise.all(chain.markets.map((m) => Promise.all([chain.price(m), chain.funding(m.id), chain.oiDeltaCount(m.id)])));
+    const prices = new Map<bigint, PriceRead>(chain.markets.map((m, i) => [m.id, reads[i]![0]]));
+    const funding = new Map<bigint, Awaited<ReturnType<typeof chain.funding>>>(chain.markets.map((m, i) => [m.id, reads[i]![1]]));
+    let deltaCounts = new Map<bigint, bigint>(chain.markets.map((m, i) => [m.id, reads[i]![2]]));
     const backlog = { unhealthy: 0, epochsDue: 0, foldsPending: 0, settlementsDue: 0, exitsMatured: 0, queueBehind: ledger.queueLength - ledger.processed };
 
     // Liquidations first: every other job can wait a block, these cannot.
@@ -458,7 +461,11 @@ class RiskWorker {
       backlog.unhealthy++;
       if (this.due(`liq:${h.nullifier}`)) await this.liquidate(m, h, price.price, state.index);
     }
-    if (backlog.unhealthy > 0) await ledger.sync();
+    if (backlog.unhealthy > 0) {
+      await ledger.sync();
+      // A liquidation appends an open-interest delta, so the counts read before it are stale.
+      deltaCounts = new Map(await Promise.all(chain.markets.map(async (m) => [m.id, await chain.oiDeltaCount(m.id)] as const)));
+    }
     this.scan();
 
     // Funding epochs and folds: fold what is queued soon, otherwise keep the clock inside the one-hour staleness limit.
@@ -466,7 +473,8 @@ class RiskWorker {
       const st = funding.get(m.id);
       const price = prices.get(m.id);
       if (!st || !price) continue;
-      const count = await chain.oiDeltaCount(m.id);
+      const count = deltaCounts.get(m.id);
+      if (count === undefined) continue;
       const pending = count - st.consumed;
       this.pendingDeltas.set(m.id, await this.deltaCommitments(m.id, st.consumed, count));
       const age = now - st.lastEpoch;
@@ -709,7 +717,17 @@ await runService({
     const minGap = await ctx.chain.read<bigint>("MIN_UPDATE_GAP");
     if (minGap !== MIN_UPDATE_GAP) ctx.log.warn("min_update_gap_differs", { chain: minGap, sdk: MIN_UPDATE_GAP });
     const worker = new RiskWorker(ctx, id, ring, rewardTo, sender, provers, minGap);
-    const routes: Route[] = ctx.chain.spot ? [quoteRoute(worker.spot)] : [];
-    return { routes, tick: () => worker.tick(), shutdown: () => provers.destroyAll() };
+    const volumeToken = takeVolumeToken(process.env, ctx.log);
+    const volume = new VolumeSource(ctx, worker.decoded);
+    const volumeEndpoint = volumeRoutes(volume, volumeToken, ctx.config.hostname, ctx.log);
+    const routes: Route[] = [...(ctx.chain.spot ? [quoteRoute(worker.spot)] : []), ...volumeEndpoint];
+    return {
+      routes,
+      async tick() {
+        await worker.tick();
+        if (volumeEndpoint.length > 0) await volume.tick();
+      },
+      shutdown: () => provers.destroyAll(),
+    };
   },
 });

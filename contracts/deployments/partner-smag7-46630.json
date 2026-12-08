@@ -1,0 +1,10 @@
+{
+  "symbol": "SMAG7",
+  "token": "0xFB421C673E5e2c2261bA62e168DE25158D097819",
+  "feedId": "0x310555574ee3a96a6f6f1851625d693014cd5738919aecf982be714ce9bc3f7d",
+  "referencePrice": "0.97706610",
+  "minPriceWad": "9770661000000000",
+  "maxPriceWad": "97706610000000000000",
+  "feed": "0x66fefa3b9811fFad6686834b9c948A73238b5E0e",
+  "salt": "0x31a6f5336637b18a835d58d58fd8c5f247eb9ec7f1ce20c3bd22e86e6f5b1ff3"
+}

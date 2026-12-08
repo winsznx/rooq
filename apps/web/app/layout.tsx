@@ -3,9 +3,12 @@ import type { ReactNode } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AnalyticsBeacon } from "@/components/analytics/beacon";
+import { ConsentBanner } from "@/components/feedback/consent-banner";
+import { DomainMoveNotice } from "@/components/feedback/domain-move";
+import { SameDomainLinks } from "@/components/feedback/same-domain-links";
 import { Providers } from "@/lib/providers";
 import { THEME_BOOTSTRAP } from "@/lib/theme";
-import { IS_ELYSIUM } from "@/lib/network";
+import { CRYPTO_SHARE } from "@/lib/network-copy";
 
 const sans = localFont({ src: "../public/brand/fonts/instrument-sans-latin-variable.woff2", weight: "400 700", style: "normal", variable: "--font-instrument-sans", display: "swap" });
 const mono = localFont({
@@ -18,10 +21,10 @@ const mono = localFont({
   display: "swap",
 });
 
-const SITE_TITLE = IS_ELYSIUM ? "Rooq | Private perps on Elysium" : "Rooq | Private markets for stock tokens";
-const SHARE_DESCRIPTION = IS_ELYSIUM
-  ? "Trade BTC, ETH, HYPE and eight more perps on Elysium, priced from Hyperliquid's oracle, while your size, side and liquidation price stay out of public view. Testnet."
-  : "Buy stock tokens like TSLA and AMZN or trade their price with leverage on Robinhood Chain, while your balances and positions stay out of public view. Testnet.";
+const SITE_TITLE = CRYPTO_SHARE?.title ?? "Rooq | Private markets for stock tokens";
+const SHARE_DESCRIPTION =
+  CRYPTO_SHARE?.description ??
+  "Buy stock tokens like TSLA and AMZN or trade their price with leverage on Robinhood Chain, while your balances and positions stay out of public view. Testnet.";
 
 export const metadata: Metadata = {
   title: { default: SITE_TITLE, template: "%s | Rooq" },
@@ -56,8 +59,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <DomainMoveNotice />
+        </Providers>
         <AnalyticsBeacon />
+        <ConsentBanner />
+        <SameDomainLinks />
       </body>
     </html>
   );

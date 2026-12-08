@@ -16,6 +16,7 @@ import {BondReleaseVerifier} from "../src/privacy/verifiers/BondReleaseVerifier.
 import {RedeemClaimVerifier} from "../src/privacy/verifiers/RedeemClaimVerifier.sol";
 import {InsuranceSweepVerifier} from "../src/privacy/verifiers/InsuranceSweepVerifier.sol";
 import {KeyPopVerifier} from "../src/privacy/verifiers/KeyPopVerifier.sol";
+import {KeyPossession} from "../src/privacy/KeyPossession.sol";
 import {LockVerifier} from "../src/privacy/verifiers/LockVerifier.sol";
 import {OpenPairVerifier} from "../src/privacy/verifiers/OpenPairVerifier.sol";
 import {LiquidateVerifier} from "../src/privacy/verifiers/LiquidateVerifier.sol";
@@ -58,8 +59,8 @@ interface IDeployedRegistry {
 ///   local (31337):   deploys labelled test tokens. Without TIMELOCK it stands up an explicit local stand-in: a zero-delay
 ///                    timelock run by the deployer, which also plays both Safes. PRIVACY_HEARTBEAT overrides the one-hour
 ///                    feed heartbeat for runs that warp.
-///   testnet (46630, 99801): PRIVACY_ASSET is the collateral and PRIVACY_SPOT_TOKENS the tokens with a pool against it
-///                    (optional; Elysium 99801 opens perps-only). PRIVACY_PERP_TOKENS, PRIVACY_PERP_SYMBOLS and
+///   testnet (46630, 99801, 97): PRIVACY_ASSET is the collateral and PRIVACY_SPOT_TOKENS the tokens with a pool against it
+///                    (optional; Elysium 99801 and BNB 97 open perps-only). PRIVACY_PERP_TOKENS, PRIVACY_PERP_SYMBOLS and
 ///                    PRIVACY_PERP_PRICES_8 list one perps market each, on tier B of config/risk-testnet.json unless
 ///                    PRIVACY_PERP_TIERS names one tier per market. Each has its own single-operator TEST relay feed (blocker 2
 ///                    in IMPLEMENTATION_STATUS.md), handed to PRIVACY_RELAY_OPERATOR after its start price is written.
@@ -115,6 +116,8 @@ contract DeployPrivatePairs is Script {
     /// @dev ADR-005. Closes and opens pause once the reference source has been quiet this long (audit #22).
     uint32 internal constant PERP_HEARTBEAT = 1 hours;
     uint256 internal constant MODULE_DELAY = 14 days;
+    /// @dev Coordinator, risk A, risk B and fee, each proved in its own transaction before PrivateMarkets is created.
+    uint8 internal constant GENESIS_KEY_PROOFS = 4;
     uint256 internal constant MIN_TIMELOCK_DELAY = 48 hours;
     uint256 internal constant SAFE_OWNER_COUNT = 3;
 
@@ -132,6 +135,7 @@ contract DeployPrivatePairs is Script {
     address internal spotAddress;
     address internal marketsAddress;
     MarketsVerifiers internal marketsVerifiers;
+    KeyPossession internal keyPossession;
     SpotVerifiers internal spotVerifiers;
     string[] internal verifierCircuits;
     address[] internal verifierAddresses;
@@ -156,7 +160,9 @@ contract DeployPrivatePairs is Script {
         pool = _deployCustody();
         spot = _deployArtifact("PrivateSpot", abi.encode(pool, spotVerifiers, _pools(), timelock));
         require(spot == IDeployedCustody(pool).spotModule(), "spot address prediction failed");
-        marketsModule = _deployArtifact("PrivateMarkets", abi.encode(pool, marketsVerifiers, asset, _tiers(), timelock, safe, _genesisPops()));
+        _proveGenesisKeys(IDeployedCustody(pool).deploymentId());
+        bytes[4] memory recorded;
+        marketsModule = _deployArtifact("PrivateMarkets", abi.encode(pool, marketsVerifiers, keyPossession, asset, _tiers(), timelock, safe, recorded));
         require(marketsModule == IDeployedCustody(pool).marketsModule(), "markets address prediction failed");
         registry = _deployArtifact("ModuleRegistry", abi.encode(pool, timelock, vetoSafe, MODULE_DELAY));
         require(registry == IDeployedCustody(pool).moduleRegistry(), "registry address prediction failed");
@@ -180,7 +186,7 @@ contract DeployPrivatePairs is Script {
 
     /// @dev Everything `run` creates before custody, in the same order, so `predictCustody` sees the same deployer nonce.
     function _prepare() internal {
-        require(block.chainid == 31337 || block.chainid == 46630 || block.chainid == 99801, "unsupported chain");
+        require(block.chainid == 31337 || block.chainid == 46630 || block.chainid == 99801 || block.chainid == 97, "unsupported chain");
         local = block.chainid == 31337;
         deployer = vm.addr(vm.envUint("DEPLOYER_PRIVATE_KEY"));
         heartbeat = local ? uint32(vm.envOr("PRIVACY_HEARTBEAT", uint256(PERP_HEARTBEAT))) : PERP_HEARTBEAT;
@@ -200,6 +206,7 @@ contract DeployPrivatePairs is Script {
             _verifier("insurance_sweep", address(new InsuranceSweepVerifier())),
             _verifier("key_pop", address(new KeyPopVerifier()))
         );
+        keyPossession = new KeyPossession(marketsVerifiers.pop);
     }
 
     function _deployArtifact(string memory name, bytes memory args) internal returns (address) {
@@ -383,10 +390,15 @@ contract DeployPrivatePairs is Script {
         );
     }
 
-    function _genesisPops() internal view returns (bytes[4] memory pops) {
+    /// @dev One transaction per genesis key, between spot and markets (see _deployCustody). Inline, the four proofs put
+    ///      PrivateMarkets' creation over the 2^24 gas a transaction may use on BNB Chain.
+    function _proveGenesisKeys(uint256 deploymentId) internal {
         string memory dir = string.concat(vm.projectRoot(), "/", vm.envString("PRIVACY_POP_DIR"), "/");
-        string[4] memory slots = ["coordinator", "risk_a", "risk_b", "fee"];
-        for (uint256 i; i < 4; i++) pops[i] = vm.readFileBinary(string.concat(dir, slots[i], "/proof"));
+        string[GENESIS_KEY_PROOFS] memory slots = ["coordinator", "risk_a", "risk_b", "fee"];
+        PairTypes.Point[GENESIS_KEY_PROOFS] memory keys = [_point("COORDINATOR"), _point("RISK_A"), _point("RISK_B"), _feeTo().key];
+        for (uint8 i; i < GENESIS_KEY_PROOFS; i++) {
+            keyPossession.prove(deploymentId, 0, i, keys[i].x, keys[i].y, vm.readFileBinary(string.concat(dir, slots[i], "/proof")));
+        }
     }
 
     function _deployCustody() internal returns (address) {
@@ -395,11 +407,11 @@ contract DeployPrivatePairs is Script {
         require(address(PairInputs).code.length != 0, "PairInputs not linked");
         // A genesis id at or above FIRST_MARKET_ID would make every createMarket revert in registerMarket.
         for (uint256 i; i < marketConfigs.length; i++) require(marketConfigs[i].id < 100, "genesis market id must be below 100");
-        // PrivateSpot, PrivateMarkets and ModuleRegistry are created right after this contract, so their addresses can be
-        // fixed immutably here.
+        // PrivateSpot, the genesis key proofs, PrivateMarkets and ModuleRegistry follow this contract in that order, so the
+        // three addresses can be fixed immutably here.
         spotAddress = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 1);
-        marketsAddress = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 2);
-        registryAddress = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 3);
+        marketsAddress = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 2 + GENESIS_KEY_PROOFS);
+        registryAddress = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 3 + GENESIS_KEY_PROOFS);
         return _deployArtifact(
             "PrivatePairs",
             abi.encode(
@@ -547,6 +559,7 @@ contract DeployPrivatePairs is Script {
         vm.serializeAddress(o, "oracle", address(oracle));
         vm.serializeAddress(o, "spot", spot);
         vm.serializeAddress(o, "markets", marketsModule);
+        vm.serializeAddress(o, "keyPossession", address(keyPossession));
         vm.serializeAddress(o, "thirdFeed", address(thirdFeed));
         vm.serializeBytes32(o, "thirdFeedId", thirdFeedId);
         vm.serializeAddress(o, "spotTokens", spotTokens);

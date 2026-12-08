@@ -1,6 +1,6 @@
 import { TESTNET_STOCK_TOKENS, TESTNET_USDG, TESTNET_WETH, type ChainConfig } from "@rooq/config";
 import { createPublicClient, decodeEventLog, erc20Abi, formatUnits, http, parseAbi, type Address, type Hex, type Log, type PublicClient } from "viem";
-import { IS_ELYSIUM, PUBLIC_CHAIN } from "@/lib/network";
+import { CRYPTO_NETWORK, PUBLIC_CHAIN } from "@/lib/network";
 import { actionFor, ROOQ_CONTRACTS, ROOQ_OPERATORS, UNSHIELD_FACTS, type ActionFacts } from "./rooq-actions";
 
 const ROOQ_EVENTS = parseAbi([
@@ -17,9 +17,9 @@ const ROOQ_EVENTS = parseAbi([
   "event FundingAdvanced(uint256 indexed market, uint256 index, uint256 asOf, uint256 dt, uint256 mark, bytes32 head, uint256 consumed, bytes32[] ciphertext)",
 ]);
 
-/** Canonical tokens live on Robinhood Chain only. Elysium reads every symbol from the token contract. */
+/** Canonical tokens live on Robinhood Chain only. A crypto network reads every symbol from the token contract. */
 const KNOWN_TOKENS = new Map<string, { symbol: string; decimals: number }>(
-  (IS_ELYSIUM ? [] : [...TESTNET_STOCK_TOKENS, TESTNET_USDG, TESTNET_WETH]).map((t) => [t.address.toLowerCase(), { symbol: t.symbol, decimals: t.decimals }]),
+  (CRYPTO_NETWORK ? [] : [...TESTNET_STOCK_TOKENS, TESTNET_USDG, TESTNET_WETH]).map((t) => [t.address.toLowerCase(), { symbol: t.symbol, decimals: t.decimals }]),
 );
 
 const ROOQ_ADDRESSES = new Map(Object.values(ROOQ_CONTRACTS).map((c) => [c.address.toLowerCase(), c.name]));

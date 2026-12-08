@@ -8,16 +8,25 @@ import { chromium } from "/Users/mac/rooq/e2e/node_modules/@playwright/test/inde
 import { createPublicClient, createWalletClient, defineChain, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-// REC_CHAIN=elysium drives elysium.rooq.trade on Elysium testnet; unset, the Robinhood Chain testnet site as before.
-const ELYSIUM = process.env.REC_CHAIN === "elysium";
-const RPC = ELYSIUM ? "https://testnet-rpc.elysium.kinetiq.xyz" : "https://rpc.testnet.chain.robinhood.com";
-const CHAIN_ID = ELYSIUM ? 99801 : 46630;
-export const BASE = ELYSIUM ? "https://elysium.rooq.trade" : "https://rooq.trade";
+// REC_CHAIN=elysium or bnb drives that network's site; unset, the Robinhood Chain testnet site as before.
+const SITES = {
+  robinhood: { rpc: "https://rpc.testnet.chain.robinhood.com", chainId: 46630, name: "Robinhood Chain testnet", gas: "ETH", base: "https://rooq.trade", api: "https://api.rooq.trade", crypto: false },
+  elysium: { rpc: "https://testnet-rpc.elysium.kinetiq.xyz", chainId: 99801, name: "Elysium testnet", gas: "HYPE", base: "https://elysium.rooq.trade", api: "https://elysium-api.rooq.trade", crypto: true },
+  bnb: { rpc: "https://bsc-testnet-rpc.publicnode.com", chainId: 97, name: "BNB Chain testnet", gas: "tBNB", base: "https://bnb.rooq.trade", api: "https://bnb-api.rooq.trade", crypto: true },
+};
+export const SITE = SITES[process.env.REC_CHAIN || "robinhood"];
+if (!SITE) throw new Error(`REC_CHAIN must be elysium, bnb or unset, not ${process.env.REC_CHAIN}`);
+const RPC = SITE.rpc;
+const CHAIN_ID = SITE.chainId;
+/** REC_BASE points the recorder at another build of the same network's site, e.g. a local production build. */
+export const BASE = process.env.REC_BASE || SITE.base;
+/** A local build's origin isn't on the services' CORS list, so their answers are relayed with an open CORS header. */
+const PROXY_API = BASE !== SITE.base;
 
 /** Pass `out = null` to drive the site without capturing, for operations that don't need footage. */
 export async function startRecorder(out, key) {
   if (out) mkdirSync(`${out}/frames`, { recursive: true });
-  const chain = defineChain({ id: CHAIN_ID, name: ELYSIUM ? "Elysium testnet" : "Robinhood Chain testnet", nativeCurrency: ELYSIUM ? { name: "HYPE", symbol: "HYPE", decimals: 18 } : { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } });
+  const chain = defineChain({ id: CHAIN_ID, name: SITE.name, nativeCurrency: { name: SITE.gas, symbol: SITE.gas, decimals: 18 }, rpcUrls: { default: { http: [RPC] } } });
   const account = privateKeyToAccount(key);
   const client = createPublicClient({ chain, transport: http(RPC) });
   const wallet = createWalletClient({ account, chain, transport: http(RPC) });
@@ -47,6 +56,19 @@ export async function startRecorder(out, key) {
     }
   });
   await ctx.addInitScript(`(() => { const L = {}; window.ethereum = { request: ({ method, params }) => window.__rooqWallet(method, params ?? []).then((r) => { if (r && r.__error) throw Object.assign(new Error(r.__error), { code: -32000 }); return r; }), on: (e, f) => { (L[e] ??= []).push(f); }, removeListener: (e, f) => { L[e] = (L[e] ?? []).filter((x) => x !== f); } }; })();`);
+  if (PROXY_API) {
+    const apiHost = new URL(SITE.api).hostname;
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type,authorization", "access-control-allow-methods": "GET,POST,OPTIONS" };
+    await ctx.route((u) => u.hostname === apiHost, async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      try {
+        const res = await route.fetch();
+        await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
+      } catch {
+        await route.abort().catch(() => undefined);
+      }
+    });
+  }
   const page = await ctx.newPage();
   page.on("console", (m) => {
     if (m.type() === "error") console.log(`   console error: ${m.text().slice(0, 200)}`);
@@ -100,12 +122,12 @@ export async function startRecorder(out, key) {
       }
       await page.waitForTimeout(pause);
       await sheet.getByRole("button", { name: /Sign to continue/ }).click({ timeout: 30000 });
-      await sheet.waitFor({ state: "detached", timeout: 120000 });
+      await sheet.waitFor({ state: "detached", timeout: 600000 });
     },
     /** Opens the private account from the overview, off camera time that the edit cuts. */
     async openAccount() {
-      if (ELYSIUM) {
-        // The Elysium overview opens with a connect prompt; the Shield button asks for the account on every build.
+      if (SITE.crypto) {
+        // A crypto network's overview opens with a connect prompt; the Shield button asks for the account on every build.
         await load(`${BASE}/app/portfolio`, { waitUntil: "commit", timeout: 180000 });
         await page.getByRole("button", { name: "Shield" }).first().click({ timeout: 180000 });
         await this.signIn();

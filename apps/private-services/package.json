@@ -16,7 +16,8 @@
     "key-pop": "bun run src/key-pop.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test test/unit",
-    "test:integration": "bun run test/integration.ts"
+    "test:integration": "bun run test/integration.ts",
+    "test:agent": "bun run test/agent-local.ts"
   },
   "dependencies": {
     "@rooq/config": "workspace:*",

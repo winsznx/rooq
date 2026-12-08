@@ -6,6 +6,10 @@ import { errorMessage, createLogger, type Logger } from "./log";
 import { Ledger } from "./ledger";
 import { LedgerStore } from "./ledger-store";
 import { json, startHttpServer, type Route } from "./http";
+import { rpcUsage } from "./transport";
+
+/** How often each service logs the RPC calls it sent, so provider spend can be traced to a service and a method. */
+const RPC_USAGE_REPORT_MS = 300_000;
 
 export interface Liveness {
   /** Counts of work waiting. Zero everywhere means the service is keeping up. */
@@ -169,7 +173,14 @@ export async function runService(def: ServiceDefinition, env: Env = process.env)
   process.on("SIGTERM", () => stop("SIGTERM"));
   process.on("SIGINT", () => stop("SIGINT"));
 
+  let usageReportedAt = Date.now();
   while (running) {
+    const sinceReport = Date.now() - usageReportedAt;
+    if (sinceReport >= RPC_USAGE_REPORT_MS) {
+      usageReportedAt = Date.now();
+      const usage = rpcUsage.take();
+      if (usage) log.info("rpc_usage", { windowMs: sinceReport, ...usage });
+    }
     try {
       await chain.refreshKeys();
       if (def.ledger !== false) {

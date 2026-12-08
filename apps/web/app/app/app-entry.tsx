@@ -8,7 +8,7 @@ import { copy } from "@rooq/ui";
 import { usePrivate } from "@/lib/private/client";
 import { findListed, LISTED_KEYS, listedIdentity, listedMarkets, type ListedMarket } from "@/lib/private/market-list";
 import { CHAIN_CONFIG, ENV, ENV_LABEL } from "@/lib/env";
-import { IS_ELYSIUM } from "@/lib/network";
+import { CRYPTO_NETWORK } from "@/lib/network";
 import { NETWORK_COPY } from "@/lib/network-copy";
 import { SPOT_ENABLED } from "@/lib/private/markets";
 import { FaucetNote } from "@/components/private/test-funds";
@@ -125,7 +125,7 @@ function ConnectIntro() {
   return (
     <section className={styles.intro} aria-label="Get started">
       <div className={styles.introText}>
-        <h2 className={styles.introTitle}>{IS_ELYSIUM ? "Trade crypto prices with leverage" : "Buy stock tokens or trade their price"}</h2>
+        <h2 className={styles.introTitle}>{CRYPTO_NETWORK ? "Trade crypto prices with leverage" : "Buy stock tokens or trade their price"}</h2>
         <p className={styles.introSub}>Testnet only, with test money. Your trades stay private.</p>
       </div>
       <div className={styles.introCta}>

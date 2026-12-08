@@ -17,20 +17,43 @@ Whoever has this signature controls your private account. Only sign this on Rooq
 Network: ${CHAIN_CONFIG.name} (chain ${CHAIN_CONFIG.chainId})
 Version: 1`;
 
-/**
- * Every field is a frozen literal: the domain, URI, nonce and time never follow the page's origin or the clock, so the
- * same wallet always signs the same bytes. Wallets that check SIWE domains warn when another site asks for it.
- */
-const ACCOUNT_SIWE_V2 = {
-  domain: "rooq.trade",
-  uri: "https://rooq.trade",
-  version: "1",
-  nonce: "rooqprivateaccountv2",
-  issuedAt: new Date("2026-11-17T00:00:00.000Z"),
-  statement: "Open your Rooq private account. This signature is the key to your private balance: anyone who gets it can spend it. Only sign this on rooq.trade.",
-} as const;
+/** The host derivation 2 always names. */
+const ROOQ_HOST = "rooq.trade";
 
-export function accountMessage(address: string, derivation: AccountDerivation = ACCOUNT_DERIVATION): string {
+/** The derivation accounts opened before the current one used, when the pin keeps one reachable. */
+export const PREVIOUS_DERIVATION: AccountDerivation | null = PRIVATE_DEPLOYMENT_PIN?.previousDerivation ?? null;
+
+/** The host this build's accounts sign for: the pinned one from derivation 3 on, rooq.trade before that. */
+export const ACCOUNT_DOMAIN: string = PRIVATE_DEPLOYMENT_PIN?.accountDomain ?? ROOQ_HOST;
+
+/**
+ * Every field is frozen: the domain comes from the deployment pin, never the page, and the nonce and time never follow the
+ * clock, so the same wallet always signs the same bytes. Versions 2 and 3 keep their exact wording so older accounts still
+ * open; 4 says only what signing does, because scanners read "the key to your balance" as a drainer asking for access.
+ */
+function siweFields(host: string, derivation: 2 | 3 | 4) {
+  if (derivation === 4) {
+    return {
+      domain: host,
+      uri: `https://${host}`,
+      version: "1",
+      nonce: "rooqsignin4",
+      issuedAt: new Date("2026-12-04T00:00:00.000Z"),
+      statement: "Sign in to Rooq. This opens your private account on this device. It sends no transaction, moves no funds and approves no tokens.",
+    } as const;
+  }
+  return {
+    domain: host,
+    uri: `https://${host}`,
+    version: "1",
+    nonce: "rooqprivateaccountv2",
+    issuedAt: new Date("2026-11-17T00:00:00.000Z"),
+    statement: `Open your Rooq private account. This signature is the key to your private balance: anyone who gets it can spend it. Only sign this on ${host}.`,
+  } as const;
+}
+
+export function accountMessage(address: string, derivation: AccountDerivation = ACCOUNT_DERIVATION, domain: string = ACCOUNT_DOMAIN): string {
   if (derivation === 1) return ACCOUNT_MESSAGE_V1;
-  return createSiweMessage({ ...ACCOUNT_SIWE_V2, address: getAddress(address), chainId: CHAIN_CONFIG.chainId });
+  const host = derivation === 2 ? ROOQ_HOST : domain;
+  return createSiweMessage({ ...siweFields(host, derivation), address: getAddress(address), chainId: CHAIN_CONFIG.chainId });
 }

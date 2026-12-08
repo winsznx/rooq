@@ -75,6 +75,7 @@ export interface SpotUpdate {
   readonly head: bigint;
   readonly ciphertext: readonly bigint[];
   readonly block: bigint;
+  readonly tx: Hex;
 }
 
 interface Checkpoint {
@@ -428,7 +429,7 @@ export class Ledger {
           this.keyRotations.push({ epoch: args.epoch as bigint, keys: args.keys as KeySetRead, block });
           break;
         case "PoolUpdated":
-          this.spotUpdates.push({ pool: args.pool as bigint, head: BigInt(args.head as Hex), ciphertext: (args.ciphertext as readonly Hex[]).map(BigInt), block });
+          this.spotUpdates.push({ pool: args.pool as bigint, head: BigInt(args.head as Hex), ciphertext: (args.ciphertext as readonly Hex[]).map(BigInt), block, tx });
           break;
         case "PairClosed":
           this.ends.push({ nullifier: args.nullifier as Hex, kind: "closed", market: args.market as bigint, mark: args.mark as bigint, mode: args.mode as bigint, block, tx });

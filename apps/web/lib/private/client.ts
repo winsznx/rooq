@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 import type { Hex } from "viem";
 import { setPrivateOperations } from "@/lib/operations";
 import type { PoolOracle } from "./chain-state";
-import type { AccountSource, Intent, PrivateOp, PrivateView, RememberedInfo, StartOp, VaultStatus, WorkerEvent, WorkerRequest } from "./types";
+import type { Disclosure, TradeReceipt } from "@rooq/private-sdk";
+import type { AccountSource, Intent, PrivateOp, PrivateView, ReceiptCompetition, RememberedInfo, StartOp, VaultStatus, WorkerEvent, WorkerRequest } from "./types";
 
 export class WalletError extends Error {
   constructor(readonly reason: string, message: string) {
@@ -102,8 +103,8 @@ export function usePrivate(): Snapshot {
 /** Worker commands. Nothing here returns a key or seed to the page. */
 export const wallet = {
   setWallet: (address: string | null) => call<boolean>({ m: "wallet", address }),
-  openSigned: (address: string, signature: Hex) => call<boolean>({ m: "signature", address, signature }),
-  openSignedTwice: (address: string, first: Hex, second: Hex) => call<boolean>({ m: "signatures", address, first, second }),
+  openSigned: (address: string, signature: Hex, previous = false) => call<boolean>({ m: "signature", address, signature, previous }),
+  openSignedTwice: (address: string, first: Hex, second: Hex, previous = false) => call<boolean>({ m: "signatures", address, first, second, previous }),
   openPasskey: (address: string, output: Uint8Array) => call<boolean>({ m: "prfSeed", address, output }),
   unlockRemembered: (address: string, output: Uint8Array | null) => call<boolean>({ m: "unlockRemembered", address, output }),
   rememberPasskey: (output: Uint8Array, credentialId: string) => call<boolean>({ m: "rememberPasskey", output, credentialId }),
@@ -119,6 +120,9 @@ export const wallet = {
   start: (intent: Intent, title: string, href: string) => call<string>({ m: "start", op: { intent, title, href } satisfies StartOp }),
   retryOp: (id: string) => call<boolean>({ m: "retryOp", id }),
   readMark: (market: bigint) => call<bigint | null>({ m: "readMark", market }),
+  /** Proves a trade receipt on this device for one ended position. */
+  tradeReceipt: (positionId: string, disclosure: Disclosure, competition: ReceiptCompetition | null) =>
+    call<TradeReceipt>({ m: "tradeReceipt", positionId, disclosure, competition }),
   readPoolOracle: (pool: bigint, market: bigint | null) => call<PoolOracle>({ m: "readPoolOracle", pool, market }),
   cancelOp: (id: string) => call<boolean>({ m: "cancelOp", id }),
   dismissOp: (id: string) => call<boolean>({ m: "dismissOp", id }),

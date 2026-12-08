@@ -8,6 +8,7 @@ import {IHonkVerifier} from "../../src/privacy/ShieldedPool.sol";
 import {IPriceSource, PrivatePairs} from "../../src/privacy/PrivatePairs.sol";
 import {PairTypes} from "../../src/privacy/PairTypes.sol";
 import {PrivateMarkets} from "../../src/privacy/PrivateMarkets.sol";
+import {KeyPossession} from "../../src/privacy/KeyPossession.sol";
 import {PrivacyVerifiers} from "../utils/PrivacyVerifiers.sol";
 import {AcceptAllVerifier, CapturingVerifier, Inputs} from "../utils/MockVerifiers.sol";
 import {Grumpkin} from "../utils/Grumpkin.sol";
@@ -82,6 +83,7 @@ contract PrivateMarketsTest is Test {
         address[] memory assets = new address[](1);
         assets[0] = address(usd);
         address me = address(this);
+        KeyPossession possession = new KeyPossession(pop);
         address predicted = vm.computeCreateAddress(me, vm.getNonce(me) + 1);
         c = new PrivatePairs(
             app, spend, assets, v, IPriceSource(address(feeds)), Grumpkin.point(1), [Grumpkin.point(2), Grumpkin.point(3)],
@@ -89,7 +91,7 @@ contract PrivateMarketsTest is Test {
         );
         PrivateMarkets.Tier[] memory tiers = new PrivateMarkets.Tier[](1);
         tiers[0] = PrivateMarkets.Tier(0.1e18, 0.05e18, 1_000_000e18, 10, 100, 0.05e18, 100e18, 10e6, 50);
-        m = new PrivateMarkets(c, PrivateMarkets.Verifiers(bond, redeem, sweep, pop), address(usd), tiers, scheduler, canceller, _genesisPops());
+        m = new PrivateMarkets(c, PrivateMarkets.Verifiers(bond, redeem, sweep, pop), possession, address(usd), tiers, scheduler, canceller, _genesisPops());
     }
 
     /// Key possession is covered by PrivateMarketsPopTest with real proofs; here an accepting verifier stands in.
@@ -467,6 +469,7 @@ contract PrivateMarketsSweepTimerTest is Test {
         IHonkVerifier spend = PrivacyVerifiers.deploy("SpendVerifier");
         PairTypes.Verifiers memory v = PrivacyVerifiers.pairs();
         IHonkVerifier pop = new AcceptAllVerifier();
+        KeyPossession possession = new KeyPossession(pop);
         address predicted = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
         custody = new PrivatePairs(
             app, spend, assets, v, IPriceSource(address(oracle)),
@@ -476,7 +479,7 @@ contract PrivateMarketsSweepTimerTest is Test {
         PrivateMarkets.Tier[] memory tiers = new PrivateMarkets.Tier[](1);
         tiers[0] = PrivateMarkets.Tier(0.1e18, 0.05e18, 1_000_000e18, 10, 100, 0.05e18, 100e18, 10e6, 50);
         bytes[4] memory pops;
-        markets = new PrivateMarkets(custody, PrivateMarkets.Verifiers(bond, redeem, sweep, pop), address(usd), tiers, makeAddr("timelock"), makeAddr("safe"), pops);
+        markets = new PrivateMarkets(custody, PrivateMarkets.Verifiers(bond, redeem, sweep, pop), possession, address(usd), tiers, makeAddr("timelock"), makeAddr("safe"), pops);
         usd.mintTo(creator, 1_000e6);
         vm.startPrank(creator);
         usd.approve(address(markets), type(uint256).max);
@@ -525,6 +528,7 @@ contract PrivateMarketsPopTest is Test {
     PrivateMarkets internal markets;
     MockERC20 internal usd;
     IHonkVerifier internal popV;
+    KeyPossession internal possession;
 
     function setUp() public {
         usd = new MockERC20("Test USDG", "tUSDG", 6, type(uint256).max);
@@ -543,6 +547,7 @@ contract PrivateMarketsPopTest is Test {
         custody = PrivatePairs(CUSTODY);
         assertEq(custody.deploymentId(), (uint256(31337) << 160) | uint160(CUSTODY), "proof fixtures are bound to this id");
         popV = PrivacyVerifiers.deploy("KeyPopVerifier");
+        possession = new KeyPossession(popV);
         deployCodeTo("PrivateMarkets.sol:PrivateMarkets", _args(_genesis()), MARKETS);
         markets = PrivateMarkets(MARKETS);
     }
@@ -556,13 +561,21 @@ contract PrivateMarketsPopTest is Test {
     }
 
     function _args(bytes[4] memory pops) internal returns (bytes memory) {
+        return _args(pops, possession);
+    }
+
+    function _args(bytes[4] memory pops, KeyPossession p) internal returns (bytes memory) {
         PrivateMarkets.Tier[] memory tiers = new PrivateMarkets.Tier[](0);
         PrivateMarkets.Verifiers memory v = PrivateMarkets.Verifiers(new AcceptAllVerifier(), new AcceptAllVerifier(), new AcceptAllVerifier(), popV);
-        return abi.encode(custody, v, address(usd), tiers, scheduler, makeAddr("safe"), pops);
+        return abi.encode(custody, v, p, address(usd), tiers, scheduler, makeAddr("safe"), pops);
     }
 
     function deployMarkets(bytes[4] memory pops) external returns (address m) {
-        bytes memory code = abi.encodePacked(vm.getCode("PrivateMarkets.sol:PrivateMarkets"), _args(pops));
+        return this.deployMarketsWith(pops, possession);
+    }
+
+    function deployMarketsWith(bytes[4] memory pops, KeyPossession p) external returns (address m) {
+        bytes memory code = abi.encodePacked(vm.getCode("PrivateMarkets.sol:PrivateMarkets"), _args(pops, p));
         assembly {
             m := create(0, add(code, 0x20), mload(code))
             if iszero(m) {
@@ -643,6 +656,77 @@ contract PrivateMarketsPopTest is Test {
         _rotateCoordinator(_proof("k5_epoch1_slot0_other_deployment"));
     }
 
+    /// The genesis keys behind the fixtures, in slot order.
+    function _genesisKey(uint8 slot) internal pure returns (PairTypes.Point memory) {
+        return Grumpkin.point(slot + 1);
+    }
+
+    function _record(uint8 slot, string memory name) internal returns (uint256 gasUsed) {
+        PairTypes.Point memory k = _genesisKey(slot);
+        bytes memory proof = _proof(name);
+        uint256 before = gasleft();
+        possession.prove(custody.deploymentId(), 0, slot, k.x, k.y, proof);
+        gasUsed = before - gasleft();
+    }
+
+    function _recordGenesis() internal {
+        string[4] memory names = ["coordinator", "risk_a", "risk_b", "fee"];
+        for (uint8 i; i < 4; i++) _record(i, names[i]);
+    }
+
+    function test_constructorAcceptsGenesisKeysRecordedAhead() public {
+        // #given every genesis key proved in its own transaction
+        _recordGenesis();
+        // #when markets is created with no inline proofs
+        bytes[4] memory none;
+        PrivateMarkets m = PrivateMarkets(this.deployMarkets(none));
+        // #then it takes the recorded proofs
+        assertEq(address(m.keyPossession()), address(possession));
+        assertEq(m.keyEpoch(), 0);
+    }
+
+    function test_constructorStillNeedsEveryKeyWhenSomeAreRecorded() public {
+        _record(0, "coordinator");
+        _record(1, "risk_a");
+        _record(2, "risk_b");
+        bytes[4] memory none;
+        _expectGenesisRefused(none, 3);
+    }
+
+    function test_constructorRefusesARegistryWithAnotherVerifier() public {
+        KeyPossession other = new KeyPossession(new AcceptAllVerifier());
+        vm.expectRevert(PrivateMarkets.KeyPossessionVerifierMismatch.selector);
+        this.deployMarketsWith(_genesis(), other);
+    }
+
+    function test_registryRefusesAProofForAnotherSlot() public {
+        PairTypes.Point memory k = _genesisKey(1);
+        bytes memory wrong = _proof("risk_b");
+        uint256 id = custody.deploymentId();
+        vm.expectRevert(abi.encodeWithSelector(KeyPossession.ProofRefused.selector, 1));
+        possession.prove(id, 0, 1, k.x, k.y, wrong);
+        assertFalse(possession.held(id, 0, 1, k.x, k.y));
+    }
+
+    function test_rotationTakesARecordedProof() public {
+        PairTypes.Point memory k = Grumpkin.point(5);
+        possession.prove(custody.deploymentId(), 1, 0, k.x, k.y, _proof("k5_epoch1_slot0"));
+        _rotateCoordinator("");
+        (uint256 activatesAt,) = markets.pendingKeyRotation();
+        assertGt(activatesAt, 0);
+    }
+
+    /// EIP-7825 caps a transaction at 2^24 gas on BNB Chain; the deploy splits the genesis proofs out so every step fits.
+    function test_eachDeployStepFitsUnderTheTransactionGasCap() public {
+        uint256 cap = 1 << 24;
+        string[4] memory names = ["coordinator", "risk_a", "risk_b", "fee"];
+        for (uint8 i; i < 4; i++) assertLt(_record(i, names[i]), cap, names[i]);
+        bytes[4] memory none;
+        uint256 before = gasleft();
+        this.deployMarkets(none);
+        assertLt(before - gasleft(), cap, "markets creation");
+    }
+
     function test_popInputsMatchTheRegeneratedVerifier() public view {
         bytes32[] memory inputs = new bytes32[](5);
         assertTrue(Inputs.lengthAccepted(popV, inputs));
@@ -676,6 +760,7 @@ contract PrivateMarketsBondFallbackTest is Test {
         assets[0] = address(usd);
         IHonkVerifier app = PrivacyVerifiers.deploy("AppendVerifier");
         IHonkVerifier spend = PrivacyVerifiers.deploy("SpendVerifier");
+        KeyPossession possession = new KeyPossession(ok);
         address predicted = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
         custody = new PrivatePairs(
             app, spend, assets, v, IPriceSource(address(feeds)), Grumpkin.point(1), [Grumpkin.point(2), Grumpkin.point(3)],
@@ -684,7 +769,7 @@ contract PrivateMarketsBondFallbackTest is Test {
         PrivateMarkets.Tier[] memory tiers = new PrivateMarkets.Tier[](1);
         tiers[0] = PrivateMarkets.Tier(0.1e18, 0.05e18, 1_000_000e18, 10, 100, 0.05e18, 100e18, 10e6, 50);
         bytes[4] memory pops;
-        markets = new PrivateMarkets(custody, PrivateMarkets.Verifiers(bondV, redeemV, ok, ok), address(usd), tiers, makeAddr("timelock"), makeAddr("safe"), pops);
+        markets = new PrivateMarkets(custody, PrivateMarkets.Verifiers(bondV, redeemV, ok, ok), possession, address(usd), tiers, makeAddr("timelock"), makeAddr("safe"), pops);
         usd.mintTo(creator, 1_000e6);
         vm.startPrank(creator);
         usd.approve(address(markets), type(uint256).max);

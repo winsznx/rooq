@@ -1,0 +1,10 @@
+{
+  "symbol": "MU",
+  "token": "0xeaf7E5F04f74EdB96B7AdFaF5B50413A9684Ce87",
+  "feedId": "0xb858949b043e2edba562c88eb1e3b12b44ecf7b3d33fe3b3a035ce6225b23fa1",
+  "referencePrice": "714.98",
+  "minPriceWad": "7149800000000000000",
+  "maxPriceWad": "71498000000000000000000",
+  "feed": "0x8047BEc1ea8daf9Ac977558f02e4Fb3e9C2adef3",
+  "salt": "0x6b4f77c1714d0db85f454fb4c4187098f7d8a970f34201c08e43d06eaee25b64"
+}

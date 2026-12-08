@@ -40,7 +40,7 @@ contract DeployGovernance is Script {
     uint256 internal constant SALT_VETO = uint256(keccak256("rooq.governance.veto.v1"));
 
     function run() external returns (address timelock, address safe, address vetoSafe) {
-        require(block.chainid == 31337 || block.chainid == 46630 || block.chainid == 99801, "unsupported chain");
+        require(block.chainid == 31337 || block.chainid == 46630 || block.chainid == 99801 || block.chainid == 97, "unsupported chain");
         SafeV141.Addresses memory safeCode = SafeV141.resolve();
         address[] memory owners = vm.envAddress("SAFE_OWNERS", ",");
         require(owners.length == 3, "SAFE_OWNERS must list three addresses");

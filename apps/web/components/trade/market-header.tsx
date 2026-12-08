@@ -69,7 +69,7 @@ export function MarketHeader({ m, mode, factsOpen, onToggleFacts }: { m: ListedM
 
       <div className={styles.meta}>
         {perps ? <PerpStatusPill status={market ? "ACTIVE" : "NONE"} fresh={market?.markFresh ?? null} /> : <SpotStatusPill status={m.pool ? "ACTIVE" : "NONE"} funded={m.pool?.seeded ?? false} />}
-        {m.isTestFixture ? <TestTag>Test fixture</TestTag> : m.assetClass === "stock-token" ? <span className={`tag ${styles.classTag}`} data-tone="verified">Stock Token</span> : null}
+        {m.isTestFixture ? <TestTag>Test fixture</TestTag> : m.assetClass === "stock-token" ? <span className={`tag ${styles.classTag}`} data-tone="verified">Stock Token</span> : m.assetClass === "stock" ? <span className={`tag ${styles.classTag}`}>Stock</span> : null}
         {perps ? (
           <dl className={styles.inlineFacts}>
             <div>

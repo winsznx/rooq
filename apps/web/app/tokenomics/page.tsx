@@ -33,14 +33,14 @@ export default function Tokenomics() {
           { id: "live-and-next", label: "Live and next" },
           { id: "community", label: "Community" },
         ]}
-        source="Rooq runs on the Robinhood Chain and Elysium test networks today."
+        source="Rooq runs on the Robinhood Chain, Elysium and BNB Chain test networks today."
       >
         <h1 className="t-page">$ROOQ tokenomics</h1>
 
         <h2 id="what-is-rooq" className="t-section">What is Rooq?</h2>
         <p>When you trade on a blockchain, everyone can see your trade. Your wallet, how much you bought, the price you got in at, and the price where you&apos;d get wiped out. Anyone can look it up, copy you, or trade against you.</p>
         <p>Rooq fixes that. You trade the same way, but your position doesn&apos;t show up on the public chain.</p>
-        <p>Right now Rooq runs on two test networks. On Robinhood Chain you can buy five Stock Tokens (TSLA, AMZN, PLTR, NFLX and AMD) or go long or short on them, and trade BTC and ETH perps. On Elysium, in the Hyperliquid ecosystem, you can trade eleven crypto perps. We build and test everything in public before the main launch.</p>
+        <p>Right now Rooq runs on three test networks. On Robinhood Chain you can buy five Stock Tokens (TSLA, AMZN, PLTR, NFLX and AMD) or go long or short on them, and trade BTC and ETH perps. On Elysium, in the Hyperliquid ecosystem, and on BNB Chain you can trade eleven crypto perps each. We build and test everything in public before the main launch.</p>
 
         <h2 id="the-token" className="t-section">What is $ROOQ?</h2>
         <p>$ROOQ is Rooq&apos;s token.</p>
@@ -51,7 +51,8 @@ export default function Tokenomics() {
           </div>
           <div>
             <dt>Total supply</dt>
-            <dd className="num">1,000,000,000</dd>
+            <dd className="num">997,000,000</dd>
+            <dd className="muted t-small">1,000,000,000 at launch, 3,000,000 burned on Dec 1, 2026</dd>
           </div>
         </dl>
         <p className="muted t-small" style={{ marginTop: 16, marginBottom: 4 }}>Contract address</p>

@@ -3,6 +3,7 @@ import { json, readJson, type RequestContext, type Route } from "./http";
 import { requireBearer } from "./analytics-auth";
 import type { AdminReports } from "./analytics-report";
 import { parseWindow, type Window } from "./analytics-series";
+import type { VolumeBook } from "./analytics-volume";
 import { hourOf, type AnalyticsStore } from "./analytics-store";
 import { BEACON_MAX_BYTES, BEACON_PER_MINUTE, beaconCors, parseBeacon } from "./analytics-traffic";
 
@@ -15,7 +16,7 @@ type AdminHandler = (w: Window) => unknown;
  * GET /v1/admin/<slice>?range=&bucket=, each behind the bearer token. The token is checked before the query is parsed,
  * so an unauthenticated caller learns nothing about valid parameters.
  */
-export function adminRoutes(reports: AdminReports, token: string, now: () => number = () => Math.floor(Date.now() / 1000)): Route[] {
+export function adminRoutes(reports: AdminReports, volume: Pick<VolumeBook, "report">, token: string, now: () => number = () => Math.floor(Date.now() / 1000)): Route[] {
   const slices: Record<AdminSliceName, AdminHandler> = {
     overview: (w) => reports.overview(w),
     actions: (w) => reports.actions(w),
@@ -31,6 +32,7 @@ export function adminRoutes(reports: AdminReports, token: string, now: () => num
     people: (w) => reports.people(w),
     kinds: (w) => reports.kinds(w),
     token: (w) => reports.token(w),
+    volume: (w) => volume.report(w),
   };
   return Object.entries(slices).map(([slice, build]) => ({
     method: "GET",

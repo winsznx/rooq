@@ -14,16 +14,24 @@ export const HYPERLIQUID_RELAY_SOURCE = "TEST relay of Hyperliquid's validator o
 export const CRYPTO_SYMBOLS = ["BTC", "ETH", "HYPE", "SOL", "PAXG", "ZEC", "BNB", "AAVE", "TAO", "LTC", "VVV"] as const;
 export type CryptoSymbol = (typeof CRYPTO_SYMBOLS)[number];
 
+/** Stocks Hyperliquid's `xyz` perp dex prices around the clock. Only the hyperliquid source has them; Coinbase doesn't. */
+export const STOCK_SYMBOLS = ["TSLA", "NVDA", "CRCL", "MU", "NFLX"] as const;
+export type StockSymbol = (typeof STOCK_SYMBOLS)[number];
+const STOCK_DEX = "xyz";
+
+export type RelayedSymbol = CryptoSymbol | StockSymbol;
+
 export interface CryptoFeed {
   readonly feedId: Hex;
-  readonly symbol: CryptoSymbol;
+  readonly symbol: RelayedSymbol;
 }
 
 const ENTRY = /^(0x[0-9a-fA-F]{64}):([A-Z]{2,8})$/;
 
-const isCryptoSymbol = (s: string): s is CryptoSymbol => (CRYPTO_SYMBOLS as readonly string[]).includes(s);
+const isStockSymbol = (s: string): s is StockSymbol => (STOCK_SYMBOLS as readonly string[]).includes(s);
+const isRelayedSymbol = (s: string): s is RelayedSymbol => isStockSymbol(s) || (CRYPTO_SYMBOLS as readonly string[]).includes(s);
 
-/** Parses `RELAY_CRYPTO_FEEDS`: comma-separated `feedId:SYMBOL`, SYMBOL one of CRYPTO_SYMBOLS. */
+/** Parses `RELAY_CRYPTO_FEEDS`: comma-separated `feedId:SYMBOL`, SYMBOL one of CRYPTO_SYMBOLS or STOCK_SYMBOLS. */
 export function parseCryptoFeeds(raw: string | undefined): ReadonlyMap<Hex, CryptoFeed> {
   const feeds = new Map<Hex, CryptoFeed>();
   if (!raw?.trim()) return feeds;
@@ -32,7 +40,7 @@ export function parseCryptoFeeds(raw: string | undefined): ReadonlyMap<Hex, Cryp
     if (!match) throw new Error(`RELAY_CRYPTO_FEEDS entry "${part.trim()}" is not feedId:SYMBOL`);
     const feedId = match[1]!.toLowerCase() as Hex;
     const symbol = match[2]!;
-    if (!isCryptoSymbol(symbol)) throw new Error(`RELAY_CRYPTO_FEEDS symbol ${symbol} isn't one of ${CRYPTO_SYMBOLS.join(", ")}`);
+    if (!isRelayedSymbol(symbol)) throw new Error(`RELAY_CRYPTO_FEEDS symbol ${symbol} isn't one of ${[...CRYPTO_SYMBOLS, ...STOCK_SYMBOLS].join(", ")}`);
     if (feeds.has(feedId)) throw new Error(`RELAY_CRYPTO_FEEDS lists ${feedId} twice`);
     feeds.set(feedId, { feedId, symbol });
   }
@@ -61,7 +69,8 @@ export class CryptoPriceSource implements CryptoQuoteSource {
   ) {}
 
   /** Network and HTTP failures throw; the caller logs one symbol's failure and moves on. */
-  async quote(symbol: CryptoSymbol): Promise<ReferenceQuote> {
+  async quote(symbol: RelayedSymbol): Promise<ReferenceQuote> {
+    if (isStockSymbol(symbol)) return { status: "invalid" };
     const t = await this.fetcher<CoinbaseTicker>(`https://api.exchange.coinbase.com/products/${symbol}-USD/ticker`);
     if (!t.bid || !t.ask || !t.time || !DECIMAL.test(t.bid) || !DECIMAL.test(t.ask)) return { status: "invalid" };
     const ageSeconds = (this.now() - Date.parse(t.time)) / 1000;
@@ -82,7 +91,7 @@ export function parseCryptoSource(raw: string | undefined): CryptoSourceName {
 }
 
 export interface CryptoQuoteSource {
-  quote(symbol: CryptoSymbol): Promise<ReferenceQuote>;
+  quote(symbol: RelayedSymbol): Promise<ReferenceQuote>;
 }
 
 interface HyperliquidAssetCtx {
@@ -101,10 +110,10 @@ const MAX_ORACLE_MARK_GAP_BPS = 200n;
 /**
  * Hyperliquid's validator oracle price: a stake-weighted median of each validator's median of centralized exchange prices,
  * updated about every three seconds. The API carries no timestamp, so freshness is the fetch itself; one fetch serves every
- * symbol for `cacheMs`, so a relay tick costs one request however many feeds it writes.
+ * symbol on a dex for `cacheMs`, so a relay tick costs at most two requests, one for crypto and one for stocks.
  */
 export class HyperliquidPriceSource implements CryptoQuoteSource {
-  private cached: { at: number; data: HyperliquidMetaAndCtxs } | null = null;
+  private readonly cached = new Map<string, { at: number; data: HyperliquidMetaAndCtxs }>();
 
   constructor(
     private readonly cacheMs = 2_000,
@@ -112,9 +121,11 @@ export class HyperliquidPriceSource implements CryptoQuoteSource {
     private readonly now: () => number = Date.now,
   ) {}
 
-  async quote(symbol: CryptoSymbol): Promise<ReferenceQuote> {
-    const [meta, ctxs] = await this.snapshot();
-    const index = meta.universe.findIndex((a) => a.name === symbol && !a.isDelisted);
+  async quote(symbol: RelayedSymbol): Promise<ReferenceQuote> {
+    const dex = isStockSymbol(symbol) ? STOCK_DEX : "";
+    const name = dex ? `${dex}:${symbol}` : symbol;
+    const { at, data: [meta, ctxs] } = await this.snapshot(dex);
+    const index = meta.universe.findIndex((a) => a.name === name && !a.isDelisted);
     const ctx = index >= 0 ? ctxs[index] : undefined;
     if (!ctx?.oraclePx || !ctx.markPx || !DECIMAL.test(ctx.oraclePx) || !DECIMAL.test(ctx.markPx)) return { status: "invalid" };
     const oracle = toFeedUnits(ctx.oraclePx);
@@ -122,17 +133,19 @@ export class HyperliquidPriceSource implements CryptoQuoteSource {
     if (oracle === 0n) return { status: "invalid" };
     const gap = oracle > mark ? oracle - mark : mark - oracle;
     if (gap * 10_000n > oracle * MAX_ORACLE_MARK_GAP_BPS) return { status: "invalid" };
-    const sourceAt = new Date(this.cached?.at ?? this.now()).toISOString();
+    const sourceAt = new Date(at).toISOString();
     return { status: "ok", answer8: oracle, bid: ctx.oraclePx, ask: ctx.oraclePx, multiplier: "1", sourceAt, ageSeconds: 0 };
   }
 
-  private async snapshot(): Promise<HyperliquidMetaAndCtxs> {
+  private async snapshot(dex: string): Promise<{ at: number; data: HyperliquidMetaAndCtxs }> {
     const t = this.now();
-    if (this.cached && t - this.cached.at < this.cacheMs) return this.cached.data;
-    const data = (await this.poster(HYPERLIQUID_INFO, { type: "metaAndAssetCtxs" })) as HyperliquidMetaAndCtxs;
+    const hit = this.cached.get(dex);
+    if (hit && t - hit.at < this.cacheMs) return hit;
+    const data = (await this.poster(HYPERLIQUID_INFO, { type: "metaAndAssetCtxs", ...(dex ? { dex } : {}) })) as HyperliquidMetaAndCtxs;
     if (!Array.isArray(data) || data.length !== 2 || !Array.isArray(data[0]?.universe) || !Array.isArray(data[1])) throw new Error("unexpected metaAndAssetCtxs shape");
-    this.cached = { at: t, data };
-    return data;
+    const entry = { at: t, data };
+    this.cached.set(dex, entry);
+    return entry;
   }
 }
 

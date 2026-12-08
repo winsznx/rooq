@@ -3,7 +3,7 @@ import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 import type { ChainContext } from "./chain";
 import { sleep } from "./chain";
 import { decodeRevert, type Reason, type RevertInfo } from "./errors";
-import { errorMessage, type Logger } from "./log";
+import { errorMessage, rpcErrorFields, type Logger } from "./log";
 
 export type TxOutcome =
   | { readonly status: "confirmed"; readonly receipt: TransactionReceipt; readonly hash: Hex }
@@ -147,7 +147,7 @@ export class Sender {
       // failure is named for a retry, so one bad send cannot abort the liquidations behind it in the same tick.
       const revert = decodeRevert(error);
       if (revert) return { status: "refused", revert };
-      this.log.warn("send_failed", { functionName, message: errorMessage(error) });
+      this.log.warn("send_failed", { functionName, message: errorMessage(error), ...rpcErrorFields(error) });
       return { status: "refused", revert: { reason: "RPC_UNAVAILABLE", name: null } };
     }
     const receipt = await this.waitForReceipt(hash, raw);

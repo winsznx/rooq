@@ -152,7 +152,7 @@ function pairFromPlaintext(pt: readonly bigint[]): PairRecord {
   return { market, asset, isShort, size, entry, fundingIndex, closeSpread, fundingDebt, debtByTaker, lastReduce, updatedAt, takerMargin, makerMargin, takerAuth, takerX, takerY, makerAuth, makerX, makerY, recNonce, blind };
 }
 
-const pairInput = (p: PairRecord): InputValue => ({
+export const pairInput = (p: PairRecord): InputValue => ({
   market: f(p.market), asset: f(p.asset), is_short: f(p.isShort), size: f(p.size), entry: f(p.entry), funding_index: f(p.fundingIndex), close_spread: f(p.closeSpread), funding_debt: f(p.fundingDebt), debt_by_taker: f(p.debtByTaker), last_reduce: f(p.lastReduce),
   updated_at: f(p.updatedAt), taker_margin: f(p.takerMargin), maker_margin: f(p.makerMargin), taker_auth: f(p.takerAuth), taker_x: f(p.takerX),
   taker_y: f(p.takerY), maker_auth: f(p.makerAuth), maker_x: f(p.makerX), maker_y: f(p.makerY),

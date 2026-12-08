@@ -5,6 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IHonkVerifier} from "./ShieldedPool.sol";
+import {KeyPossession} from "./KeyPossession.sol";
 import {IPriceSource, PrivatePairs} from "./PrivatePairs.sol";
 import {CT_MARKET, CT_NOTE, MARKET_KEYS, PairTypes} from "./PairTypes.sol";
 import {PairInputs} from "./PairInputs.sol";
@@ -64,6 +65,8 @@ contract PrivateMarkets is ReentrancyGuard {
     IHonkVerifier public immutable redeemVerifier;
     IHonkVerifier public immutable sweepVerifier;
     IHonkVerifier public immutable popVerifier;
+    /// @notice Key proofs checked ahead of time, one per transaction, against `popVerifier`.
+    KeyPossession public immutable keyPossession;
     address public immutable collateral;
     uint256 public immutable deploymentId;
     /// @notice Schedules operator key rotations and closes genesis markets. Changes that add risk wait out its delay first.
@@ -110,6 +113,7 @@ contract PrivateMarkets is ReentrancyGuard {
     error GenesisIdCollides(uint256 id);
     error NotGenesisMarket(uint256 market);
     error MissingPossessionProof(uint8 slot);
+    error KeyPossessionVerifierMismatch();
 
     event MarketCreated(uint256 indexed market, address indexed creator, bytes32 feedId, uint256 tier, uint256 maxOiUsdWad, uint256 bond);
     event MarketClosedToNewPositions(uint256 indexed market);
@@ -126,21 +130,26 @@ contract PrivateMarkets is ReentrancyGuard {
         IHonkVerifier pop;
     }
 
-    /// @param genesisPops key_pop proofs for epoch 0, in slot order: coordinator, risk A, risk B, fee.
+    /// @param genesisPops key_pop proofs for epoch 0, in slot order: coordinator, risk A, risk B, fee. An entry may be empty when
+    ///        `possession` already holds that proof.
     constructor(
         PrivatePairs custody_,
         Verifiers memory v,
+        KeyPossession possession,
         address collateral_,
         Tier[] memory tiers,
         address keyScheduler_,
         address keyCanceller_,
         bytes[4] memory genesisPops
     ) {
+        // A record there must mean the same check an inline proof gets here.
+        if (possession.verifier() != v.pop) revert KeyPossessionVerifierMismatch();
         custody = custody_;
         bondReleaseVerifier = v.bondRelease;
         redeemVerifier = v.redeem;
         sweepVerifier = v.sweep;
         popVerifier = v.pop;
+        keyPossession = possession;
         collateral = collateral_;
         deploymentId = custody_.deploymentId();
         for (uint256 i; i < tiers.length; i++) _tiers.push(tiers[i]);
@@ -358,8 +367,10 @@ contract PrivateMarkets is ReentrancyGuard {
         return true;
     }
 
-    /// @dev The verifier reverts on a malformed proof; that and a refused proof are the same failure here.
+    /// @dev A proof already recorded in `keyPossession` counts; otherwise `proof` is checked here. The verifier reverts on a
+    ///      malformed proof; that and a refused proof are the same failure here.
     function _requirePop(bytes memory proof, uint256 epoch, uint8 slot, PairTypes.Point memory k) internal view {
+        if (keyPossession.held(deploymentId, epoch, slot, k.x, k.y)) return;
         bytes32[] memory inputs = new bytes32[](5);
         inputs[0] = bytes32(deploymentId);
         inputs[1] = bytes32(epoch);

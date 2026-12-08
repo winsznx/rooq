@@ -25,6 +25,7 @@ PROTOCOL_CONTRACTS = [
     "src/privacy/PrivatePairs.sol:PrivatePairs",
     "src/privacy/PrivateSpot.sol:PrivateSpot",
     "src/privacy/PrivateMarkets.sol:PrivateMarkets",
+    "src/privacy/KeyPossession.sol:KeyPossession",
 ]
 
 # Getter on a protocol contract -> circuit whose verifier it must return. The record key (pool, spot, markets) is the
@@ -55,8 +56,12 @@ WIRING = {
         "sweepVerifier": "insurance_sweep",
         "popVerifier": "key_pop",
     },
+    # Records from before the key proof registry have no keyPossession field and skip it.
+    "keyPossession": {
+        "verifier": "key_pop",
+    },
 }
-RECORD_CONTRACTS = {"pool": "PrivatePairs", "spot": "PrivateSpot", "markets": "PrivateMarkets"}
+RECORD_CONTRACTS = {"pool": "PrivatePairs", "spot": "PrivateSpot", "markets": "PrivateMarkets", "keyPossession": "KeyPossession"}
 
 # A library's runtime holds its own address for call protection: PUSH20 at byte 1 under the legacy pipeline, the
 # library_deploy_address immutable under via-IR. Deployment fills it in.
@@ -690,6 +695,10 @@ def cmd_verify(a):
             target = record[w["contract"]]
             got = cast("call", target, f"{w['getter']}()(address)")
             report(same_address(got, v["address"]), f"{w['contract']}.{w['getter']}() returns the {circuit} verifier")
+
+    if "keyPossession" in record and "markets" in record:
+        got = cast("call", record["markets"], "keyPossession()(address)")
+        report(same_address(got, record["keyPossession"]), "markets.keyPossession() is the recorded key proof registry")
 
     if "pool" in record:
         expected = (int(record["chainId"]) << 160) | int(record["pool"], 16)

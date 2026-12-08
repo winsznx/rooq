@@ -1,7 +1,7 @@
 import { TESTNET_STOCK_TOKENS, type VerifiedAsset } from "@rooq/config";
 import { ENV } from "@/lib/env";
-import { IS_ELYSIUM } from "@/lib/network";
-import { CRYPTO_PERPS, PRIVATE_MARKET_BY_KEY, PRIVATE_POOL_BY_KEY } from "./markets";
+import { CRYPTO_NETWORK } from "@/lib/network";
+import { CRYPTO_PERPS, PARTNER_PERPS, PRIVATE_MARKET_BY_KEY, PRIVATE_POOL_BY_KEY, STOCK_PERPS } from "./markets";
 import type { MarketView, PoolView, PrivateView } from "./types";
 
 /** One listed market: its private perps market, its private pool, and the identity every screen shows for it. */
@@ -16,16 +16,18 @@ export interface ListedMarket {
   readonly pool: PoolView | null;
 }
 
-/** Stock Tokens exist only on Robinhood Chain; local fixtures borrow their names. Elysium lists none. */
-const STOCK_TOKENS: readonly VerifiedAsset[] = IS_ELYSIUM ? [] : TESTNET_STOCK_TOKENS;
+/** Stock Tokens exist only on Robinhood Chain; local fixtures borrow their names. The other networks price stocks with perps instead (STOCK_PERPS). */
+const STOCK_TOKENS: readonly VerifiedAsset[] = CRYPTO_NETWORK ? [] : TESTNET_STOCK_TOKENS;
 
 function identity(key: string, label: string): Pick<ListedMarket, "symbol" | "name" | "logoUrl" | "assetClass" | "isTestFixture"> {
   const asset = STOCK_TOKENS.find((a) => a.symbol === key);
   const crypto = CRYPTO_PERPS[key];
-  const isTestFixture = ENV !== "testnet" && !IS_ELYSIUM;
-  const name = asset?.name ?? crypto?.name ?? label;
-  const logoUrl = asset?.logo?.url ?? crypto?.logoUrl ?? null;
-  return { symbol: asset?.symbol ?? (crypto ? key : label), name, logoUrl, assetClass: isTestFixture ? "test-fixture" : (asset?.assetClass ?? "crypto"), isTestFixture };
+  const stock = CRYPTO_NETWORK ? STOCK_PERPS[key] : undefined;
+  const partner = CRYPTO_NETWORK ? undefined : PARTNER_PERPS[key];
+  const isTestFixture = ENV !== "testnet" && !CRYPTO_NETWORK;
+  const name = asset?.name ?? crypto?.name ?? stock?.name ?? partner?.name ?? label;
+  const logoUrl = asset?.logo?.url ?? crypto?.logoUrl ?? stock?.logoUrl ?? partner?.logoUrl ?? null;
+  return { symbol: asset?.symbol ?? (crypto ? key : partner?.symbol ?? label), name, logoUrl, assetClass: isTestFixture ? "test-fixture" : (asset?.assetClass ?? (stock ? "stock" : "crypto")), isTestFixture };
 }
 
 /** Every key this build lists, perps or spot, in config order. */

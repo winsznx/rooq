@@ -6,7 +6,7 @@ import { useAccount, useSignMessage, useSwitchChain, useWalletClient } from "wag
 import { CHAIN_CONFIG } from "@/lib/env";
 import { Dialog } from "@/components/feedback/dialog";
 import { setHideValues } from "@/lib/preferences";
-import { accountMessage } from "@/lib/private/account";
+import { accountMessage, PREVIOUS_DERIVATION } from "@/lib/private/account";
 import { closeAccountSheet, usePrivate, wallet, WalletError } from "@/lib/private/client";
 import { createPasskey, passkeysAvailable, PasskeyUnsupported, assertPasskey as readPasskey } from "@/lib/private/passkey";
 import { styles } from "./kit";
@@ -66,6 +66,8 @@ function Sheet({ address }: { address: string | undefined }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [nonDeterministic, setNonDeterministic] = useState(false);
   const [showPasskey, setShowPasskey] = useState(false);
+  // Signs the deployment's previous sign-in message, so an account opened before it changed can move its balance.
+  const [previous, setPrevious] = useState(false);
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(label);
@@ -97,15 +99,15 @@ function Sheet({ address }: { address: string | undefined }) {
           throw new WalletError("ACCOUNT_NOT_AUTHORIZED", "Your wallet didn't share this account with Rooq. Pick it in your wallet and try again.");
         }
       }
-      const message = accountMessage(address!);
+      const message = previous && PREVIOUS_DERIVATION !== null ? accountMessage(address!, PREVIOUS_DERIVATION) : accountMessage(address!);
       const first = await signMessageAsync({ message });
       if (verified) {
-        await wallet.openSigned(address!, first);
+        await wallet.openSigned(address!, first, previous);
         return;
       }
       setBusy("Signing again to check this wallet");
       const second = await signMessageAsync({ message });
-      await wallet.openSignedTwice(address!, first, second);
+      await wallet.openSignedTwice(address!, first, second, previous);
     });
 
   const passkeyAccount = (create: boolean) =>
@@ -155,6 +157,16 @@ function Sheet({ address }: { address: string | undefined }) {
           )
         ) : null}
         {status === "sign" && !showFallback ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowPasskey(true)}>Use a passkey instead</button> : null}
+        {status === "sign" && !showFallback && PREVIOUS_DERIVATION !== null ? (
+          previous ? (
+            <>
+              <p className="notice" role="status">This opens the account you used before December 4, so you can move its balance. Send it privately to your current account, then sign in again normally.</p>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPrevious(false)}>Back to the normal sign-in</button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPrevious(true)}>Opened your account before December 4?</button>
+          )
+        ) : null}
         {error ? <p className="field-error" role="alert">{error}</p> : null}
       </div>
     </Dialog>
@@ -169,11 +181,11 @@ let rememberDismissed = false;
 
 /** Optional, after the account opens. Passkey where PRF works, otherwise a device key this browser can't export. */
 export function RememberCard() {
-  const { status, remembered } = usePrivate();
+  const { status, remembered, source } = usePrivate();
   const [hidden, setHidden] = useState(rememberDismissed);
   const [note, setNote] = useState<string | null>(null);
   const [supported, setSupported] = useState(() => passkeysAvailable());
-  if (status !== "unlocked" || remembered || hidden) return null;
+  if (status !== "unlocked" || remembered || hidden || source === "previous") return null;
   const withPasskey = async () => {
     try {
       const r = await createPasskey("Rooq device unlock", "remember");

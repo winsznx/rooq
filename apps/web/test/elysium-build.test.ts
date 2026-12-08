@@ -139,9 +139,10 @@ describe("Elysium market list", () => {
   });
 
   it("never gives an Elysium market a Stock Token identity, even under a stock ticker", async () => {
-    const list = await build({ NEXT_PUBLIC_ROOQ_ENV: "elysium-testnet", NEXT_PUBLIC_PRIVATE_MARKET_MAP: "TSLA:1", NEXT_PUBLIC_PRIVATE_POOL_MAP: "" }, () => import("../lib/private/market-list"));
-    const [tsla] = list.listedMarkets({ markets: [market(1n)], pools: [] });
-    expect([tsla?.name, tsla?.logoUrl, tsla?.assetClass]).toEqual(["TSLA", null, "crypto"]);
+    const list = await build({ NEXT_PUBLIC_ROOQ_ENV: "elysium-testnet", NEXT_PUBLIC_PRIVATE_MARKET_MAP: "TSLA:1,AMZN:2", NEXT_PUBLIC_PRIVATE_POOL_MAP: "" }, () => import("../lib/private/market-list"));
+    const listed = list.listedMarkets({ markets: [market(1n), market(2n)], pools: [] });
+    // TSLA is a listed stock perp. AMZN is a Stock Token on Robinhood Chain only, so here it borrows nothing from it.
+    expect(listed.map((m) => [m.name, m.logoUrl, m.assetClass])).toEqual([["Tesla", "/logos/tsla.png", "stock"], ["AMZN", null, "crypto"]]);
   });
 
   it("keeps the local defaults and spot for a build without an environment", async () => {

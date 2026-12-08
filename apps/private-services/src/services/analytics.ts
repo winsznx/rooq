@@ -2,14 +2,18 @@
  * Owner-only analytics (ADR-P01, D-06, PRIV-01). Indexes public protocol events into SQLite, reads our own EOAs' balances
  * and every service's /health, and counts cookieless pageviews. It holds no keys and decrypts nothing. The admin routes
  * answer only the web server, behind a bearer token, and return counts, public amounts and operator EOAs: never a list
- * of user addresses, and nothing a service decrypted.
+ * of user addresses. The one figure built from decrypted records is trading volume, which the risk workers total up.
  */
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { APP_URL, DOCS_URL } from "@rooq/config";
 import { getAddress, numberToHex, parseAbi, type Address, type Hex } from "viem";
-import { intEnv, PORTS, type Env } from "../lib/config";
+import { intEnv, PORTS, REPO_ROOT, type Env } from "../lib/config";
+import { competitionRoutes, parseCompetitionConfig } from "../lib/competition";
+import { CompetitionStore } from "../lib/competition-store";
 import { errorMessage } from "../lib/log";
 import { runService, type ServiceContext, type ServiceHandlers } from "../lib/service";
+import { takeVolumeToken } from "../lib/volume-source";
 import type { DeploymentFile } from "../lib/chain";
 import { takeAdminToken } from "../lib/analytics-auth";
 import { FEED_EVENTS, MARKETS_EVENTS, POOL_EVENTS, SPOT_EVENTS } from "../lib/analytics-events";
@@ -27,6 +31,7 @@ import { fetchEthUsd, TokenSlice, viemTokenLiveChain } from "../lib/analytics-to
 import { TokenStore } from "../lib/analytics-token-store";
 import { erc20Reader, TokenBook } from "../lib/analytics-tokens";
 import { beaconOrigins } from "../lib/analytics-traffic";
+import { VolumeBook, volumeNetworks } from "../lib/analytics-volume";
 import { VaultReader, viemVaultChain } from "../lib/analytics-vault";
 
 const ORACLE_ABI = parseAbi([
@@ -139,13 +144,23 @@ async function init(ctx: ServiceContext, env: Env): Promise<ServiceHandlers> {
     },
   });
 
+  const volume = new VolumeBook(volumeNetworks(env, chain.chain.name), takeVolumeToken(env, log), log);
   const admin = takeAdminToken(env);
   if (!admin.ok) {
     ctx.liveness.blocked = admin.reason;
     log.warn("admin_routes_disabled", { reason: admin.reason });
   }
   const origins = beaconOrigins(ctx.config.allowedOrigins, [APP_URL, DOCS_URL, ...(env.ANALYTICS_PV_ORIGINS ?? "").split(",")]);
-  const routes = [pageviewRoute(store, origins, () => ctx.bump("pageviews")), ...(admin.ok ? adminRoutes(reports, admin.token) : [])];
+  // The competition is optional and its entries live in their own file beside the analytics database.
+  const competition = parseCompetitionConfig(env.COMPETITION_CONFIG);
+  const competitionStore = competition ? new CompetitionStore(env.COMPETITION_DB_PATH ?? join(dirname(dbPath), "competition.db")) : null;
+  const routes = [
+    pageviewRoute(store, origins, () => ctx.bump("pageviews")),
+    ...(admin.ok ? adminRoutes(reports, volume, admin.token) : []),
+    ...(competition && competitionStore
+      ? competitionRoutes({ config: competition, store: competitionStore, log, circuitPath: `${env.CIRCUITS_DIR ?? `${REPO_ROOT}zk/circuits/target`}/trade_receipt.json` }, admin.ok ? admin.token : null)
+      : []),
+  ];
   ctx.liveness.details = { adminEnabled: admin.ok, operators: operators.operators.length, feeds: feeds.size, tokenSlice: token !== null };
 
   return {
@@ -166,6 +181,7 @@ async function init(ctx: ServiceContext, env: Env): Promise<ServiceHandlers> {
     },
     async shutdown() {
       store.close();
+      competitionStore?.close();
       token?.close();
     },
   };

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { DOC_PAGES, type IndexedDocPage } from "./manifest";
 import { parseChunks, parseDoc, type DocChunk, type DocHeading } from "./markdown";
-import { APP_URL, DOCS_URL, SUPPORT_EMAIL } from "./site";
+import { CONTENT_VALUES, DOCS_URL } from "./site";
 import { visibilityMarkdown } from "./visibility";
 
 export interface Doc extends IndexedDocPage {
@@ -14,14 +14,13 @@ export interface Doc extends IndexedDocPage {
 }
 
 const CONTENT_DIR = path.join(process.cwd(), "content");
-const VALUES: Readonly<Record<string, string>> = { app_url: APP_URL, docs_url: DOCS_URL, support_email: SUPPORT_EMAIL };
 const SLOT_TEXT: Readonly<Record<string, () => string>> = {
   lens: visibilityMarkdown,
   "contracts-table": () => "The address of every contract is in the table on this page.",
 };
 
 function load(page: IndexedDocPage): Doc {
-  const source = readFileSync(path.join(CONTENT_DIR, `${page.slug}.md`), "utf8").replace(/\{\{(\w+)\}\}/g, (match, key: string) => VALUES[key] ?? match);
+  const source = readFileSync(path.join(CONTENT_DIR, `${page.slug}.md`), "utf8").replace(/\{\{(\w+)\}\}/g, (match, key: string) => CONTENT_VALUES[key] ?? match);
   const markdown = source.replace(/```slot:([\w-]+)\n```/g, (_, name: string) => SLOT_TEXT[name]?.() ?? "");
   const { html, headings } = parseDoc(source);
   return { ...page, html, headings, markdown, chunks: parseChunks(markdown, page.title) };

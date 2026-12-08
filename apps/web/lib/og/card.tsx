@@ -2,28 +2,32 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import type { ReactNode } from "react";
-import { CRYPTO_PERPS, PRIVATE_MARKET_BY_KEY } from "@/lib/private/markets";
-import { IS_ELYSIUM } from "@/lib/network";
+import { CRYPTO_PERPS, PRIVATE_MARKET_BY_KEY, STOCK_PERPS } from "@/lib/private/markets";
+import { NETWORK_ID } from "@/lib/network";
 
 export const OG_SIZE = { width: 1200, height: 630 } as const;
 export const OG_CONTENT_TYPE = "image/png";
 
-/** Stock Token names for market cards. Crypto names come from CRYPTO_PERPS. */
-const STOCK_NAMES: Readonly<Record<string, string>> = { TSLA: "Tesla", AMZN: "Amazon", PLTR: "Palantir", NFLX: "Netflix", AMD: "AMD" };
+/** Stock Token names CRYPTO_PERPS and STOCK_PERPS don't have. */
+const STOCK_NAMES: Readonly<Record<string, string>> = { AMZN: "Amazon", PLTR: "Palantir", AMD: "AMD" };
 
 const INK = "#f6f8f8";
 const MUTED = "rgba(246, 248, 248, 0.68)";
 const COPPER = "#f2b27e";
 const MINT = "#7fe0b0";
+const BNB_GOLD = "#f0b90b";
 const GROUND = "#0c0f10";
 
 /**
- * The look follows the build: Robinhood Chain cards glow copper, Elysium cards add a Hyperliquid mint glow and badge,
- * so a link shows which network it opens before anyone clicks it.
+ * The look follows the build: Robinhood Chain cards glow copper, Elysium cards add a Hyperliquid mint glow, BNB Chain cards
+ * a BNB gold glow, each with its badge, so a link shows which network it opens before anyone clicks it.
  */
-const NETWORK = IS_ELYSIUM
-  ? { label: "Elysium testnet", dot: MINT, glow: "radial-gradient(circle at 82% 18%, rgba(127, 224, 176, 0.34), rgba(12, 15, 16, 0) 46%), radial-gradient(circle at 18% 105%, rgba(201, 106, 46, 0.55), rgba(12, 15, 16, 0) 55%)" }
-  : { label: "Robinhood Chain testnet", dot: COPPER, glow: "radial-gradient(circle at 78% 22%, rgba(201, 106, 46, 0.62), rgba(12, 15, 16, 0) 52%), radial-gradient(circle at 10% 110%, rgba(122, 58, 20, 0.5), rgba(12, 15, 16, 0) 50%)" };
+const THEMES: Readonly<Record<typeof NETWORK_ID, { readonly label: string; readonly dot: string; readonly glow: string }>> = {
+  robinhood: { label: "Robinhood Chain testnet", dot: COPPER, glow: "radial-gradient(circle at 78% 22%, rgba(201, 106, 46, 0.62), rgba(12, 15, 16, 0) 52%), radial-gradient(circle at 10% 110%, rgba(122, 58, 20, 0.5), rgba(12, 15, 16, 0) 50%)" },
+  elysium: { label: "Elysium testnet", dot: MINT, glow: "radial-gradient(circle at 82% 18%, rgba(127, 224, 176, 0.34), rgba(12, 15, 16, 0) 46%), radial-gradient(circle at 18% 105%, rgba(201, 106, 46, 0.55), rgba(12, 15, 16, 0) 55%)" },
+  bnb: { label: "BNB Chain testnet", dot: BNB_GOLD, glow: "radial-gradient(circle at 82% 18%, rgba(240, 185, 11, 0.32), rgba(12, 15, 16, 0) 46%), radial-gradient(circle at 18% 105%, rgba(201, 106, 46, 0.5), rgba(12, 15, 16, 0) 55%)" },
+};
+const NETWORK = THEMES[NETWORK_ID];
 
 export interface MarketTile {
   readonly key: string;
@@ -34,7 +38,7 @@ export interface MarketTile {
 export function buildMarkets(): MarketTile[] {
   return [...PRIVATE_MARKET_BY_KEY.entries()]
     .sort((a, b) => Number(a[1] - b[1]))
-    .map(([key]) => ({ key, name: CRYPTO_PERPS[key]?.name ?? STOCK_NAMES[key] ?? key }));
+    .map(([key]) => ({ key, name: CRYPTO_PERPS[key]?.name ?? STOCK_PERPS[key]?.name ?? STOCK_NAMES[key] ?? key }));
 }
 
 async function dataUri(path: string, type: string): Promise<string> {

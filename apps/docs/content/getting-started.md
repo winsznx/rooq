@@ -1,6 +1,6 @@
 ## What you need
 
-You need a browser wallet, some test ETH for gas, and test tokens to trade. The steps below are for Robinhood Chain testnet, chain ID 46630. On Elysium the account and shielding steps are the same, but gas and test funds come from elsewhere: see [Rooq on Elysium](/elysium#getting-started-on-elysium).
+You need a browser wallet, some test ETH for gas, and test tokens to trade. The steps below are for Robinhood Chain testnet, chain ID 46630. On Elysium and BNB Chain the account and shielding steps are the same, but gas and test funds come from elsewhere: see [Rooq on Elysium](/elysium#getting-started-on-elysium) and [Rooq on BNB Chain](/bnb#getting-started-on-bnb-chain).
 
 ## 1. Connect your wallet
 

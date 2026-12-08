@@ -1,7 +1,7 @@
 /**
  * Contract between the analytics service (apps/private-services) and the owner-only admin area (apps/web/app/admin).
- * Everything here is public chain data or aggregate counts. Nothing decrypted by a service, no per-user trade data,
- * and no browsable list of user addresses (ADR-P01, D-06).
+ * Everything here is public chain data or aggregate counts, with no per-user trade data and no browsable list of user
+ * addresses (ADR-P01, D-06). AdminVolume is the one part built from records a service decrypted: totals per market and hour.
  */
 
 export const ADMIN_RANGES = ["24h", "7d", "30d", "all"] as const;
@@ -202,6 +202,7 @@ export const PV_ROUTES: Record<PvSite, readonly string[]> = {
     "/app/liquidity",
     "/app/funds",
     "/app/activity",
+    "/app/competition",
     "/app/makers",
     "/app/markets",
     "/app/markets/[market]",
@@ -357,5 +358,56 @@ export interface AdminToken {
   indexer: AdminIndexerState;
 }
 
-export const ADMIN_SLICES = ["overview", "actions", "flows", "wallets", "operators", "services", "markets", "traffic", "money", "vault", "fees", "people", "kinds", "token"] as const;
+export interface AdminVolumeTotals {
+  allTimeUsd: number;
+  inRangeUsd: number;
+  last24hUsd: number;
+  lastHourUsd: number;
+}
+
+/**
+ * Trading volume on one network. Null totals mean it can't be read right now, which is never the same as no trades.
+ * `indexing` totals are partial: `pending` records and block times are still to come.
+ */
+export interface AdminVolumeNetwork {
+  network: string;
+  state: "ok" | "indexing" | "unavailable";
+  totals: AdminVolumeTotals | null;
+  trades: number;
+  pending: number;
+  /** Trades missing for good (no held key opens their records), and trades nothing public could price. */
+  unreadable: number;
+  unpriced: number;
+}
+
+export interface AdminVolumeMarket {
+  network: string;
+  venue: "perps" | "spot";
+  id: number;
+  label: string;
+  allTimeUsd: number;
+  inRangeUsd: number;
+  last24hUsd: number;
+  /** All time. An open and a close are two trades. */
+  trades: number;
+}
+
+/**
+ * Trading volume in dollars across every network, each fill counted once. Owner only: in a market with few trades these
+ * totals are one person's position size, so nothing here may feed a public page.
+ */
+export interface AdminVolume {
+  range: AdminRange;
+  /** False while any network is unavailable or still indexing, so `totals` leaves something out. */
+  complete: boolean;
+  totals: AdminVolumeTotals;
+  split: { perpsUsd: number; spotUsd: number };
+  /** The last 7 days by hour, and every day since the first trade. */
+  hourly: { perps: SeriesPoint[]; spot: SeriesPoint[] };
+  daily: { perps: SeriesPoint[]; spot: SeriesPoint[] };
+  networks: AdminVolumeNetwork[];
+  markets: AdminVolumeMarket[];
+}
+
+export const ADMIN_SLICES = ["overview", "actions", "flows", "wallets", "operators", "services", "markets", "traffic", "money", "vault", "fees", "people", "kinds", "token", "volume"] as const;
 export type AdminSliceName = (typeof ADMIN_SLICES)[number];

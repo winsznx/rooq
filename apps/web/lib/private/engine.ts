@@ -1,16 +1,18 @@
 import {
   ACTOR_MAKER, ACTOR_TAKER, addressOf, CLOSE_TAKER, closeWitness, exitRequestWitness, lockCommitment, lockWitness, lpBandTerms, lpSetWitness, makerTerms, MAX_INTENT_LIFETIME, MAX_MAKER_LIFETIME, noteInner, outputRho, randomField,
-  redeemWitness, releaseWitness, ROLE_MAKER, spendWitness, swapTerms, takerTerms, toHex32, updateWitness, zeroRelayFee, type InputMap, type LockTerms, type Proof, type PrivateAddress,
+  redeemWitness, releaseWitness, ROLE_MAKER, spendWitness, swapTerms, takerTerms, toHex32, tradeReceipt, tradeReceiptWitness, competitionStatement, updateWitness, zeroRelayFee, type Disclosure, type InputMap, type LockTerms, type Proof,
+  type PrivateAddress, type TradeReceipt,
 } from "@rooq/private-sdk";
 import type { Hex } from "viem";
 import { CHAIN_MISMATCH, ChainState, RelayRefused, ServiceDown } from "./chain-state";
 import { DEPLOYMENT_MISMATCH, NOT_DEPLOYED } from "./deployment-pin";
 import { DepositReservations, reserveUnused, type DepositReservation, type ReceiptStatus } from "./deposit-reservations";
+import { PRIVATE_CHAIN_ID } from "./config";
 import { Named } from "./named";
 import { decodeAddress } from "./address";
 import { prove, ProofFailed, type WalletCircuit } from "./prover";
 import { buildView, DEPOSIT_GAP, largestPair, Scanner, selectNotes, type Decoded, type HeldNote, type HeldPosition } from "./scanner";
-import type { Intent, OpIcon, PrivateOp, PrivateView, StartOp } from "./types";
+import type { Intent, OpIcon, PrivateOp, PrivateView, ReceiptCompetition, StartOp } from "./types";
 import type { OperationKind, OperationStage, OperationStep } from "@/lib/operations";
 
 /** A failure with a name the page can show. Anything else is a bug and also surfaces as a named INTERNAL failure. */
@@ -634,6 +636,34 @@ export class Engine {
       keys, deployment: dep.id, tree: this.chain.tree, asset: BigInt(asset), inputs: note, amount, terms, expiry, coordinator, riskKeys, payout: addressOf(this.scanner.address(payoutIndex)), view: this.scanner.main.pk, asOf,
       relayFee: zeroRelayFee(addressOf(keys)),
     });
+  }
+
+  /**
+   * A zero-knowledge receipt for one of this account's ended positions (taker side): proves the result and shows only the
+   * fields in `disclosure`. Nothing is sent anywhere; the caller saves or submits the file.
+   */
+  async tradeReceipt(positionId: string, disclosure: Disclosure, competition: ReceiptCompetition | null): Promise<TradeReceipt> {
+    const statement = competition ? competitionStatement(competition.id, competition.handle) : 0n;
+    const minLeaf = competition?.minLeaf ?? 0;
+    const dep = this.chain.deployment;
+    if (!dep) throw new Named("NOT_READY", "Rooq isn't connected to its deployment yet. Try again in a moment.");
+    const d = (this.decoded ??= this.scanner.decode(this.chain));
+    const held = d.positions.find((p) => p.id === positionId);
+    if (!held) throw new Named("NO_POSITION", "That position isn't in this account.", false);
+    if (held.side !== "taker") throw new Named("TAKER_ONLY", "Trade receipts cover positions you took. Maker receipts come later.", false);
+    const last = held.versions.at(-1)!;
+    const payout = d.allNotesByRho.get(outputRho(last.nullifier, 0n, 0));
+    if (!payout) throw new Named("NOT_ENDED", "This position hasn't closed yet, or its payout isn't in the tree yet. Try again after the close settles.");
+    if (this.chain.tree.leaf(payout.leafIndex) === undefined) throw new Named("NOT_SETTLED", "The close is still being added to the tree. Try again in a minute.");
+    if (last.leafIndex < minLeaf) throw new Named("BEFORE_ROUND", "This trade was last changed before the round started, so it doesn't count. Trades opened after the start do.", false);
+    const w = tradeReceiptWitness({
+      deployment: dep.id, tree: this.chain.tree, disclosure, statement, minLeaf,
+      position: { pair: last.pair, pairLeafIndex: last.leafIndex, sk: held.keys.sk, payout: { value: payout.value, blind: payout.blind, leafIndex: payout.leafIndex } },
+    });
+    const t0 = performance.now();
+    const proof = await prove("trade_receipt", w.inputs);
+    console.info(`rooq: trade_receipt proved in ${Math.round(performance.now() - t0)} ms`);
+    return tradeReceipt(PRIVATE_CHAIN_ID, dep.id, proof.proof, proof.publicInputs);
   }
 
   private async proveTo(id: string, action: string, circuit: WalletCircuit, inputs: InputMap, publicInputs: unknown, index: number): Promise<Part> {

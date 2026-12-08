@@ -100,6 +100,8 @@ export const T_OI = 14n;
 export const T_CLAIM = 18n;
 export const T_POOL = 19n;
 export const T_LP = 20n;
+/** Trade receipts: the per-position receipt nullifier and presenter statements. */
+export const T_RECEIPT = 21n;
 /** Wallet-only: derivations from the backup seed. Never appears in a circuit. */
 export const T_SEED = 17n;
 

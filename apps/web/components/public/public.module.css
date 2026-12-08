@@ -30,6 +30,8 @@
 .footerGrid h2 { margin: 0 0 6px; font-size: 14px; font-weight: 400; color: var(--rq-ink-tertiary); }
 .footerGrid a { font-size: 14px; color: var(--rq-ink); text-decoration: none; }
 .footerGrid a:hover { color: var(--rq-ink-secondary); }
+.footerButton { justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--rq-ink); text-align: left; cursor: pointer; }
+.footerButton:hover { color: var(--rq-ink-secondary); }
 .ghost { padding: 0 var(--rq-page-gutter); user-select: none; }
 .ghost .ghostMark { display: block; width: 100%; opacity: 0.08; }
 @media (min-width: 900px) {

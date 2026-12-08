@@ -25,6 +25,28 @@ export function errorMessage(error: unknown): string {
   return scrubMessage(error instanceof Error ? error.message.split("\n")[0] ?? error.name : String(error));
 }
 
+/**
+ * For a failed RPC call: the node's own words, its JSON-RPC code and the method that failed. viem keeps these on the error
+ * and its causes, not on the first line of the message, so a log with only errorMessage() can't say what the node refused.
+ */
+export function rpcErrorFields(error: unknown): { details: string | null; code: number | null; method: string | null } {
+  let details: string | null = null;
+  let code: number | null = null;
+  let method: string | null = null;
+  let current: unknown = error;
+  for (let depth = 0; current && depth < 6; depth++) {
+    const e = current as { details?: unknown; code?: unknown; body?: unknown; metaMessages?: unknown; cause?: unknown };
+    if (details === null && typeof e.details === "string") details = scrubMessage(e.details);
+    if (code === null && typeof e.code === "number") code = e.code;
+    const body = e.body as { method?: unknown } | undefined;
+    if (method === null && body && typeof body.method === "string") method = body.method;
+    // An RPC error keeps the request only as printed text ("Request body: {...}") in its meta messages.
+    if (method === null && Array.isArray(e.metaMessages)) method = /"method":"([A-Za-z0-9_]+)"/.exec(e.metaMessages.join(" "))?.[1] ?? null;
+    current = e.cause;
+  }
+  return { details, code, method };
+}
+
 export function createLogger(service: string): Logger {
   const write = (level: string, event: string, fields: Record<string, unknown>): string =>
     JSON.stringify({ t: new Date().toISOString(), service, level, event, ...clean(fields) }, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v));
