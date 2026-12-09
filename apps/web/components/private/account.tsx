@@ -76,7 +76,7 @@ function Sheet({ address }: { address: string | undefined }) {
       await fn();
       if (!verified) setHideValues(true);
     } catch (err) {
-      const rejected = err instanceof Error && (err.name === "UserRejectedRequestError" || /rejected|denied/i.test(err.message));
+      const rejected = isRejection(err);
       if (!rejected) console.warn("rooq: account step failed", err);
       setError(rejected ? "You declined in your wallet. Nothing changed." : err instanceof WalletError ? err.message : `Your wallet couldn't complete this: ${walletDetail(err)}. Nothing changed.`);
       if (err instanceof WalletError && err.reason === "NON_DETERMINISTIC") setNonDeterministic(true);
@@ -89,12 +89,18 @@ function Sheet({ address }: { address: string | undefined }) {
     run("Waiting for your wallet", async () => {
       if (chainId !== CHAIN_CONFIG.chainId) {
         setBusy(`Switching your wallet to ${CHAIN_CONFIG.name}`);
-        await switchChainAsync({ chainId: CHAIN_CONFIG.chainId });
+        await switchChainAsync({ chainId: CHAIN_CONFIG.chainId }).catch((err: unknown) => {
+          if (isRejection(err)) throw err;
+          throw new WalletError("SWITCH_FAILED", `Your wallet couldn't switch to ${CHAIN_CONFIG.name} (${walletDetail(err)}). Switch to chain ${CHAIN_CONFIG.chainId} in your wallet, then sign again.`);
+        });
         setBusy("Waiting for your wallet");
       }
       // A remembered connection can outlive the wallet's permission for this site. Asking again is instant when it still holds.
       if (walletClient) {
-        const granted = await walletClient.requestAddresses();
+        const granted = await walletClient.requestAddresses().catch((err: unknown) => {
+          if (isRejection(err)) throw err;
+          throw new WalletError("ACCOUNTS_FAILED", `Your wallet couldn't confirm which account to use (${walletDetail(err)}). Disconnect, connect again, then sign.`);
+        });
         if (!granted.some((a) => a.toLowerCase() === address?.toLowerCase())) {
           throw new WalletError("ACCOUNT_NOT_AUTHORIZED", "Your wallet didn't share this account with Rooq. Pick it in your wallet and try again.");
         }
@@ -227,6 +233,10 @@ export function AccountSettings() {
 }
 
 /** The wallet's own short reason, so a failure says what actually went wrong. */
+function isRejection(err: unknown): boolean {
+  return err instanceof Error && (err.name === "UserRejectedRequestError" || /rejected|denied/i.test(err.message));
+}
+
 function walletDetail(err: unknown): string {
   if (err instanceof Error) {
     const short = "shortMessage" in err && typeof err.shortMessage === "string" ? err.shortMessage : err.message;
