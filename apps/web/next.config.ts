@@ -44,6 +44,10 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [],
   },
+  // Posts and cards link the short form, so it has to keep working.
+  async redirects() {
+    return [{ source: "/competition", destination: "/app/competition", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/((?!app(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: csp }] },
@@ -53,10 +57,12 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          // Threaded proving needs SharedArrayBuffer. `credentialless` keeps no-cors images working without CORP headers,
-          // and the app only ships injected wallets, which `same-origin` does not affect (a popup-based wallet would need rework).
+          // Threaded proving needs SharedArrayBuffer. Safari and every iOS wallet browser isolate only with `require-corp`
+          // (they ignore `credentialless`), so phones proved on one thread. Every image, font and script is same-origin
+          // (see the CSP) and the API and RPC are read with CORS, so nothing loaded here needs a CORP header. The app only
+          // ships injected wallets, which `same-origin` does not affect (a popup-based wallet would need rework).
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-          { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },
+          { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
         ],
       },
     ];

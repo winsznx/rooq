@@ -353,7 +353,7 @@ export class Engine {
       this.update(id, { stage: "failed", reason: error.reason, canRetry: true, canCancel: false, message: error.reason === "PROOF_TIMEOUT" ? error.message : `The proof refused these inputs: ${error.message.replace(/^.*?:/, "").trim().slice(0, 160)}` });
     } else {
       console.error("rooq: operation failed", error);
-      this.update(id, { stage: "failed", reason: "INTERNAL", canRetry: true, canCancel: false, message: "Rooq hit an unexpected error preparing this. Nothing was sent." });
+      this.update(id, { stage: "failed", reason: "INTERNAL", canRetry: true, canCancel: false, message: `Rooq hit an unexpected error preparing this. Nothing was sent. (${errorDetail(error)})` });
     }
   }
 
@@ -895,3 +895,8 @@ function bytesToHex(b: Uint8Array): Hex {
   return s as Hex;
 }
 
+/** A short, non-secret description of an unexpected error, so a tester's screenshot names what actually broke. */
+function errorDetail(error: unknown): string {
+  if (error instanceof Error) return `${error.name}: ${error.message}`.split("\n")[0]!.slice(0, 160);
+  return typeof error === "string" ? error.slice(0, 160) : "unknown error";
+}
