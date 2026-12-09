@@ -24,7 +24,7 @@ export function MarketSwitcher({ open, onOpenChange }: { open: boolean; onOpenCh
     <Dialog open={open} onOpenChange={onOpenChange} title="Find a market" width={560}>
       <label className="input-wrap" style={{ marginBottom: 12 }}>
         <Search size={18} />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Symbol or name" aria-label="Search markets" style={{ fontFamily: "var(--rq-font-ui-stack)", fontSize: 15 }} />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Symbol or name" aria-label="Search markets" style={{ fontFamily: "var(--rq-font-ui-stack)", fontSize: 16 }} />
       </label>
       <ul className="switcher-list" role="list">
         {results.map((m) => (
