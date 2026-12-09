@@ -44,6 +44,10 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [],
   },
+  // Posts and cards link the short form, so it has to keep working.
+  async redirects() {
+    return [{ source: "/competition", destination: "/app/competition", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/((?!app(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: csp }] },
