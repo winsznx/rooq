@@ -169,7 +169,10 @@ async function fetchJson<T>(service: "read" | "relayer", url: string, init?: Req
   return (await res.json()) as T;
 }
 
-const readJson = <T>(path: string): Promise<T> => fetchJson<T>("read", `${PRIVATE_READ_URL}${path}`);
+const readJson = <T>(path: string, timeoutMs?: number): Promise<T> => fetchJson<T>("read", `${PRIVATE_READ_URL}${path}`, undefined, timeoutMs);
+
+/** The first snapshot carries every log since deployment, so a phone on a slow connection needs far longer than a routine poll. */
+const FIRST_SNAPSHOT_TIMEOUT_MS = 30_000;
 
 /** A zero pin can't check what the read API names, so no service is asked anything until the pin is filled. */
 function assertDeployed(): void {
@@ -270,7 +273,7 @@ export class ChainState {
   private async loadPublic(): Promise<boolean> {
     let p: PublicSnapshot;
     try {
-      p = await readJson<PublicSnapshot>(`/v1/public?from=${this.logsFrom ?? 0n}&pricesSince=${this.pricesSince}`);
+      p = await readJson<PublicSnapshot>(`/v1/public?from=${this.logsFrom ?? 0n}&pricesSince=${this.pricesSince}`, this.logsFrom === null ? FIRST_SNAPSHOT_TIMEOUT_MS : undefined);
     } catch (error) {
       if (!(error instanceof ServiceDown)) throw error;
       this.publicLoaded = false;
