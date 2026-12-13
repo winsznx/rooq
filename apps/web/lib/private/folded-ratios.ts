@@ -54,6 +54,19 @@ export class FoldedRatios {
     this.stamps.set(m.id, m.stamp);
   }
 
+  /** Copies of what has been read, for storing between visits. */
+  exportState(): { ratios: Map<string, bigint>; next: Map<bigint, bigint>; stamps: Map<bigint, string> } {
+    return { ratios: new Map(this.ratios), next: new Map(this.next), stamps: new Map(this.stamps) };
+  }
+
+  /** Restores stored ratios. A market's stamp makes it read again as soon as its funding has moved on since. */
+  importState(state: { ratios: ReadonlyMap<string, bigint>; next: ReadonlyMap<bigint, bigint>; stamps: ReadonlyMap<bigint, string> }): void {
+    this.clear();
+    for (const [k, v] of state.ratios) if (typeof k === "string" && typeof v === "bigint") this.ratios.set(k, v);
+    for (const [k, v] of state.next) if (typeof k === "bigint" && typeof v === "bigint") this.next.set(k, v);
+    for (const [k, v] of state.stamps) if (typeof k === "bigint" && typeof v === "string") this.stamps.set(k, v);
+  }
+
   get(delta: Hex): bigint | null {
     return this.ratios.get(delta.toLowerCase()) ?? null;
   }

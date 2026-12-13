@@ -5,6 +5,7 @@ import { DEPLOYMENT_MISMATCH, deploymentMismatch, NOT_DEPLOYED } from "./deploym
 import { FoldedRatios, type FoldedReader } from "./folded-ratios";
 import { checkRows, highestPending, rootOnChain } from "./anchor";
 import { pageEach, type PageReader } from "./paging";
+import { CHAIN_CACHE_SCHEMA, cacheKey, dropSnapshot, loadSnapshot, progressMark, saveSnapshot, type ChainSnapshot } from "./chain-cache";
 import { MARKETS_ABI } from "./chain-state-abi";
 import { FIXTURE_DISPLAY, keyForMarket } from "./markets";
 import type { CreateInfo, MarketView, PoolView, PricePoint, TokenInfo } from "./types";
@@ -189,6 +190,9 @@ function assertDeployed(): void {
 const PAGE_LIMIT = 64;
 const PAGE_TIMEOUT_MS = 20_000;
 
+/** How often the chain data on this device is rewritten at most, while it keeps moving. */
+const SAVE_EVERY_MS = 15_000;
+
 /** Funding epochs per request. Asked for compact (about 150 bytes each, no ciphertext), so 256 is about 40 KB. */
 const FUNDING_PAGE = 256;
 /** Markets read at once, so a first load doesn't ask a slow connection for every market's history in parallel. */
@@ -275,6 +279,13 @@ export class ChainState {
   private createLoadedAt = 0;
   /** What anchor() has already tied to the chain. */
   private anchoredRoot: Hex | null = null;
+  /** The stored data is read once, right after the deployment is confirmed and before anything is downloaded. */
+  private restoreTried = false;
+  /** Tree layers from storage, rebuilt into the tree when the first account sync needs it. */
+  private pendingLayers: readonly (readonly bigint[])[] | null = null;
+  private savedMark = "";
+  private savedAt = 0;
+  private saving: Promise<void> | null = null;
   private recordsChecked = 0;
   private depositsChecked = 0;
   private queueSeen = 0;
@@ -319,6 +330,9 @@ export class ChainState {
   }
 
   private reset(): void {
+    if (this.deployment) void dropSnapshot(this.cacheKeyNow());
+    this.pendingLayers = null;
+    this.savedMark = "";
     this.records = [];
     this.deposits = [];
     this.treeState = null;
@@ -399,6 +413,66 @@ export class ChainState {
       feeTo: { auth: BigInt(d.feeTo.auth), pk: point(d.feeTo.pk) }, exitBond: BigInt(d.exitBond), startBlock: BigInt(d.startBlock),
     };
     await this.loadTokens([d.asset, ...d.spotTokens]);
+    if (!this.restoreTried) {
+      this.restoreTried = true;
+      await this.restore();
+    }
+  }
+
+  private cacheKeyNow(): string {
+    return cacheKey(PRIVATE_CHAIN_ID, this.deployment!.id, PRIVATE_RECORD_VERSION);
+  }
+
+  /**
+   * Picks up where an earlier visit stopped. Nothing restored is trusted yet: the anchor check that follows every sync
+   * re-checks the tree root on chain and every record and deposit against its leaf, the same as for a fresh download.
+   */
+  private async restore(): Promise<void> {
+    if (this.records.length > 0 || this.logsFrom !== null || this.funding.size > 0) return;
+    const s = await loadSnapshot(this.cacheKeyNow());
+    if (!s) return;
+    this.records = [...s.records];
+    this.recordsFrom = s.recordsFrom;
+    this.deposits = [...s.deposits];
+    this.depositsFrom = s.depositsFrom;
+    this.pendingLayers = s.treeLayers;
+    this.logsFrom = s.logsFrom;
+    this.spent = new Map(s.spent);
+    this.exits = new Map(s.exits);
+    this.ends = new Map(s.ends);
+    this.unshields = [...s.unshields];
+    this.funding = new Map([...s.funding].map(([market, epochs]) => [market, [...epochs]]));
+    this.folded.importState(s.folded);
+    this.reorgsSeen = s.reorgs;
+    this.anchoredRoot = null;
+    this.recordsChecked = 0;
+    this.depositsChecked = 0;
+    this.savedMark = this.progress();
+  }
+
+  private progress(): string {
+    let epochs = 0;
+    for (const e of this.funding.values()) epochs += e.length;
+    return progressMark([this.recordsFrom, this.depositsFrom, this.treeState?.size ?? this.pendingLayers?.[0]?.length ?? null, this.logsFrom, epochs, this.folded.exportState().ratios.size]);
+  }
+
+  /** Stores the data after a sync that passed its checks, at most every SAVE_EVERY_MS and only when it has moved on. */
+  private persist(): void {
+    if (!this.deployment || this.saving) return;
+    const mark = this.progress();
+    if (mark === this.savedMark || Date.now() - this.savedAt < SAVE_EVERY_MS) return;
+    const snapshot: ChainSnapshot = {
+      schema: CHAIN_CACHE_SCHEMA, key: this.cacheKeyNow(), reorgs: this.reorgsSeen,
+      records: this.records, recordsFrom: this.recordsFrom, deposits: this.deposits, depositsFrom: this.depositsFrom,
+      treeLayers: this.treeState ? this.treeState.exportLayers() : this.pendingLayers,
+      logsFrom: this.logsFrom, spent: this.spent, exits: this.exits, ends: this.ends, unshields: this.unshields, funding: this.funding,
+      folded: this.folded.exportState(),
+    };
+    this.saving = saveSnapshot(snapshot).finally(() => {
+      this.saving = null;
+      this.savedMark = mark;
+      this.savedAt = Date.now();
+    });
   }
 
   /** Operator keys rotate on chain, so every proof reads them here and nothing keeps a copy (D-24). */
@@ -650,7 +724,16 @@ export class ChainState {
   private async syncTree(): Promise<void> {
     if (!this.treeState) {
       const { MerkleTree } = await import("@rooq/private-sdk");
-      this.treeState = new MerkleTree();
+      let tree: MerkleTree | null = null;
+      if (this.pendingLayers) {
+        try {
+          tree = MerkleTree.fromLayers(this.pendingLayers);
+        } catch (error) {
+          console.warn("rooq: stored note tree unusable, rebuilding it", error);
+        }
+        this.pendingLayers = null;
+      }
+      this.treeState = tree ?? new MerkleTree();
     }
     for (;;) {
       const page = await readJson<{ leaves: Hex[]; processed: number; root: Hex }>(`/v1/tree/leaves?from=${this.tree.size}&limit=512`);
@@ -692,6 +775,7 @@ export class ChainState {
   /** What anyone can see with no account: market prices, pools and the current head. Pages no private data. */
   async syncPublic(): Promise<void> {
     assertDeployed();
+    if (!this.restoreTried) await this.loadDeployment();
     const [s, fromApi] = await Promise.all([readJson<{ syncedBlock: string | null; processed: number; queueLength: number; root: Hex }>("/v1/sync"), this.loadPublic()]);
     this.syncedBlock = s.syncedBlock === null ? null : BigInt(s.syncedBlock);
     this.queueLength = s.queueLength;
@@ -707,10 +791,12 @@ export class ChainState {
       }
     }
     await Promise.all([this.loadMarkets(), this.loadRelayerStatus()]);
+    this.persist();
   }
 
   async sync(): Promise<void> {
     assertDeployed();
+    if (!this.restoreTried) await this.loadDeployment();
     const s = await readJson<{ syncedBlock: string | null; head: string; processed: number; queueLength: number; root: Hex; reorgs: number }>("/v1/sync");
     if (this.reorgsSeen !== null && s.reorgs !== this.reorgsSeen) this.reset();
     this.reorgsSeen = s.reorgs;
@@ -739,6 +825,7 @@ export class ChainState {
       throw new ServiceDown(RPC_SOURCE, error instanceof Error ? error.message : "log read failed");
     }
     await Promise.all([this.loadMarkets(), this.loadRelayerStatus()]);
+    this.persist();
   }
 
   /**
