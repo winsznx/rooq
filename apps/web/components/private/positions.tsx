@@ -32,7 +32,12 @@ export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => voi
   if (!view) return null;
   const m = marketOf(view, p);
   const token = tokenOf(view, p.asset);
-  const pnlValue = m?.mark ? pnl(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, m.mark, m.scale) : null;
+  const ended = p.status !== "open";
+  // An ended position is valued at its close, never at today's mark: what came back minus the margin, fees and funding included.
+  const closeMark = ended ? (p.outcome?.mark ?? null) : null;
+  const pnlValue = ended
+    ? p.outcome?.payout != null ? p.outcome.payout - myMargin(p) : closeMark !== null && m ? pnl(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, closeMark, m.scale) : null
+    : m?.mark ? pnl(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, m.mark, m.scale) : null;
   const acc = m ? fundingAccrued(p.isShort, p.size, p.fundingIndex, m.fundingIndex, m.scale) : 0n;
   const fundingCost = p.side === "taker" ? acc : -acc;
   const liq = m && p.status === "open" ? liquidationPrice(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, myMargin(p), m.mmrWad, m.scale) : null;
@@ -51,9 +56,9 @@ export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => voi
       <div className={styles.posGrid}>
         <Stat label="Size"><PV>{qty(p.size)}</PV></Stat>
         <Stat label="Entry">{<PV>{px(p.entry)}</PV>}</Stat>
-        <Stat label="Mark">{m?.mark ? px(m.mark) : "Stale"}</Stat>
+        {ended ? <Stat label="Closed at">{closeMark !== null ? <PV>{px(closeMark)}</PV> : "Unavailable"}</Stat> : <Stat label="Mark">{m?.mark ? px(m.mark) : "Stale"}</Stat>}
         <Stat label="Your margin"><PV>{amountText(view, p.asset, myMargin(p), 2)}</PV></Stat>
-        <Stat label="PnL"><PV>{pnlValue === null ? "Unavailable" : `${pnlValue > 0n ? "+" : ""}${formatFixed(pnlValue, token.decimals, 2)} ${token.symbol}`}</PV></Stat>
+        <Stat label={ended ? "Result" : "PnL"}><PV>{pnlValue === null ? "Unavailable" : `${pnlValue > 0n ? "+" : ""}${formatFixed(pnlValue, token.decimals, 2)} ${token.symbol}`}</PV></Stat>
         {liq !== null ? <Stat label="Liquidation, est."><PV>{liq.toFixed(2)}</PV></Stat> : null}
       </div>
       {p.status === "open" && fundingCost !== 0n ? <p className={styles.note}><PV>{`${fundingCost > 0n ? "Owed" : "Earned"}: ${formatFixed(fundingCost < 0n ? -fundingCost : fundingCost, token.decimals, 4)} ${token.symbol}`}</PV> funding since the last settlement.</p> : null}
