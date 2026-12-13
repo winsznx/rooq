@@ -23,9 +23,11 @@ interface Snapshot {
   /** Set when the private services can't be reached and there's no market data yet. */
   readonly offline: string | null;
   readonly sheetOpen: boolean;
+  /** First-read progress of an open account, null once it has loaded. */
+  readonly progress: { readonly loaded: number; readonly total: number } | null;
 }
 
-const INITIAL: Snapshot = { status: "checking", view: null, ops: [], remembered: null, source: null, verified: false, offline: null, sheetOpen: false };
+const INITIAL: Snapshot = { status: "checking", view: null, ops: [], remembered: null, source: null, verified: false, offline: null, sheetOpen: false, progress: null };
 let snapshot: Snapshot = INITIAL;
 const listeners = new Set<() => void>();
 let worker: Worker | null = null;
@@ -47,7 +49,8 @@ function getWorker(): Worker {
         publish({ status: data.status, remembered: data.remembered, source: data.source, verified: data.verified, ...(data.status === "unlocked" ? {} : { ops: [] }) });
         if (data.status === "unlocked") resolveEnsure(true);
       } else if (data.e === "offline") publish({ offline: data.code });
-      else if (data.e === "view") publish({ view: data.view, offline: null });
+      else if (data.e === "view") publish({ view: data.view, offline: null, ...(data.view.unlocked ? { progress: null } : {}) });
+      else if (data.e === "progress") publish({ progress: { loaded: data.loaded, total: data.total } });
       else if (data.e === "ops") {
         publish({ ops: data.ops });
         setPrivateOperations(data.ops);

@@ -133,7 +133,10 @@ async function openAccount(address: string, seed: bigint, source: AccountSource)
   // open sheet instead of holding it, and anything that needs the account's data waits for it in `synced`.
   await publishStatus();
   const opened = engine;
+  const reading = chain;
+  const progress = setInterval(() => emit({ e: "progress", loaded: reading.records.length + reading.deposits.length, total: reading.queueLength }), 1_500);
   void opened.syncOnce().finally(() => {
+    clearInterval(progress);
     if (engine !== opened) return;
     opened.resume();
     schedule();

@@ -326,4 +326,6 @@ export type WorkerEvent =
   | { e: "status"; status: VaultStatus; remembered: RememberedInfo | null; source: AccountSource | null; verified: boolean }
   | { e: "view"; view: PrivateView }
   | { e: "ops"; ops: readonly PrivateOp[] }
-  | { e: "offline"; code: string };
+  | { e: "offline"; code: string }
+  /** While an open account reads the chain for the first time: entries read so far, of the total. */
+  | { e: "progress"; loaded: number; total: number };

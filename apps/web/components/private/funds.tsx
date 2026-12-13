@@ -6,7 +6,7 @@ import { erc20Abi, parseAbi, type Abi, type Hex } from "viem";
 import { formatFixed, parseDecimal, toDecimalInput } from "@rooq/sdk";
 import { useTxRunner } from "@/lib/tx";
 import { privatePublicClient } from "@/lib/private/public-client";
-import { wallet, WalletError } from "@/lib/private/client";
+import { usePrivate, wallet, WalletError } from "@/lib/private/client";
 import { PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
 import type { BalanceView, PrivateView, TokenInfo } from "@/lib/private/types";
 import { Dialog } from "@/components/feedback/dialog";
@@ -211,6 +211,7 @@ export function BalancesPanel({ onShield, onUnshield, onTransfer }: { onShield: 
   const view = useView();
   const rows = useMemo(() => (view ? [...view.balances].sort((a, b) => (a.free > b.free ? -1 : 1)) : []), [view]);
   const loading = useAccountLoading();
+  const { progress } = usePrivate();
   if (!view) return null;
   return (
     <section className={styles.card} aria-label="Private balances">
@@ -228,7 +229,7 @@ export function BalancesPanel({ onShield, onUnshield, onTransfer }: { onShield: 
       ) : (
         <div className={styles.rowLine}>
           <span>Your private address</span>
-          {loading ? <span className={styles.note}>Loading</span> : <button type="button" className="btn btn-sm" onClick={() => withAccount(() => undefined)}>Open account to show it</button>}
+          {loading ? <span className={styles.note}>{progress && progress.total > 0 && !view.sync.error ? `Loading ${Math.min(progress.loaded, progress.total).toLocaleString()} of ${progress.total.toLocaleString()}` : view.sync.error ? "Retrying" : "Loading"}</span> : <button type="button" className="btn btn-sm" onClick={() => withAccount(() => undefined)}>Open account to show it</button>}
         </div>
       )}
     </section>

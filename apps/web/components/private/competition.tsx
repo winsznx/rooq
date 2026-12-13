@@ -11,7 +11,7 @@ import { keyForMarket } from "@/lib/private/markets";
 import type { PositionView } from "@/lib/private/types";
 import { Named } from "@/lib/private/named";
 import { formatFixed } from "@rooq/sdk";
-import { ACCOUNT_LOADING, Offline, PageHead, styles, useAccountLoading, useView } from "./kit";
+import { useAccountLoadingText, Offline, PageHead, styles, useAccountLoading, useView } from "./kit";
 
 /** Round 1's prizes, in USD, paid to the X account named on the board after a DM from it confirms the entry. */
 const PRIZES = ["$150", "$50", "$30", "$10 each for 4th to 10th"] as const;
@@ -99,6 +99,7 @@ function returnOf(p: PositionView): number | null {
 function Entry({ info }: { info: CompetitionInfo }) {
   const view = useView();
   const loading = useAccountLoading();
+  const loadingText = useAccountLoadingText();
   const queries = useQueryClient();
   const [handle, setHandle] = useState("");
   const [extra, setExtra] = useState({ market: false, side: false, pnl: false });
@@ -118,7 +119,7 @@ function Entry({ info }: { info: CompetitionInfo }) {
 
   if (!chain) return <StateBlock kind="empty" title="This network isn't in this round" body={`This round runs on ${info.chains.map((c) => c.name).join(", ")}.`} />;
   if (!view) return null;
-  if (loading) return <StateBlock kind="loading" title="Loading your trades" body={ACCOUNT_LOADING} />;
+  if (loading) return <StateBlock kind="loading" title="Loading your trades" body={loadingText} />;
   if (!view.unlocked) {
     return <StateBlock kind="locked" title="Open your account to enter" body="Your closed trades are read on this device." actions={<button type="button" className="btn btn-sm" onClick={() => void ensureAccount()}>Open account</button>} />;
   }

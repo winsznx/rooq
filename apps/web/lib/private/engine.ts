@@ -11,6 +11,7 @@ import { PRIVATE_CHAIN_ID } from "./config";
 import { Named } from "./named";
 import { decodeAddress } from "./address";
 import { prove, ProofFailed, type WalletCircuit } from "./prover";
+import { buildPublicView } from "./public-view";
 import { buildView, DEPOSIT_GAP, largestPair, Scanner, selectNotes, type Decoded, type HeldNote, type HeldPosition } from "./scanner";
 import type { Intent, OpIcon, PrivateOp, PrivateView, ReceiptCompetition, StartOp } from "./types";
 import type { OperationKind, OperationStage, OperationStep } from "@/lib/operations";
@@ -181,6 +182,8 @@ export class Engine {
     } catch (error) {
       this.lastSyncError = error instanceof ServiceDown ? error.service === "rpc" ? "NETWORK_UNREACHABLE" : error.detail === "ROOT_MISMATCH" || error.detail === DEPLOYMENT_MISMATCH || error.detail === CHAIN_MISMATCH || error.detail === NOT_DEPLOYED ? error.detail : `${error.service.toUpperCase()}_UNAVAILABLE` : "SYNC_FAILED";
       console.warn("rooq: sync failed", error);
+      // A first read that fails would otherwise leave the page saying "Loading" forever: show the public view with the reason.
+      if (!this.view && this.chain.deployment) this.view = buildPublicView(this.chain, this.lastSyncError);
       if (this.view) {
         this.view = { ...this.view, sync: { ...this.view.sync, error: this.lastSyncError }, health: { readApi: this.lastSyncError !== "READ_UNAVAILABLE", relayer: this.lastSyncError !== "RELAYER_UNAVAILABLE", rpc: this.lastSyncError !== "NETWORK_UNREACHABLE" } };
       }

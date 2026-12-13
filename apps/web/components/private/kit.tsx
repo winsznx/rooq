@@ -28,9 +28,18 @@ export function useAccountLoading(): boolean {
   return status === "unlocked" && view !== null && !view.unlocked;
 }
 
+/** What to say while an open account loads: how far it has read, or that the read failed and is being retried. */
+export function useAccountLoadingText(): string {
+  const { view, progress } = usePrivate();
+  if (view?.sync.error) return "Your account couldn't read the chain data yet. It retries on its own; keep this page open.";
+  if (progress && progress.total > 0) return `Loading your account from chain data: ${Math.min(progress.loaded, progress.total).toLocaleString()} of ${progress.total.toLocaleString()} entries. The first load after a reload can take a minute.`;
+  return ACCOUNT_LOADING;
+}
+
 /** A private section's note before the account's data is here: still loading, or the account isn't open yet. */
 export function LockedNote({ children }: { children: ReactNode }) {
-  return <p className={styles.note}>{useAccountLoading() ? ACCOUNT_LOADING : children}</p>;
+  const text = useAccountLoadingText();
+  return <p className={styles.note}>{useAccountLoading() ? text : children}</p>;
 }
 
 export function tokenOf(view: PrivateView, asset: Hex | string): TokenInfo {
