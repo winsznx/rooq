@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useSignMessage, useSwitchChain, useWalletClient } from "wagmi";
 import { CHAIN_CONFIG } from "@/lib/env";
 import { Dialog } from "@/components/feedback/dialog";
 import { setHideValues } from "@/lib/preferences";
 import { accountMessage, PREVIOUS_DERIVATION } from "@/lib/private/account";
-import { closeAccountSheet, usePrivate, wallet, WalletError } from "@/lib/private/client";
+import { closeAccountSheet, tabSession, usePrivate, wallet, WalletError } from "@/lib/private/client";
 import { createPasskey, passkeysAvailable, PasskeyUnsupported, assertPasskey as readPasskey } from "@/lib/private/passkey";
 import { styles } from "./kit";
 
@@ -18,9 +18,29 @@ const EXPLAIN = "Nothing to write down. Whoever controls this wallet controls th
 /** Keeps the worker's account tied to the connected wallet: disconnect clears keys, a switch opens the other wallet's account. */
 export function WalletLink() {
   const { address } = useAccount();
+  const { status, remembered, source } = usePrivate();
+  const linked = useRef<string | undefined>(undefined);
+  const resumed = useRef(false);
   useEffect(() => {
+    // A reload starts with no address while the wallet reconnects, so only a change after a real address ends the session.
+    if (linked.current !== undefined && linked.current !== address) tabSession.clear();
+    linked.current = address;
     void wallet.setWallet(address?.toLowerCase() ?? null);
   }, [address]);
+  useEffect(() => {
+    if (!address) return;
+    if (status === "unlocked") {
+      if (source !== "previous") tabSession.mark(address);
+      return;
+    }
+    // Only this device's key opens without a gesture. A passkey needs a tap and a signature needs the wallet, so those still ask.
+    if (status !== "unlock" || remembered?.method !== "device" || resumed.current || !tabSession.has(address)) return;
+    resumed.current = true;
+    wallet.unlockRemembered(address, null).catch((error: unknown) => {
+      tabSession.clear();
+      console.warn("rooq: this tab's account didn't reopen after the reload", error);
+    });
+  }, [status, remembered, source, address]);
   return null;
 }
 

@@ -19,6 +19,20 @@ export function useView(): PrivateView | null {
   return usePrivate().view;
 }
 
+/** Shown while an open account reads its chain data for the first time, which after a reload starts from the beginning. */
+export const ACCOUNT_LOADING = "Loading your account from chain data. The first load after a reload can take a minute on a slow connection.";
+
+/** The account is open, but its own view hasn't arrived yet, so "open your account" would be the wrong thing to say. */
+export function useAccountLoading(): boolean {
+  const { status, view } = usePrivate();
+  return status === "unlocked" && view !== null && !view.unlocked;
+}
+
+/** A private section's note before the account's data is here: still loading, or the account isn't open yet. */
+export function LockedNote({ children }: { children: ReactNode }) {
+  return <p className={styles.note}>{useAccountLoading() ? ACCOUNT_LOADING : children}</p>;
+}
+
 export function tokenOf(view: PrivateView, asset: Hex | string): TokenInfo {
   const low = asset.toLowerCase();
   return view.tokens.find((t) => t.address.toLowerCase() === low) ?? { address: asset as Hex, symbol: `${asset.slice(0, 6)}…`, name: "Unknown token", decimals: 18 };

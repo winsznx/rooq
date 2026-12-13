@@ -8,7 +8,7 @@ import { useWalletOperations } from "@/components/ops/operation-center";
 import { isActive } from "@/lib/operations";
 import { RememberCard } from "./account";
 import { BalancesPanel, ShieldDialog, TransferDialog, UnshieldDialog } from "./funds";
-import { IconRow, Offline, PageHead, PrivateUnavailable, PV, qty, ServiceNotice, styles, SyncBadge, useView, withAccount } from "./kit";
+import { LockedNote, IconRow, Offline, PageHead, PrivateUnavailable, PV, qty, ServiceNotice, styles, SyncBadge, useView, withAccount } from "./kit";
 import { ClaimRow, PositionCard, PositionDialog } from "./positions";
 import { LockRow } from "./trade";
 
@@ -68,7 +68,7 @@ function PortfolioBody() {
       ) : null}
       <Tabs group="pf" label="Sections" value={tab} onChange={setTab} tabs={[{ value: "open", label: `Positions (${open.length})` }, { value: "pending", label: `Locks (${pending.length})` }, { value: "liquidity", label: `Liquidity (${view.lp.length})` }, { value: "closed", label: `History (${closed.length})` }]} />
       <div role="tabpanel" id={tabPanelId("pf", tab)} aria-labelledby={tabId("pf", tab)} className={styles.stack}>
-        {!view.unlocked ? <p className={styles.note}>Your positions, locks and liquidity are private. Open your account to see them here.</p> : null}
+        {!view.unlocked ? <LockedNote>Your positions, locks and liquidity are private. Open your account to see them here.</LockedNote> : null}
         {tab === "open" && view.unlocked ? (open.length === 0 ? <StateBlock kind="empty" title="No open positions" actions={<Link className="btn btn-sm" href="/app/trade">Trade</Link>} /> : open.map((p) => <PositionCard key={p.id} p={p} onOpen={() => setManaging(p.id)} />)) : null}
         {tab === "pending" && view.unlocked ? (pending.length === 0 ? <StateBlock kind="empty" title="No locks waiting" /> : <section className={styles.card}>{pending.map((l) => <LockRow key={l.id} l={l} view={view} />)}</section>) : null}
         {tab === "liquidity" && view.unlocked ? (view.lp.length === 0 ? <StateBlock kind="empty" title="No liquidity" actions={<Link className="btn btn-sm" href="/app/liquidity">Add liquidity</Link>} /> : <section className={styles.card}>{view.lp.map((l) => <div key={l.id} className={styles.rowLine}><span className={styles.row}><IconRow view={view} icons={(() => { const p = view.pools.find((x) => x.id === l.pool); return p ? [{ asset: p.token0 }, { asset: p.token1 }] : []; })()} />{`Pool ${l.pool}`}</span><PV>{qty(l.shares, 6)}</PV></div>)}</section>) : null}

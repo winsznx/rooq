@@ -6,7 +6,7 @@ import { AmountField } from "@/components/funds/amount-field";
 import { Segmented, StateBlock } from "@/components/primitives";
 import { usePrivate, wallet } from "@/lib/private/client";
 import type { MarketView } from "@/lib/private/types";
-import { amountText, balanceOf, ExpiryPicker, Line, MarketIcon, Offline, PageHead, PV, qty, ServiceNotice, styles, SyncBadge, tokenOf, useView, withAccount } from "./kit";
+import { LockedNote, amountText, balanceOf, ExpiryPicker, Line, MarketIcon, Offline, PageHead, PV, qty, ServiceNotice, styles, SyncBadge, tokenOf, useView, withAccount } from "./kit";
 import { PositionCard, PositionDialog } from "./positions";
 import { LockRow } from "./trade";
 
@@ -81,7 +81,7 @@ function Body() {
               <h2 className={styles.cardTitle}>Available capacity</h2>
               <PV>{amountText(view, asset, capacity, 2)}</PV>
             </div>
-            {!view.unlocked ? <p className={styles.note}>Your backing is private. Open your account to see it.</p> : locks.length === 0 ? <p className={styles.note}>No live backing.</p> : locks.map((l) => <LockRow key={l.id} l={l} view={view} />)}
+            {!view.unlocked ? <LockedNote>Your backing is private. Open your account to see it.</LockedNote> : locks.length === 0 ? <p className={styles.note}>No live backing.</p> : locks.map((l) => <LockRow key={l.id} l={l} view={view} />)}
           </section>
           <section className={styles.stack}>
             {!view.unlocked ? null : positions.length === 0 ? <p className={styles.note}>No positions backed yet.</p> : positions.map((p) => <PositionCard key={p.id} p={p} onOpen={() => setManaging(p.id)} />)}

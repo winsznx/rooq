@@ -6,7 +6,7 @@ import { StateBlock } from "@/components/primitives";
 import { txUrl } from "@/lib/env";
 import type { ActivityEntry } from "@/lib/private/types";
 import { ensureAccount } from "@/lib/private/client";
-import { IconRow, Line, Offline, PageHead, PV, ServiceNotice, styles, SyncBadge, useView } from "./kit";
+import { ACCOUNT_LOADING, IconRow, Line, Offline, PageHead, PV, ServiceNotice, styles, SyncBadge, useAccountLoading, useView } from "./kit";
 import { ShareTradeResult } from "./trade-receipt";
 
 const INSPECT_LABEL = `${new URL(APP_URL).host}/inspect`;
@@ -29,13 +29,16 @@ function saveReceipt(entry: ActivityEntry) {
 
 function Body() {
   const view = useView();
+  const loading = useAccountLoading();
   const head = { title: "Private activity", sub: "Rebuilt on this device from chain data with your keys. Nobody else can read these details." };
   if (!view) return <Offline {...head} shape="list" />;
   return (
     <div className={styles.page}>
       <PageHead {...head} actions={<SyncBadge />} />
       <ServiceNotice />
-      {!view.unlocked ? (
+      {loading ? (
+        <StateBlock kind="loading" title="Loading your activity" body={ACCOUNT_LOADING} />
+      ) : !view.unlocked ? (
         <StateBlock kind="locked" title="Your activity is private" body="Open your account to rebuild it on this device." actions={<button type="button" className="btn btn-sm" onClick={() => void ensureAccount()}>Open account</button>} />
       ) : view.activity.length === 0 ? (
         <StateBlock kind="empty" title="No activity yet" body="Shield funds to start." />

@@ -14,7 +14,7 @@ import {
 } from "@/lib/private/lp-bounds";
 import { PRIVATE_MARKET_BY_KEY, PRIVATE_POOL_BY_KEY } from "@/lib/private/markets";
 import type { LpView, PoolView, PrivateView } from "@/lib/private/types";
-import { balanceOf, ExpiryPicker, Offline, PageHead, PV, ServiceNotice, styles, SyncBadge, TokenPair, tokenOf, useView, withAccount } from "./kit";
+import { LockedNote, balanceOf, ExpiryPicker, Offline, PageHead, PV, ServiceNotice, styles, SyncBadge, TokenPair, tokenOf, useView, withAccount } from "./kit";
 import { fetchQuote, poolName } from "./spot";
 import { LockRow } from "./trade";
 
@@ -279,7 +279,7 @@ function Body() {
         </div>
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>Your positions</h2>
-          {!view.unlocked ? <p className={styles.note}>Your positions are private. Open your account to see them.</p> : view.lp.length === 0 && locks.length === 0 ? <p className={styles.note}>No liquidity yet.</p> : null}
+          {!view.unlocked ? <LockedNote>Your positions are private. Open your account to see them.</LockedNote> : view.lp.length === 0 && locks.length === 0 ? <p className={styles.note}>No liquidity yet.</p> : null}
           {view.lp.map((lp) => <PositionRow key={lp.id} lp={lp} view={view} onRemove={() => setRemoving(lp)} />)}
           {locks.map((l) => <LockRow key={l.id} l={l} view={view} />)}
         </section>

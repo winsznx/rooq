@@ -4,6 +4,7 @@ import { PRIVATE_CHAIN_ID, PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED, PRIVATE
 import { DEPLOYMENT_MISMATCH, deploymentMismatch, NOT_DEPLOYED } from "./deployment-pin";
 import { FoldedRatios, type FoldedReader } from "./folded-ratios";
 import { checkRows, highestPending, rootOnChain } from "./anchor";
+import { pageEach, type PageReader } from "./paging";
 import { MARKETS_ABI } from "./chain-state-abi";
 import { FIXTURE_DISPLAY, keyForMarket } from "./markets";
 import type { CreateInfo, MarketView, PoolView, PricePoint, TokenInfo } from "./types";
@@ -179,16 +180,7 @@ function assertDeployed(): void {
   if (PRIVATE_NOT_DEPLOYED) throw new ServiceDown("read", NOT_DEPLOYED);
 }
 
-async function pageAll<T>(path: string, from: number): Promise<{ items: T[]; next: number }> {
-  const items: T[] = [];
-  let cursor = from;
-  for (;;) {
-    const page = await readJson<{ items: T[]; nextFrom: number | null }>(`${path}?from=${cursor}&limit=256`);
-    items.push(...page.items);
-    if (page.nextFrom === null) return { items, next: items.length > 0 ? cursor + items.length : cursor };
-    cursor = page.nextFrom;
-  }
-}
+const readPage = <T>(path: string): PageReader<T> => (from) => readJson<{ items: T[]; nextFrom: number | null }>(`${path}?from=${from}&limit=256`);
 
 /**
  * Public chain data as this wallet sees it. Every lookup is a paged read of everything, so neither the read API nor the
@@ -709,12 +701,14 @@ export class ChainState {
     this.queueLength = s.queueLength;
     if (this.tokens.size === 0) await this.loadPublic();
     await this.loadDeployment();
-    const records = await pageAll<{ leafIndex: number; kind: number; commitment: Hex; ciphertext: Hex[]; block: string }>("/v1/records", this.recordsFrom);
-    for (const r of records.items) this.records.push({ leafIndex: r.leafIndex, kind: r.kind, commitment: BigInt(r.commitment), ciphertext: r.ciphertext.map(BigInt), block: BigInt(r.block) });
-    if (records.items.length > 0) this.recordsFrom = records.items.at(-1)!.leafIndex + 1;
-    const deposits = await pageAll<{ leafIndex: number; asset: Hex; amount: string; inner: Hex; block: string }>("/v1/deposits", this.depositsFrom);
-    for (const d of deposits.items) this.deposits.push({ leafIndex: d.leafIndex, asset: BigInt(d.asset), amount: BigInt(d.amount), inner: BigInt(d.inner), block: BigInt(d.block) });
-    if (deposits.items.length > 0) this.depositsFrom = deposits.items.at(-1)!.leafIndex + 1;
+    await pageEach(readPage<{ leafIndex: number; kind: number; commitment: Hex; ciphertext: Hex[]; block: string }>("/v1/records"), this.recordsFrom, (items) => {
+      for (const r of items) this.records.push({ leafIndex: r.leafIndex, kind: r.kind, commitment: BigInt(r.commitment), ciphertext: r.ciphertext.map(BigInt), block: BigInt(r.block) });
+      this.recordsFrom = items.at(-1)!.leafIndex + 1;
+    });
+    await pageEach(readPage<{ leafIndex: number; asset: Hex; amount: string; inner: Hex; block: string }>("/v1/deposits"), this.depositsFrom, (items) => {
+      for (const d of items) this.deposits.push({ leafIndex: d.leafIndex, asset: BigInt(d.asset), amount: BigInt(d.amount), inner: BigInt(d.inner), block: BigInt(d.block) });
+      this.depositsFrom = items.at(-1)!.leafIndex + 1;
+    });
     await this.syncTree();
     if (`0x${this.tree.root().toString(16).padStart(64, "0")}` !== this.root) {
       this.reset();

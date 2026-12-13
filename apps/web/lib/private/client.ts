@@ -100,6 +100,27 @@ export function usePrivate(): Snapshot {
   return useSyncExternalStore(subscribe, () => snapshot, () => INITIAL);
 }
 
+const TAB_UNLOCKED = "rooq:tab-unlocked";
+
+function tabStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch (error) {
+    console.warn("rooq: this tab can't keep its session across a reload", error);
+    return null;
+  }
+}
+
+/**
+ * Which wallet's account this tab opened and hasn't locked since. Holds an address, never a key. Session storage is
+ * per tab and gone when the tab closes, so a reload reopens the account and a new tab still asks.
+ */
+export const tabSession = {
+  has: (address: string): boolean => tabStorage()?.getItem(TAB_UNLOCKED) === address.toLowerCase(),
+  mark: (address: string): void => tabStorage()?.setItem(TAB_UNLOCKED, address.toLowerCase()),
+  clear: (): void => tabStorage()?.removeItem(TAB_UNLOCKED),
+};
+
 /** Worker commands. Nothing here returns a key or seed to the page. */
 export const wallet = {
   setWallet: (address: string | null) => call<boolean>({ m: "wallet", address }),
@@ -111,6 +132,7 @@ export const wallet = {
   rememberDevice: () => call<boolean>({ m: "rememberDevice" }),
   forgetRemembered: () => call<boolean>({ m: "forgetRemembered" }),
   lock: () => {
+    tabSession.clear();
     setPrivateOperations([]);
     return call<boolean>({ m: "lock" });
   },
