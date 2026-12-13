@@ -160,14 +160,15 @@ export interface OperatorKeys {
 }
 
 async function fetchJson<T>(service: "read" | "relayer", url: string, init?: RequestInit, timeoutMs = 8_000): Promise<T> {
-  let res: Response;
+  // The timeout covers the body too: a slow download fails here as the service being down, never as a broken wallet.
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
+    if (!res.ok) throw new ServiceDown(service, `${res.status} ${(await res.text()).slice(0, 200)}`);
+    return (await res.json()) as T;
   } catch (error) {
+    if (error instanceof ServiceDown) throw error;
     throw new ServiceDown(service, error instanceof Error ? error.message : "unreachable");
   }
-  if (!res.ok) throw new ServiceDown(service, `${res.status} ${(await res.text()).slice(0, 200)}`);
-  return (await res.json()) as T;
 }
 
 const readJson = <T>(path: string, timeoutMs?: number): Promise<T> => fetchJson<T>("read", `${PRIVATE_READ_URL}${path}`, undefined, timeoutMs);
@@ -180,7 +181,11 @@ function assertDeployed(): void {
   if (PRIVATE_NOT_DEPLOYED) throw new ServiceDown("read", NOT_DEPLOYED);
 }
 
-const readPage = <T>(path: string): PageReader<T> => (from) => readJson<{ items: T[]; nextFrom: number | null }>(`${path}?from=${from}&limit=256`);
+/** A record page is about 1.7 KB per record uncompressed, so 64 keeps each one near 110 KB: small enough to finish on a slow phone. */
+const PAGE_LIMIT = 64;
+const PAGE_TIMEOUT_MS = 20_000;
+
+const readPage = <T>(path: string): PageReader<T> => (from) => readJson<{ items: T[]; nextFrom: number | null }>(`${path}?from=${from}&limit=${PAGE_LIMIT}`, PAGE_TIMEOUT_MS);
 
 /**
  * Public chain data as this wallet sees it. Every lookup is a paged read of everything, so neither the read API nor the
