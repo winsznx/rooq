@@ -1,7 +1,7 @@
 import { keccak256 } from "viem";
 import { ACCOUNT_DERIVATION, PREVIOUS_DERIVATION } from "./account";
 import { ChainState, ServiceDown } from "./chain-state";
-import { PRIVATE_RECORD_VERSION } from "./config";
+import { PRIVATE_CHAIN_ID, PRIVATE_RECORD_VERSION } from "./config";
 import type { Engine } from "./engine";
 import { DEPLOYMENT_MISMATCH, NOT_DEPLOYED } from "./deployment-pin";
 import type { DepositReservation } from "./deposit-reservations";
@@ -60,11 +60,22 @@ function schedule() {
   const delay = engine.hasActive() ? 1_000 : 3_000;
   timer = setTimeout(() => {
     if (!engine) return;
-    void engine.syncOnce().finally(schedule);
+    void engine.syncOnce().finally(() => {
+      persistScan(false);
+      schedule();
+    });
   }, delay);
 }
 
 let releaseSession: (() => void) | null = null;
+
+const SCAN_SAVE_EVERY_MS = 20_000;
+/** Saves the open account's decrypted results; replaced on every account open. */
+let persistScan: (force: boolean) => void = () => undefined;
+
+/** Stored JSON can't hold bigints, so they travel as "n:<digits>", the same as operation records. */
+const toStored = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? `n:${x.toString()}` : x)));
+const fromStored = (v: unknown): unknown => (v === null ? null : JSON.parse(JSON.stringify(v), (_k, x: unknown) => (typeof x === "string" && /^n:-?\d+$/.test(x) ? BigInt(x.slice(2)) : x)));
 
 /** One unlocked tab per account: two engines would race on the same notes and overwrite each other's records. */
 function claimSession(accountId: string): Promise<boolean> {
@@ -88,6 +99,7 @@ async function stopEngine() {
   engine?.stop();
   engine = null;
   session = null;
+  persistScan = () => undefined;
   releaseSession?.();
   releaseSession = null;
   if (runtime) await (await runtime).destroyProvers();
@@ -126,6 +138,22 @@ async function openAccount(address: string, seed: bigint, source: AccountSource)
     emit({ e: "ops", ops });
   }, persistDeposits);
   engine.restoreDeposits((await loadEncrypted<DepositReservation[]>(key, depositsName)) ?? []);
+  // Decrypted results from earlier visits, sealed with this account's key: each record is tried against the keys once per device.
+  const scanName = `scan:${accountId}:${PRIVATE_CHAIN_ID}:${PRIVATE_RECORD_VERSION}`;
+  try {
+    scanner.importCache(fromStored(await loadEncrypted<unknown>(key, scanName)));
+  } catch (error) {
+    console.warn("rooq: stored scan results unreadable, decrypting again", error);
+  }
+  let scanSaved = scanner.cacheSize();
+  let scanSavedAt = 0;
+  persistScan = (force: boolean) => {
+    const size = scanner.cacheSize();
+    if (size === scanSaved || (!force && Date.now() - scanSavedAt < SCAN_SAVE_EVERY_MS)) return;
+    scanSaved = size;
+    scanSavedAt = Date.now();
+    persistQueue = persistQueue.then(() => saveEncrypted(key, scanName, toStored(scanner.exportCache()))).catch((error: unknown) => console.warn("rooq: scan results not stored", error));
+  };
   const stored = (await loadEncrypted<unknown[]>(key, name)) ?? [];
   engine.ops = JSON.parse(JSON.stringify(stored), (_k, v: unknown) => (typeof v === "string" && /^n:-?\d+$/.test(v) ? BigInt(v.slice(2)) : v)) as Engine["ops"];
   emit({ e: "ops", ops: engine.publicOps() });
@@ -138,6 +166,7 @@ async function openAccount(address: string, seed: bigint, source: AccountSource)
   void opened.syncOnce().finally(() => {
     clearInterval(progress);
     if (engine !== opened) return;
+    persistScan(true);
     opened.resume();
     schedule();
   });

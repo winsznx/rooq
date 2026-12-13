@@ -121,6 +121,17 @@ export interface Decoded {
  * Finds this wallet's records in public chain data (REC-02). Results are cached by commitment and address, so a rescan
  * only costs work for new records or newly used one-time addresses. A ciphertext counts only if it rebuilds its commitment.
  */
+export const SCAN_CACHE_VERSION = 1;
+
+export interface ScanCache {
+  readonly v: number;
+  readonly notes: readonly [string, OwnedNote | null][];
+  readonly locks: readonly [string, LockRecord | null][];
+  readonly pairs: readonly [string, PairRecord | null][];
+  readonly claims: readonly [string, ClaimRecord | null][];
+  readonly lps: readonly [string, LpRecord | null][];
+}
+
 export class Scanner {
   readonly main: WalletKeys;
   private readonly addresses = new Map<number, WalletKeys>();
@@ -131,6 +142,38 @@ export class Scanner {
   private readonly lpCache = new Map<string, LpRecord | null>();
 
   private readonly reader: RecordReader;
+
+  /**
+   * What this device has already decrypted, for storing between visits. A commitment fixes its record's contents, so a
+   * result read for a commitment never changes; most entries are "not this wallet's".
+   */
+  exportCache(): ScanCache {
+    const plain = <K, V>(m: Map<K, V | null>) => [...m].map(([k, v]) => [String(k), v] as [string, V | null]);
+    return { v: SCAN_CACHE_VERSION, notes: plain(this.noteCache), locks: plain(this.lockCache), pairs: plain(this.pairCache), claims: plain(this.claimCache), lps: plain(this.lpCache) };
+  }
+
+  /** Restores exportCache() output. Anything of the wrong shape is skipped and simply decrypted again. */
+  importCache(c: unknown): void {
+    if (typeof c !== "object" || c === null || (c as ScanCache).v !== SCAN_CACHE_VERSION) return;
+    const s = c as ScanCache;
+    const fill = <K, V>(target: Map<K, V | null>, rows: unknown, key: (k: string) => K) => {
+      if (!Array.isArray(rows)) return;
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== "string" || (row[1] !== null && typeof row[1] !== "object")) continue;
+        target.set(key(row[0]), row[1] as V | null);
+      }
+    };
+    fill(this.noteCache, s.notes, (k) => k);
+    fill(this.lockCache, s.locks, (k) => BigInt(k));
+    fill(this.pairCache, s.pairs, (k) => k);
+    fill(this.claimCache, s.claims, (k) => k);
+    fill(this.lpCache, s.lps, (k) => k);
+  }
+
+  /** Changes whenever something new was decrypted, so an unchanged sync doesn't rewrite storage. */
+  cacheSize(): number {
+    return this.noteCache.size + this.lockCache.size + this.pairCache.size + this.claimCache.size + this.lpCache.size;
+  }
 
   /** Off only for the on-device check that it finds exactly what a scan of every record finds. */
   scanFromFirstUse = false;
