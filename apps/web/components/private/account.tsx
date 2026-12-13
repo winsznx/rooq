@@ -7,7 +7,7 @@ import { CHAIN_CONFIG } from "@/lib/env";
 import { Dialog } from "@/components/feedback/dialog";
 import { setHideValues } from "@/lib/preferences";
 import { accountMessage, PREVIOUS_DERIVATION } from "@/lib/private/account";
-import { closeAccountSheet, tabSession, usePrivate, wallet, WalletError } from "@/lib/private/client";
+import { closeAccountSheet, ensureAccount, tabSession, usePrivate, wallet, WalletError } from "@/lib/private/client";
 import { createPasskey, passkeysAvailable, PasskeyUnsupported, assertPasskey as readPasskey } from "@/lib/private/passkey";
 import { styles } from "./kit";
 
@@ -248,7 +248,7 @@ export function AccountSettings() {
       </div>
       <RememberCard />
       <DeviceLoss />
-      {status === "unlocked" ? <ScanCheck /> : null}
+      <ScanCheck />
     </section>
   );
 }
@@ -264,7 +264,10 @@ function ScanCheck() {
   const [result, setResult] = useState<ScanCheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const { status, view } = usePrivate();
   if (!enabled) return null;
+  if (status !== "unlocked") return <button type="button" className="btn btn-sm" onClick={() => void ensureAccount()}>Open account to run the scan check</button>;
+  if (!view?.unlocked) return <p className={styles.note}>Your account is loading. The scan check appears when your balance shows.</p>;
   const run = async () => {
     setBusy(true);
     setFailed(null);
