@@ -129,10 +129,28 @@ async function openAccount(address: string, seed: bigint, source: AccountSource)
   const stored = (await loadEncrypted<unknown[]>(key, name)) ?? [];
   engine.ops = JSON.parse(JSON.stringify(stored), (_k, v: unknown) => (typeof v === "string" && /^n:-?\d+$/.test(v) ? BigInt(v.slice(2)) : v)) as Engine["ops"];
   emit({ e: "ops", ops: engine.publicOps() });
-  await engine.syncOnce();
-  engine.resume();
-  schedule();
+  // The account is open now. Its first read of the chain can take a minute on a slow connection, so it runs behind the
+  // open sheet instead of holding it, and anything that needs the account's data waits for it in `synced`.
   await publishStatus();
+  const opened = engine;
+  void opened.syncOnce().finally(() => {
+    if (engine !== opened) return;
+    opened.resume();
+    schedule();
+  });
+}
+
+const FIRST_SYNC_WAIT_MS = 120_000;
+
+/** Resolves once the open account has read the chain at least once, so an action never runs against an empty account. */
+async function synced(): Promise<Engine> {
+  const deadline = Date.now() + FIRST_SYNC_WAIT_MS;
+  for (;;) {
+    if (!engine) throw new Named("LOCKED", "Open your account first.", false);
+    if (engine.decoded) return engine;
+    if (Date.now() > deadline) throw new Named("NOT_SYNCED", "Your account is still loading from chain data. Try again in a moment.");
+    await new Promise((r) => setTimeout(r, 500));
+  }
 }
 
 let runtimePrefetch: ReturnType<typeof setTimeout> | null = null;
@@ -223,7 +241,7 @@ async function handle(r: WorkerRequest): Promise<unknown> {
       return true;
     }
     case "prepareShield":
-      return engine!.prepareShield();
+      return (await synced()).prepareShield();
     case "shieldSent":
       await engine!.shieldSent(r.depositIndex, r.hash);
       return true;
@@ -231,7 +249,7 @@ async function handle(r: WorkerRequest): Promise<unknown> {
       await engine!.shieldFinished(r.depositIndex);
       return true;
     case "start":
-      return engine!.start(r.op);
+      return (await synced()).start(r.op);
     case "readMark":
       return chain!.readMark(r.market);
     case "readPoolOracle":
@@ -258,8 +276,7 @@ async function handle(r: WorkerRequest): Promise<unknown> {
       void engine!.syncOnce();
       return true;
     case "tradeReceipt":
-      if (!engine) throw new Named("LOCKED", "Open your account first.", false);
-      return engine.tradeReceipt(r.positionId, r.disclosure, r.competition);
+      return (await synced()).tradeReceipt(r.positionId, r.disclosure, r.competition);
   }
 }
 
