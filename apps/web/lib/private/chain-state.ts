@@ -189,8 +189,8 @@ function assertDeployed(): void {
 const PAGE_LIMIT = 64;
 const PAGE_TIMEOUT_MS = 20_000;
 
-/** Funding epochs per request: each carries its ciphertext, about 1.9 KB, so 64 is about 120 KB. */
-const FUNDING_PAGE = 64;
+/** Funding epochs per request. Asked for compact (about 150 bytes each, no ciphertext), so 256 is about 40 KB. */
+const FUNDING_PAGE = 256;
 /** Markets read at once, so a first load doesn't ask a slow connection for every market's history in parallel. */
 const FUNDING_PARALLEL = 4;
 
@@ -748,7 +748,7 @@ export class ChainState {
   private async loadFunding(market: bigint, epochs: number): Promise<void> {
     const have = this.funding.get(market) ?? [];
     while (have.length < epochs) {
-      const page = await readJson<{ items: { index: string; mark: string; block: string; asOf: string; dt: string }[] }>(`/v1/markets/${market}/funding?from=${have.length}&limit=${FUNDING_PAGE}`, PAGE_TIMEOUT_MS);
+      const page = await readJson<{ items: { index: string; mark: string; block: string; asOf: string; dt: string }[] }>(`/v1/markets/${market}/funding?from=${have.length}&limit=${FUNDING_PAGE}&fields=compact`, PAGE_TIMEOUT_MS);
       if (page.items.length === 0) break;
       for (const e of page.items) have.push({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) });
       this.funding.set(market, have);

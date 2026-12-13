@@ -13,6 +13,7 @@ import { FoldedRatios } from "../lib/folded-ratios";
 import { lastGood } from "../lib/last-good";
 import { PublicIndex } from "../lib/public-index";
 import { forwardQuote } from "../lib/quote-proxy";
+import { fundingView, wantsCompact } from "../lib/funding-view";
 import type { Hex } from "viem";
 
 const PAGE_LIMIT = 512;
@@ -194,7 +195,8 @@ function buildRoutes(ctx: ServiceContext, index: PublicIndex): Route[] {
         const market = BigInt(params.id ?? "0");
         const events = ledger.funding.filter((e) => e.market === market);
         const items = events.slice(fromParam(url), fromParam(url) + limitParam(url, 256, PAGE_LIMIT));
-        return json({ market, total: events.length, items: items.map((e) => ({ index: e.index, asOf: e.asOf, dt: e.dt, mark: e.mark, head: toHex32(e.head), consumed: e.consumed, block: e.block, ciphertext: e.ciphertext.map(toHex32) })) });
+        const compact = wantsCompact(url);
+        return json({ market, total: events.length, items: items.map((e) => fundingView(e, compact)) });
       },
     },
   ];
