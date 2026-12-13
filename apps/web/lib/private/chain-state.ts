@@ -23,6 +23,10 @@ const POOL_READS_V2 = parseAbi([
   "function market(uint256 id) view returns (Market)",
   "function usedInner(bytes32 inner) view returns (bool)",
 ]);
+/** Multicall3 at its standard address, deployed on Robinhood Chain, BNB Chain and Elysium testnets. */
+const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
+/** Calldata per multicall request; 256 folded reads fit in one. */
+const MULTICALL_BYTES = 32_768;
 const FOLDED_ABI = parseAbi(["function foldedRatioPlusOne(bytes32) view returns (uint256)", "function oiDelta(uint256 id, uint256 i) view returns (bytes32)"]);
 const POOL_READS = parseAbi([
   "function marketsModule() view returns (address)",
@@ -771,8 +775,9 @@ export class ChainState {
     const client = this.batchClient;
     const reader: FoldedReader = {
       consumed: async (market) => (await client.readContract({ address: pool, abi: POOL_READS, functionName: "funding", args: [market] })).consumed,
-      oiDeltas: (market, indices) => Promise.all(indices.map((i) => client.readContract({ address: pool, abi: FOLDED_ABI, functionName: "oiDelta", args: [market, i] }))),
-      ratiosPlusOne: (deltas) => Promise.all(deltas.map((d) => client.readContract({ address: pool, abi: FOLDED_ABI, functionName: "foldedRatioPlusOne", args: [d] }))),
+      // One Multicall3 request per chunk instead of one eth_call per delta. Every visitor still reads every delta.
+      oiDeltas: (market, indices) => client.multicall({ multicallAddress: MULTICALL3, allowFailure: false, batchSize: MULTICALL_BYTES, contracts: indices.map((i) => ({ address: pool, abi: FOLDED_ABI, functionName: "oiDelta", args: [market, i] }) as const) }),
+      ratiosPlusOne: (deltas) => client.multicall({ multicallAddress: MULTICALL3, allowFailure: false, batchSize: MULTICALL_BYTES, contracts: deltas.map((d) => ({ address: pool, abi: FOLDED_ABI, functionName: "foldedRatioPlusOne", args: [d] }) as const) }),
     };
     try {
       await this.folded.refresh(this.markets.map((m) => ({ id: m.id, stamp: `${m.fundingLastEpoch}:${m.fundingEpochs}` })), reader);

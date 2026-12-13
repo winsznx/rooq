@@ -172,9 +172,12 @@ export class Engine {
       if (await this.deposits.settle(this.decoded.nextDeposit, (hash) => this.shieldReceipt(hash))) await this.persistDeposits(this.deposits.list());
       this.lastSyncError = null;
       this.view = buildView(this.chain, this.decoded, this.address, { error: null });
+      this.settleWaiting();
+      // Balances and positions show now. Claim ratios come from extra chain reads and only decide when a claim turns
+      // redeemable, so they land with the next publish instead of holding the whole account back.
+      this.publish();
       await this.syncFoldedRatios();
       this.refreshClaims();
-      this.settleWaiting();
     } catch (error) {
       this.lastSyncError = error instanceof ServiceDown ? error.service === "rpc" ? "NETWORK_UNREACHABLE" : error.detail === "ROOT_MISMATCH" || error.detail === DEPLOYMENT_MISMATCH || error.detail === CHAIN_MISMATCH || error.detail === NOT_DEPLOYED ? error.detail : `${error.service.toUpperCase()}_UNAVAILABLE` : "SYNC_FAILED";
       console.warn("rooq: sync failed", error);
