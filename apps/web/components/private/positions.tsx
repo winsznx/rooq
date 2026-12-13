@@ -27,6 +27,14 @@ function sideWord(p: PositionView): string {
   return long ? "Long" : "Short";
 }
 
+/** Return on margin, the figure a trader compares across positions: " (+4.21%)". Empty when there is no margin. */
+function returnText(pnl: bigint, margin: bigint): string {
+  if (margin <= 0n) return "";
+  const bps = (pnl * 10_000n) / margin;
+  const abs = bps < 0n ? -bps : bps;
+  return ` (${pnl > 0n ? "+" : pnl < 0n ? "-" : ""}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}%)`;
+}
+
 export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => void }) {
   const view = useView();
   if (!view) return null;
@@ -58,7 +66,7 @@ export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => voi
         <Stat label="Entry">{<PV>{px(p.entry)}</PV>}</Stat>
         {ended ? <Stat label="Closed at">{closeMark !== null ? <PV>{px(closeMark)}</PV> : "Unavailable"}</Stat> : <Stat label="Mark">{m?.mark ? px(m.mark) : "Stale"}</Stat>}
         <Stat label="Your margin"><PV>{amountText(view, p.asset, myMargin(p), 2)}</PV></Stat>
-        <Stat label={ended ? "Result" : "PnL"}><PV>{pnlValue === null ? "Unavailable" : `${pnlValue > 0n ? "+" : ""}${formatFixed(pnlValue, token.decimals, 2)} ${token.symbol}`}</PV></Stat>
+        <Stat label={ended ? "Result" : "PnL"}><PV>{pnlValue === null ? "Unavailable" : `${pnlValue > 0n ? "+" : ""}${formatFixed(pnlValue, token.decimals, 2)} ${token.symbol}${returnText(pnlValue, myMargin(p))}`}</PV></Stat>
         {liq !== null ? <Stat label="Liquidation, est."><PV>{liq.toFixed(2)}</PV></Stat> : null}
       </div>
       {p.status === "open" && fundingCost !== 0n ? <p className={styles.note}><PV>{`${fundingCost > 0n ? "Owed" : "Earned"}: ${formatFixed(fundingCost < 0n ? -fundingCost : fundingCost, token.decimals, 4)} ${token.symbol}`}</PV> funding since the last settlement.</p> : null}
