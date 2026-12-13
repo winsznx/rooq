@@ -185,6 +185,15 @@ function assertDeployed(): void {
 const PAGE_LIMIT = 64;
 const PAGE_TIMEOUT_MS = 20_000;
 
+/** Funding epochs per request: each carries its ciphertext, about 1.9 KB, so 64 is about 120 KB. */
+const FUNDING_PAGE = 64;
+/** Markets read at once, so a first load doesn't ask a slow connection for every market's history in parallel. */
+const FUNDING_PARALLEL = 4;
+
+async function inBatches<T>(items: readonly T[], size: number, run: (item: T) => Promise<void>): Promise<void> {
+  for (let i = 0; i < items.length; i += size) await Promise.all(items.slice(i, i + size).map(run));
+}
+
 const readPage = <T>(path: string): PageReader<T> => (from) => readJson<{ items: T[]; nextFrom: number | null }>(`${path}?from=${from}&limit=${PAGE_LIMIT}`, PAGE_TIMEOUT_MS);
 
 /**
@@ -501,11 +510,10 @@ export class ChainState {
       maxPairSize: BigInt(m.maxPairSize), maxCloseSpreadBps: caps[i] ?? null, maxOiUsdWad: BigInt(m.maxOiUsdWad), maxFundingPerHourWad: BigInt(m.maxFundingPerHourWad), fundingIndex: BigInt(m.funding.index), fundingLastEpoch: BigInt(m.funding.lastEpoch), fundingEpochs: m.funding.epochs,
     }));
     const stale = markets.filter((m) => (this.funding.get(BigInt(m.market))?.length ?? 0) < m.funding.epochs);
-    const [histories, pools] = await Promise.all([
-      Promise.all(stale.map((m) => readJson<{ items: { index: string; mark: string; block: string; asOf: string; dt: string }[] }>(`/v1/markets/${m.market}/funding?from=0&limit=512`))),
+    const [, pools] = await Promise.all([
+      inBatches(stale, FUNDING_PARALLEL, (m) => this.loadFunding(BigInt(m.market), m.funding.epochs)),
       readJson<{ spot: Address | null; pools: { id: string; token0: Hex; token1: Hex; feeBps: string; seeded: boolean }[] }>("/v1/spot/pools"),
     ]);
-    stale.forEach((m, i) => this.funding.set(BigInt(m.market), histories[i]!.items.map((e) => ({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) }))));
     for (const [id, view] of this.createdViews) if (!this.markets.some((m) => m.id === id)) this.markets.push(view);
     this.createdRun ??= this.loadCreatedMarkets()
       .catch((error: unknown) => console.warn("rooq: created markets not read from chain yet", error))
@@ -727,6 +735,20 @@ export class ChainState {
       throw new ServiceDown(RPC_SOURCE, error instanceof Error ? error.message : "log read failed");
     }
     await Promise.all([this.loadMarkets(), this.loadRelayerStatus()]);
+  }
+
+  /**
+   * Appends the funding epochs this wallet doesn't have yet, for one market. Epochs never change once written, so a market
+   * reads only its new ones, and an epoch read before a timeout stays read. Every market is read, never only the ones held.
+   */
+  private async loadFunding(market: bigint, epochs: number): Promise<void> {
+    const have = this.funding.get(market) ?? [];
+    while (have.length < epochs) {
+      const page = await readJson<{ items: { index: string; mark: string; block: string; asOf: string; dt: string }[] }>(`/v1/markets/${market}/funding?from=${have.length}&limit=${FUNDING_PAGE}`, PAGE_TIMEOUT_MS);
+      if (page.items.length === 0) break;
+      for (const e of page.items) have.push({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) });
+      this.funding.set(market, have);
+    }
   }
 
   /** A dead relayer must not stop a wallet reading its own balances: that's when it needs the direct exit most. */
