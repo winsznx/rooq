@@ -71,3 +71,6 @@ export const FAUCETS = {
 /** Rooq's account on X. */
 export const X_URL = "https://x.com/rooqtrade";
 export const X_HANDLE = "@rooqtrade";
+
+/** Rooq's Telegram group. */
+export const TELEGRAM_URL = "https://t.me/rooq_trade";

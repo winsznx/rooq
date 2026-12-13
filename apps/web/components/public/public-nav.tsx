@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/app/trade", label: copy.nav.trade },
   { href: "/how-it-works", label: "How it works" },
   { href: "/developers", label: "For builders" },
+  { href: "/stats", label: "Stats" },
   { href: "/docs", label: copy.nav.docs },
 ] as const;
 

@@ -1,4 +1,4 @@
-.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 20px var(--rq-gutter) 48px; max-width: 1120px; }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 20px var(--rq-gutter) 48px; max-width: 1120px; width: 100%; margin-inline: auto; }
 .identity { display: grid; gap: 10px; }
 .identityHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .symbol { margin: 0; font-size: clamp(32px, 4.4vw, 52px); font-weight: 400; letter-spacing: -0.02em; line-height: 1.05; }

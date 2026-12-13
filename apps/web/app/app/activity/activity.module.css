@@ -1,4 +1,4 @@
-.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px var(--rq-gutter) 48px; max-width: 1000px; }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px var(--rq-gutter) 48px; max-width: 1000px; width: 100%; margin-inline: auto; }
 .title { margin: 0; font-size: 24px; font-weight: 400; letter-spacing: -0.02em; }
 .ledger { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-large); background: var(--rq-surface); padding: 2px 16px; }
 .ledger li + li { border-top: 1px solid var(--rq-line); }

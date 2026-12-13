@@ -1,4 +1,4 @@
-.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px var(--rq-gutter) 48px; max-width: 1680px; }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px var(--rq-gutter) 48px; max-width: 1680px; width: 100%; margin-inline: auto; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .panel { min-width: 0; }

@@ -203,9 +203,10 @@ export function AssetEmblem({
   );
 }
 
-export function Address({ value, explorer = true, hideText = false }: { value: `0x${string}`; explorer?: boolean; hideText?: boolean }) {
+/** `href` overrides the explorer link, for addresses on a chain other than the one this build runs on. */
+export function Address({ value, explorer = true, hideText = false, href }: { value: `0x${string}`; explorer?: boolean; hideText?: boolean; href?: string }) {
   const [copied, setCopied] = useState(false);
-  const url = explorer ? addressUrl(value) : null;
+  const url = href ?? (explorer ? addressUrl(value) : null);
   return (
     <span className="row" style={{ "--gap": "4px" } as React.CSSProperties}>
       {hideText ? null : (

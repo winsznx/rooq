@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { APP_URL, DOCS_URL } from "@rooq/config";
 import { getAddress, numberToHex, parseAbi, type Address, type Hex } from "viem";
 import { intEnv, PORTS, REPO_ROOT, type Env } from "../lib/config";
-import { competitionRoutes, parseCompetitionConfig } from "../lib/competition";
+import { competitionRoutes, parseCompetitionConfig, standings } from "../lib/competition";
 import { CompetitionStore } from "../lib/competition-store";
 import { faucetRoutes, parseFaucetConfig, viemFaucetChain } from "../lib/faucet";
 import { FaucetStore } from "../lib/faucet-store";
@@ -24,7 +24,8 @@ import { AnalyticsIndexer, viemIndexerChain, type LogSource } from "../lib/analy
 import { OperatorBook, parseOperators } from "../lib/analytics-operators";
 import { AdminReports, type MarketMeta, type PoolMeta } from "../lib/analytics-report";
 import { adminRoutes, pageviewRoute } from "../lib/analytics-routes";
-import { buildSelectorMap, loadProtocolAbi } from "../lib/analytics-selectors";
+import { buildSelectorMap, loadProtocolAbi, WALLET_ACTIONS } from "../lib/analytics-selectors";
+import { statsRoute } from "../lib/analytics-stats";
 import { AnalyticsStore } from "../lib/analytics-store";
 import type { PricedFeed } from "../lib/analytics-prices";
 import { loadTokenConfig } from "../lib/analytics-token-config";
@@ -168,6 +169,20 @@ async function init(ctx: ServiceContext, env: Env): Promise<ServiceHandlers> {
       ? competitionRoutes({ config: competition, store: competitionStore, log, circuitPath: `${env.CIRCUITS_DIR ?? `${REPO_ROOT}zk/circuits/target`}/trade_receipt.json` }, admin.ok ? admin.token : null)
       : []),
     ...(faucet && faucetStore && faucetChain ? faucetRoutes({ config: faucet, store: faucetStore, chain: faucetChain, log }) : []),
+    statsRoute({
+      network: chain.chain.name,
+      chainId: chain.chain.id,
+      shieldedUsd: async () => (await vault.snapshot()).totalUsd,
+      liveMarkets: () => chain.markets.length,
+      wallets: () => store.activeWallets(0, [...WALLET_ACTIONS], operators.addresses).active,
+      volume,
+      competition: () => {
+        if (!competition || !competitionStore) return null;
+        const board = standings(competitionStore.entries(competition.id));
+        return { players: board.length, qualified: board.filter((s) => s.eligible).length };
+      },
+      log,
+    }),
   ];
   ctx.liveness.details = { adminEnabled: admin.ok, operators: operators.operators.length, feeds: feeds.size, tokenSlice: token !== null };
 

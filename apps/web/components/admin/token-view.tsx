@@ -120,7 +120,7 @@ export function TokenView(): React.JSX.Element {
         lede={
           <>
             {`${RANGE_LABEL[range]} for volume and trades. Prices and balances are read now. Robinhood Chain mainnet, traded in a Uniswap v4 pool launched on Pons. `}
-            {t ? <Address value={t.token} /> : null}
+            {t ? <Address value={t.token} href={`https://www.geckoterminal.com/robinhood/tokens/${t.token}`} /> : null}
           </>
         }
       />
