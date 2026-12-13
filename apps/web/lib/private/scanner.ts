@@ -132,6 +132,9 @@ export class Scanner {
 
   private readonly reader: RecordReader;
 
+  /** Off only for the on-device check that it finds exactly what a scan of every record finds. */
+  scanFromFirstUse = false;
+
   constructor(readonly seed: bigint, private readonly recordVersion: RecordVersion = 2) {
     this.main = deriveKeys(seed);
     this.reader = readerFor(recordVersion);
@@ -180,6 +183,18 @@ export class Scanner {
       }
     }
     const byOwner = new Map(usedAddresses.map((a) => [a.keys.pk.x, a]));
+    // A one-time address is first written into one of this wallet's own locks. Nothing can be sent to it before that lock
+    // is on chain, so its records start after it. Scanning only from there keeps each address's cost to the records since
+    // it was used, instead of every record ever, which grew with every trade a wallet made.
+    const firstUse = new Map<bigint, number>();
+    for (const { row, record } of ownLocks) {
+      const at = firstUse.get(record.ownerX);
+      if (at === undefined || row.leafIndex < at) firstUse.set(record.ownerX, row.leafIndex);
+    }
+    const since = (keys: WalletKeys, rows: readonly RecordRow[]): readonly RecordRow[] => {
+      const from = this.scanFromFirstUse ? firstUse.get(keys.pk.x) : undefined;
+      return from === undefined ? rows : rows.filter((r) => r.leafIndex > from);
+    };
 
     const locks: HeldLock[] = ownLocks.flatMap(({ row, record }) => {
       const a = byOwner.get(record.ownerX);
@@ -207,7 +222,7 @@ export class Scanner {
     const free = chain.records.filter((r) => r.kind === RECORD_FREE);
     const keysList = [{ index: -1, keys: this.main }, ...usedAddresses];
     for (const { index, keys } of keysList) {
-      for (const r of free) {
+      for (const r of index === -1 ? free : since(keys, free)) {
         const key = `${keys.pk.x}:${r.commitment}`;
         let n = this.noteCache.get(key);
         if (n === undefined) {
@@ -233,7 +248,7 @@ export class Scanner {
       if (payoutLock.role === ROLE_TAKER || payoutLock.role === ROLE_MAKER) {
         const slot = side === "taker" ? PAIR_CT_TAKER : PAIR_CT_MAKER;
         const versions: PairVersion[] = [];
-        for (const r of pairRows) {
+        for (const r of since(a.keys, pairRows)) {
           const key = `${a.keys.pk.x}:${r.commitment}`;
           let p = this.pairCache.get(key);
           if (p === undefined) {
@@ -243,7 +258,7 @@ export class Scanner {
           if (p) versions.push({ pair: p, leafIndex: r.leafIndex, commitment: r.commitment, nullifier: recNullifier(r.commitment, p.recNonce), block: r.block });
         }
         if (versions.length > 0) positions.push({ id: `p:${a.index}`, keyIndex: a.index, keys: a.keys, side, versions });
-        for (const r of claimRows) {
+        for (const r of since(a.keys, claimRows)) {
           const key = `${a.keys.pk.x}:${r.commitment}`;
           let c = this.claimCache.get(key);
           if (c === undefined) {
@@ -254,7 +269,7 @@ export class Scanner {
         }
       }
       if (payoutLock.role === ROLE_LP) {
-        for (const r of lpRows) {
+        for (const r of since(a.keys, lpRows)) {
           const key = `${a.keys.pk.x}:${r.commitment}`;
           let l = this.lpCache.get(key);
           if (l === undefined) {

@@ -275,6 +275,22 @@ async function handle(r: WorkerRequest): Promise<unknown> {
     case "walletTxFailed":
       engine!.walletTxFailed(r.id, r.reason, r.message);
       return true;
+    case "scanCheck": {
+      // Runs on this device only and returns counts and timings, never a note or a key.
+      if (!session || !chain) throw new Named("LOCKED", "Open your account first.", false);
+      const rt = await loadRuntime();
+      const summary = (d: ReturnType<InstanceType<Runtime["Scanner"]>["decode"]>) => JSON.stringify({ n: d.notes.map((x) => `${x.leafIndex}:${x.value}`), l: d.locks.map((x) => x.leafIndex), p: d.positions.map((x) => `${x.id}:${x.versions.map((v) => v.leafIndex).join(",")}`), c: d.claims.map((x) => x.leafIndex), lp: d.lps.map((x) => x.leafIndex), a: d.nextAddress, k: d.nextDeposit });
+      const run = (bounded: boolean) => {
+        const s = new rt.Scanner(session!.seed, PRIVATE_RECORD_VERSION);
+        s.scanFromFirstUse = bounded;
+        const t = performance.now();
+        const d = s.decode(chain!);
+        return { ms: Math.round(performance.now() - t), d, key: summary(d) };
+      };
+      const full = run(false);
+      const fast = run(true);
+      return { match: full.key === fast.key, fullMs: full.ms, fastMs: fast.ms, addresses: full.d.nextAddress, notes: full.d.notes.length, positions: full.d.positions.length, claims: full.d.claims.length, locks: full.d.locks.length };
+    }
     case "syncNow":
       void engine!.syncOnce();
       return true;

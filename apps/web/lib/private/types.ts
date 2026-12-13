@@ -312,6 +312,7 @@ export type WorkerRequest =
   | { m: "walletTxFailed"; id: string; reason: string; message: string }
   | { m: "dismissOp"; id: string }
   | { m: "syncNow" }
+  | { m: "scanCheck" }
   | { m: "tradeReceipt"; positionId: string; disclosure: Disclosure; competition: ReceiptCompetition | null };
 
 /** A competition a trade receipt is made for: the proof is bound to its id and the entrant's handle, and to its window. */

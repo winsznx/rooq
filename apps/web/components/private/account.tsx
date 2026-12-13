@@ -248,7 +248,40 @@ export function AccountSettings() {
       </div>
       <RememberCard />
       <DeviceLoss />
+      {status === "unlocked" ? <ScanCheck /> : null}
     </section>
+  );
+}
+
+type ScanCheckResult = Awaited<ReturnType<typeof wallet.scanCheck>>;
+
+/**
+ * Shown only with ?scancheck=1 in the address. Compares the full record scan with the faster one on this device and shows
+ * whether they found the same things. Counts and timings only; nothing is sent anywhere.
+ */
+function ScanCheck() {
+  const [enabled] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("scancheck") === "1");
+  const [result, setResult] = useState<ScanCheckResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!enabled) return null;
+  const run = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      setResult(await wallet.scanCheck());
+    } catch (error) {
+      setFailed(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={styles.stack} data-testid="scan-check">
+      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void run()}>{busy ? "Checking, this can take a few minutes" : "Run scan check"}</button>
+      {result ? <p className="notice" role="status">{`${result.match ? "MATCH" : "MISMATCH"}: ${result.addresses} addresses, ${result.notes} notes, ${result.locks} locks, ${result.positions} positions, ${result.claims} claims. Full scan ${(result.fullMs / 1000).toFixed(1)} s, new scan ${(result.fastMs / 1000).toFixed(1)} s.`}</p> : null}
+      {failed ? <p className="field-error" role="alert">{failed}</p> : null}
+    </div>
   );
 }
 

@@ -155,4 +155,5 @@ export const wallet = {
   walletTxSent: (id: string, hash: Hex) => call<boolean>({ m: "walletTxSent", id, hash }),
   walletTxFailed: (id: string, reason: string, message: string) => call<boolean>({ m: "walletTxFailed", id, reason, message }),
   syncNow: () => call<boolean>({ m: "syncNow" }),
+  scanCheck: () => call<{ match: boolean; fullMs: number; fastMs: number; addresses: number; notes: number; positions: number; claims: number; locks: number }>({ m: "scanCheck" }),
 };
