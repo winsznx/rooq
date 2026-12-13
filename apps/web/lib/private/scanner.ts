@@ -468,7 +468,7 @@ function buildActivity(chain: ChainState, d: Decoded, positions: ReadonlyMap<num
     const size = formatFixed(first.pair.size, 18, 4);
     const role = h.side === "maker" ? "Backed" : "Opened";
     out.push({
-      icons: [{ market: first.pair.market }], id: `open:${h.id}`, kind: "open", title: `${role} ${sideWord} ${size} ${label}`, detail: `Filled at ${px(first.pair.entry)}.`, block: first.block, tx: null,
+      icons: [{ market: first.pair.market }], id: `open:${h.id}`, kind: "open", role: h.side === "maker" ? "maker" : "taker", title: `${role} ${sideWord} ${size} ${label}`, detail: `Filled at ${px(first.pair.entry)}.`, block: first.block, tx: null,
       fields: [{ label: "Size", value: `${size} ${label}` }, { label: "Entry", value: px(first.pair.entry) }, { label: "Your margin", value: amt(first.pair.asset, h.side === "taker" ? first.pair.takerMargin : first.pair.makerMargin) }], receipts: [],
     });
     for (let i = 1; i < h.versions.length; i++) {

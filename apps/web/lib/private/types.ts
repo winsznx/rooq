@@ -179,6 +179,8 @@ export interface ActivityEntry {
   readonly id: string;
   readonly icons: readonly OpIcon[];
   readonly kind: ActivityKind;
+  /** On an opened position: whether this account took the trade or backed it as the maker. */
+  readonly role?: "taker" | "maker";
   readonly title: string;
   readonly detail: string;
   readonly block: bigint | null;
