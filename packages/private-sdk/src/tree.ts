@@ -65,6 +65,26 @@ export class MerkleTree {
     return index;
   }
 
+  /**
+   * Appends many leaves at once and hashes each affected node a single time, bottom up: about one hash per leaf plus one
+   * per level, against `depth` hashes per leaf for insert(). Same tree, same root.
+   */
+  insertMany(leaves: readonly bigint[]): void {
+    if (leaves.length === 0) return;
+    const first = this.size;
+    if (first + leaves.length > 2 ** this.depth) throw new RangeError("tree full");
+    this.layers[0]!.push(...leaves);
+    let lo = first;
+    let hi = first + leaves.length - 1;
+    for (let level = 0; level < this.depth; level++) {
+      const pLo = lo >> 1;
+      const pHi = hi >> 1;
+      for (let parent = pLo; parent <= pHi; parent++) this.layers[level + 1]![parent] = hash([T_NODE, this.node(level, parent * 2), this.node(level, parent * 2 + 1)]);
+      lo = pLo;
+      hi = pHi;
+    }
+  }
+
   /** Siblings from leaf to root for `index` (which may be the next empty slot). */
   path(index: number): bigint[] {
     const out: bigint[] = [];

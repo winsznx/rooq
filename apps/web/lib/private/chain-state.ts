@@ -186,8 +186,11 @@ function assertDeployed(): void {
   if (PRIVATE_NOT_DEPLOYED) throw new ServiceDown("read", NOT_DEPLOYED);
 }
 
-/** A record page is about 1.7 KB per record uncompressed, so 64 keeps each one near 110 KB: small enough to finish on a slow phone. */
-const PAGE_LIMIT = 64;
+/**
+ * Pages cover only the newest records now (finished history comes in shared blocks), at most one block's worth. A record
+ * is about 1.7 KB, so 256 is about 430 KB before compression and roughly half that on the wire.
+ */
+const PAGE_LIMIT = 256;
 const PAGE_TIMEOUT_MS = 20_000;
 
 /** How often the chain data on this device is rewritten at most, while it keeps moving. */
@@ -803,12 +806,12 @@ export class ChainState {
     // Finished blocks fetched by loadHistory, inserted in order while they continue the tree exactly where it stands.
     for (const c of this.leafChunks) {
       if (c.from > this.tree.size) break;
-      for (let i = this.tree.size - c.from; i < c.leaves.length; i++) this.tree.insert(BigInt(c.leaves[i]!));
+      this.tree.insertMany(c.leaves.slice(this.tree.size - c.from).map(BigInt));
     }
     this.leafChunks = [];
     for (;;) {
       const page = await readJson<{ leaves: Hex[]; processed: number; root: Hex }>(`/v1/tree/leaves?from=${this.tree.size}&limit=512`);
-      for (const leaf of page.leaves) this.tree.insert(BigInt(leaf));
+      this.tree.insertMany(page.leaves.map(BigInt));
       this.processed = page.processed;
       if (page.leaves.length === 0 || this.tree.size >= page.processed) {
         this.root = page.root;

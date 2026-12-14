@@ -56,3 +56,36 @@ describe("a note tree rebuilt from stored layers", () => {
     expect(() => MerkleTree.fromLayers(built(3).exportLayers(), DEPTH + 1)).toThrow(/depth/);
   });
 });
+
+describe("adding leaves in bulk", () => {
+  beforeAll(async () => {
+    await initCrypto();
+  });
+
+  it("builds exactly the tree one-by-one inserts build, in any split", () => {
+    // #given 41 leaves added one at a time
+    const leaves = Array.from({ length: 41 }, (_, i) => BigInt(i + 7) * 7919n);
+    const one = new MerkleTree(DEPTH);
+    for (const l of leaves) one.insert(l);
+    // #when the same leaves arrive in uneven batches
+    const bulk = new MerkleTree(DEPTH);
+    for (const [a, b] of [[0, 1], [1, 9], [9, 10], [10, 33], [33, 41]] as const) bulk.insertMany(leaves.slice(a, b));
+    // #then every node a proof can read matches
+    expect([bulk.root(), ...Array.from({ length: 42 }, (_, i) => bulk.path(i).join())]).toEqual([one.root(), ...Array.from({ length: 42 }, (_, i) => one.path(i).join())]);
+  });
+
+  it("keeps working with single inserts after a bulk add", () => {
+    const a = new MerkleTree(DEPTH);
+    a.insertMany([1n, 2n, 3n]);
+    a.insert(4n);
+    const b = new MerkleTree(DEPTH);
+    for (const l of [1n, 2n, 3n, 4n]) b.insert(l);
+    expect(a.root()).toBe(b.root());
+  });
+
+  it("ignores an empty batch and refuses to overflow", () => {
+    const t = new MerkleTree(2);
+    t.insertMany([]);
+    expect(() => t.insertMany([1n, 2n, 3n, 4n, 5n])).toThrow(/full/);
+  });
+});
