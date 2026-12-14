@@ -174,7 +174,7 @@ export function competitionRoutes(d: CompetitionDeps, adminToken: string | null)
       pattern: base,
       perMinute: 120,
       handler: () => json({
-        id: d.config.id, title: d.config.title, startsAt: d.config.startsAt, endsAt: d.config.endsAt, postUrl: d.config.postUrl, scoring: "best-trade-return-on-margin",
+        id: d.config.id, title: d.config.title, startsAt: d.config.startsAt, endsAt: d.config.endsAt, postUrl: d.config.postUrl, scoring: "average-return-on-margin",
         chains: d.config.chains.map((c) => ({ chainId: c.chainId, name: c.name, deploymentId: c.deploymentId.toString(), minLeaf: Number(c.minLeaf), minMargin: c.minMargin.toString() })),
       }),
     },
