@@ -202,6 +202,39 @@ async function inBatches<T>(items: readonly T[], size: number, run: (item: T) =>
   for (let i = 0; i < items.length; i += size) await Promise.all(items.slice(i, i + size).map(run));
 }
 
+/** Must match CHUNK_SIZE in the read API (apps/private-services/src/lib/history-chunks.ts). */
+const HISTORY_CHUNK = 1024;
+const HISTORY_PARALLEL = 4;
+const HISTORY_TIMEOUT_MS = 30_000;
+
+/** Served through the site's own path when it has one, so blocks come from the CDN near the visitor; else from the read API. */
+function historyUrl(kind: string, chunk: number, reorgs: number): string {
+  const site = typeof self !== "undefined" && "location" in self && /^https?:/.test(self.location.origin) ? self.location.origin : null;
+  return site ? `${site}/_history/${kind}/${chunk}?r=${reorgs}` : `${PRIVATE_READ_URL}/v1/history/${kind}/${chunk}?r=${reorgs}`;
+}
+
+/** Fetches blocks [from's block, full) a few at a time and returns the unbroken run from the start; stops at the first gap. */
+async function fetchChunks<T>(kind: string, from: number, full: number, reorgs: number): Promise<{ chunk: number; body: T }[]> {
+  const out: { chunk: number; body: T }[] = [];
+  for (let c = Math.floor(from / HISTORY_CHUNK); c < full; c += HISTORY_PARALLEL) {
+    const batch = Array.from({ length: Math.min(HISTORY_PARALLEL, full - c) }, (_, i) => c + i);
+    const got = await Promise.all(batch.map(async (chunk) => {
+      try {
+        const res = await fetch(historyUrl(kind, chunk, reorgs), { signal: AbortSignal.timeout(HISTORY_TIMEOUT_MS) });
+        return res.ok ? { chunk, body: (await res.json()) as T } : null;
+      } catch (error) {
+        console.warn("rooq: history block not loaded, paging instead", kind, chunk, error);
+        return null;
+      }
+    }));
+    for (const g of got) {
+      if (!g) return out;
+      out.push(g);
+    }
+  }
+  return out;
+}
+
 const readPage = <T>(path: string): PageReader<T> => (from) => readJson<{ items: T[]; nextFrom: number | null }>(`${path}?from=${from}&limit=${PAGE_LIMIT}`, PAGE_TIMEOUT_MS);
 
 /**
@@ -283,6 +316,8 @@ export class ChainState {
   private restoreTried = false;
   /** Tree layers from storage, rebuilt into the tree when the first account sync needs it. */
   private pendingLayers: readonly (readonly bigint[])[] | null = null;
+  /** Leaf blocks fetched ahead of the tree build, consumed by syncTree. */
+  private leafChunks: { from: number; leaves: Hex[] }[] = [];
   private savedMark = "";
   private savedAt = 0;
   private saving: Promise<void> | null = null;
@@ -330,6 +365,7 @@ export class ChainState {
   }
 
   private reset(): void {
+    this.leafChunks = [];
     if (this.deployment) void dropSnapshot(this.cacheKeyNow());
     this.pendingLayers = null;
     this.savedMark = "";
@@ -417,6 +453,31 @@ export class ChainState {
       this.restoreTried = true;
       await this.restore();
     }
+  }
+
+  /**
+   * Finished history comes in shared blocks of HISTORY_CHUNK leaf indices, fetched a few at a time, so a first visit asks
+   * for a handful of files instead of a hundred small pages. Every wallet fetches the same blocks. Each kind stops at its
+   * first block that isn't served (not final yet, a reorg, an old read API) and pages the rest as before; everything
+   * applied here is checked against the tree root on chain by the anchor check, like any other read.
+   */
+  private async loadHistory(reorgs: number, processed: number): Promise<void> {
+    const full = Math.floor(processed / HISTORY_CHUNK);
+    const treeSize = this.treeState?.size ?? this.pendingLayers?.[0]?.length ?? 0;
+    const [records, deposits, leaves] = await Promise.all([
+      fetchChunks<{ items: { leafIndex: number; kind: number; commitment: Hex; ciphertext: Hex[]; block: string }[] }>("records", this.recordsFrom, full, reorgs),
+      fetchChunks<{ items: { leafIndex: number; asset: Hex; amount: string; inner: Hex; block: string }[] }>("deposits", this.depositsFrom, full, reorgs),
+      fetchChunks<{ from: number; leaves: Hex[] }>("leaves", treeSize, full, reorgs),
+    ]);
+    for (const { chunk, body } of records) {
+      for (const r of body.items) if (r.leafIndex >= this.recordsFrom) this.records.push({ leafIndex: r.leafIndex, kind: r.kind, commitment: BigInt(r.commitment), ciphertext: r.ciphertext.map(BigInt), block: BigInt(r.block) });
+      this.recordsFrom = Math.max(this.recordsFrom, (chunk + 1) * HISTORY_CHUNK);
+    }
+    for (const { chunk, body } of deposits) {
+      for (const d of body.items) if (d.leafIndex >= this.depositsFrom) this.deposits.push({ leafIndex: d.leafIndex, asset: BigInt(d.asset), amount: BigInt(d.amount), inner: BigInt(d.inner), block: BigInt(d.block) });
+      this.depositsFrom = Math.max(this.depositsFrom, (chunk + 1) * HISTORY_CHUNK);
+    }
+    this.leafChunks = leaves.map((l) => ({ from: l.body.from, leaves: l.body.leaves }));
   }
 
   private cacheKeyNow(): string {
@@ -735,6 +796,12 @@ export class ChainState {
       }
       this.treeState = tree ?? new MerkleTree();
     }
+    // Finished blocks fetched by loadHistory, inserted in order while they continue the tree exactly where it stands.
+    for (const c of this.leafChunks) {
+      if (c.from > this.tree.size) break;
+      for (let i = this.tree.size - c.from; i < c.leaves.length; i++) this.tree.insert(BigInt(c.leaves[i]!));
+    }
+    this.leafChunks = [];
     for (;;) {
       const page = await readJson<{ leaves: Hex[]; processed: number; root: Hex }>(`/v1/tree/leaves?from=${this.tree.size}&limit=512`);
       for (const leaf of page.leaves) this.tree.insert(BigInt(leaf));
@@ -804,6 +871,7 @@ export class ChainState {
     this.queueLength = s.queueLength;
     if (this.tokens.size === 0) await this.loadPublic();
     await this.loadDeployment();
+    await this.loadHistory(s.reorgs, s.processed);
     await pageEach(readPage<{ leafIndex: number; kind: number; commitment: Hex; ciphertext: Hex[]; block: string }>("/v1/records"), this.recordsFrom, (items) => {
       for (const r of items) this.records.push({ leafIndex: r.leafIndex, kind: r.kind, commitment: BigInt(r.commitment), ciphertext: r.ciphertext.map(BigInt), block: BigInt(r.block) });
       this.recordsFrom = items.at(-1)!.leafIndex + 1;

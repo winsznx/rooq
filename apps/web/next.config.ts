@@ -17,6 +17,9 @@ const buildId = isDev ? null : process.env.NEXT_PUBLIC_BUILD_ID ?? process.env.V
 
 const connect = connectSources(isDev).join(" ");
 
+/** This site's read API. Finished history blocks are proxied through the site so Vercel's CDN can keep them near visitors. */
+const readUrl = process.env.NEXT_PUBLIC_PRIVATE_READ_URL ?? "http://127.0.0.1:8710";
+
 /** For pages outside /app. The app itself gets a per-request nonce policy from proxy.ts. */
 const csp = [
   "default-src 'self'",
@@ -45,11 +48,16 @@ const nextConfig: NextConfig = {
     remotePatterns: [],
   },
   // Posts and cards link the short form, so it has to keep working.
+  async rewrites() {
+    return [{ source: "/_history/:kind/:chunk", destination: `${readUrl}/v1/history/:kind/:chunk` }];
+  },
   async redirects() {
     return [{ source: "/competition", destination: "/app/competition", permanent: false }];
   },
   async headers() {
     return [
+      // Projects made before April 2026 cache proxied responses only when asked to. The read API marks each block immutable.
+      { source: "/_history/:path*", headers: [{ key: "x-vercel-enable-rewrite-caching", value: "1" }] },
       { source: "/((?!app(?:/|$)).*)", headers: [{ key: "Content-Security-Policy", value: csp }] },
       {
         source: "/:path*",
