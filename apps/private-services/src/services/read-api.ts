@@ -13,7 +13,7 @@ import { FoldedRatios } from "../lib/folded-ratios";
 import { lastGood } from "../lib/last-good";
 import { PublicIndex } from "../lib/public-index";
 import { forwardQuote } from "../lib/quote-proxy";
-import { fundingView, wantsCompact } from "../lib/funding-view";
+import { ALL_FUNDING_LIMIT, allFundingPage, fundingView, wantsCompact } from "../lib/funding-view";
 import { CHUNK_KINDS, HistoryChunks, IMMUTABLE, type ChunkKind } from "../lib/history-chunks";
 import type { Hex } from "viem";
 
@@ -203,6 +203,11 @@ function buildRoutes(ctx: ServiceContext, index: PublicIndex): Route[] {
         const view = (await marketsBody()).byId.get(BigInt(params.id ?? "0"));
         return view === undefined ? json({ reasonCode: "UNKNOWN_MARKET", message: "Unknown market." }, 404) : json(view);
       },
+    },
+    {
+      // Every market's funding history in one paged list, so a first visit makes one request instead of one per market.
+      method: "GET", pattern: "/v1/funding", perMinute: READ_PER_MINUTE,
+      handler: ({ url }) => json({ ...allFundingPage(ledger.funding, fromParam(url), limitParam(url, ALL_FUNDING_LIMIT, ALL_FUNDING_LIMIT)), reorgs: ledger.reorgs }),
     },
     {
       method: "GET", pattern: "/v1/markets/:id/funding", perMinute: READ_PER_MINUTE,
