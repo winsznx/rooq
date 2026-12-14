@@ -156,6 +156,7 @@ function chooseDecide(): Decide {
         for (const line of r.summary.split("\n").filter(Boolean)) log(`    ${line}`);
         for (const id of r.receiptIds) log(`  receipt ${id}  check it at https://offrouter.org/proof or GET https://offrouter.org/v1/private/receipts/${id}`);
       },
+      onGuard: (g) => log(`  read guard (Agent Wormhole): ${g.decision}, ${g.charsScanned} chars scanned${g.findings.length ? `, findings ${g.findings.map((f) => `${f.code}/${f.severity}`).join(" ")}` : ", no findings"}`),
     });
   }
   if (how !== "offrouter") throw new Error(`--decide must be fixed, offrouter or hybrid, not ${how}`);

@@ -6,6 +6,7 @@
  */
 import { requiredMargin, type MarketView, type TradeDecision } from "./agent-wallet";
 import type { Decide } from "./agent-run";
+import { inspectQuoteText } from "wormhole-x402/quotetext";
 
 const WAD = 10n ** 18n;
 
@@ -234,6 +235,26 @@ export interface HybridDecisionOptions extends Omit<OffRouterDecisionOptions, "m
   readonly decideModel?: string;
   readonly onRead?: (read: { model: string; summary: string; receiptIds: readonly string[] }) => void;
   readonly onCall?: (call: OffRouterCall) => void;
+  /** Every read-guard verdict, clean or not, so a run can log what was checked. */
+  readonly onGuard?: (guard: ReadGuardReport) => void;
+}
+
+export interface ReadGuardReport {
+  readonly decision: "allow" | "refuse" | "abstain";
+  /** Rule codes and severities only: the matched text is never echoed, so a log line can't carry the payload onward. */
+  readonly findings: readonly { readonly code: string; readonly severity: string }[];
+  readonly charsScanned: number;
+}
+
+/**
+ * The read model is asked for this week's news, so its summary carries outside text into the prompt of the model that
+ * picks the trade. Agent Wormhole's quote-text scanner (offline, no imports, no network) checks it first: a critical
+ * finding or an unreadable summary stops the run before the second model sees it. It catches instruction overrides, not
+ * persuasion, so the hard limits in toTradeDecision stay the real bound on what any answer can do.
+ */
+export function guardRead(summary: string): ReadGuardReport {
+  const v = inspectQuoteText({ description: summary });
+  return { decision: v.decision, findings: v.findings.map((f) => ({ code: f.code, severity: f.severity })), charsScanned: v.charsScanned };
 }
 
 /** Two calls: one model reads the market, a second turns that read into the strict JSON trade. Both receipts are kept. */
@@ -249,6 +270,9 @@ export function hybridDecision(o: HybridDecisionOptions): Decide {
     const summary = read.content.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     if (!summary) throw new DecisionRefused(`${readModel} returned no market read`);
     o.onRead?.({ model: readModel, summary, receiptIds: read.receiptIds });
+    const guard = guardRead(summary);
+    o.onGuard?.(guard);
+    if (guard.decision !== "allow") throw new DecisionRefused(`the market read failed the read guard (${guard.decision}: ${guard.findings.map((f) => f.code).join(", ") || "unreadable"}); no trade`);
     const messages = buildMessages(offered, o.limits, o.collateral, o.collateralDecimals);
     messages.push({ role: "user", content: `Market read from ${readModel}:\n${summary}\n\nBase the reason on price action, momentum or funding.` });
     const decided = await chat(doFetch, base, o.apiKey, decideModel, messages, 4000);
