@@ -319,6 +319,8 @@ export class ChainState {
   private restoreTried = false;
   /** Tree layers from storage, rebuilt into the tree when the first account sync needs it. */
   private pendingLayers: readonly (readonly bigint[])[] | null = null;
+  /** False once the read API answered /v1/funding with 404 (an older release), so funding is read market by market. */
+  private allFundingRoute = true;
   /** Leaf blocks fetched ahead of the tree build, consumed by syncTree. */
   private leafChunks: { from: number; leaves: Hex[] }[] = [];
   private savedMark = "";
@@ -651,9 +653,8 @@ export class ChainState {
       markAgeSeconds: now !== null ? Math.max(0, Number(now - BigInt(m.markUpdatedAt))) : null, imrWad: BigInt(m.imrWad), mmrWad: BigInt(m.mmrWad), penaltyBps: BigInt(m.penaltyBps), scale: BigInt(m.scale), takerFeeBps: BigInt(m.takerFeeBps),
       maxPairSize: BigInt(m.maxPairSize), maxCloseSpreadBps: caps[i] ?? null, maxOiUsdWad: BigInt(m.maxOiUsdWad), maxFundingPerHourWad: BigInt(m.maxFundingPerHourWad), fundingIndex: BigInt(m.funding.index), fundingLastEpoch: BigInt(m.funding.lastEpoch), fundingEpochs: m.funding.epochs,
     }));
-    const stale = markets.filter((m) => (this.funding.get(BigInt(m.market))?.length ?? 0) < m.funding.epochs);
     const [, pools] = await Promise.all([
-      inBatches(stale, FUNDING_PARALLEL, (m) => this.loadFunding(BigInt(m.market), m.funding.epochs)),
+      this.syncFunding(markets.map((m) => ({ id: BigInt(m.market), epochs: m.funding.epochs }))),
       readJson<{ spot: Address | null; pools: { id: string; token0: Hex; token1: Hex; feeBps: string; seeded: boolean }[] }>("/v1/spot/pools"),
     ]);
     for (const [id, view] of this.createdViews) if (!this.markets.some((m) => m.id === id)) this.markets.push(view);
@@ -901,6 +902,41 @@ export class ChainState {
     }
     await Promise.all([this.loadMarkets(), this.loadRelayerStatus()]);
     this.persist();
+  }
+
+  /**
+   * Brings every market's funding epochs up to the count the market reports. One request reads new epochs of all markets
+   * at once (the wallet's position is how many it holds); each market is then checked against its own count, and any that
+   * doesn't match, or a read API without the combined route, is read market by market as before.
+   */
+  private async syncFunding(markets: readonly { id: bigint; epochs: number }[]): Promise<void> {
+    const behind = () => markets.filter((m) => (this.funding.get(m.id)?.length ?? 0) < m.epochs);
+    if (behind().length === 0) return;
+    if (this.allFundingRoute) {
+      try {
+        let from = 0;
+        for (const e of this.funding.values()) from += e.length;
+        for (;;) {
+          const page = await readJson<{ items: { market: string; index: string; mark: string; block: string; asOf: string; dt: string }[]; nextFrom: number | null }>(`/v1/funding?from=${from}`, PAGE_TIMEOUT_MS);
+          for (const e of page.items) {
+            const id = BigInt(e.market);
+            const have = this.funding.get(id) ?? [];
+            // A position that ran ahead of a market can repeat an epoch it holds: keep each market strictly in time order.
+            if (have.length > 0 && Number(e.asOf) <= have.at(-1)!.asOf) continue;
+            have.push({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) });
+            this.funding.set(id, have);
+          }
+          from += page.items.length;
+          if (page.nextFrom === null || page.items.length === 0) break;
+        }
+      } catch (error) {
+        if (!(error instanceof ServiceDown)) throw error;
+        if (error.detail.startsWith("404")) this.allFundingRoute = false;
+        else console.warn("rooq: combined funding read failed, reading by market", error);
+      }
+    }
+    for (const m of markets) if ((this.funding.get(m.id)?.length ?? 0) > m.epochs) this.funding.delete(m.id);
+    await inBatches(behind(), FUNDING_PARALLEL, (m) => this.loadFunding(m.id, m.epochs));
   }
 
   /**
