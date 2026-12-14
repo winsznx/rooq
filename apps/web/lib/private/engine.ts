@@ -36,6 +36,8 @@ interface OpRecord extends PrivateOp {
 
 const RETRY_REASONS = new Set(["INVALID_PROOF", "UNKNOWN_ROOT", "STALE_AS_OF", "NULLIFIER_SPENT", "NULLIFIER_IN_FLIGHT"]);
 const MAX_ATTEMPTS = 3;
+/** Combines started one after another for one balance before stopping; each merges two notes into one. */
+const MAX_COMBINE_STEPS = 12;
 const RELAYER_DOWN: ReadonlySet<string> = new Set(["RELAYER_UNAVAILABLE", "QUEUE_FULL", "INSUFFICIENT_GAS", "RPC_UNAVAILABLE", "NOT_READY", "TX_TIMEOUT"]);
 const NOT_IN_TREE_WAIT_MS = 180_000;
 /**
@@ -112,6 +114,8 @@ export class Engine {
   private deposits = new DepositReservations(DEPOSIT_GAP);
   private lastSyncError: string | null = null;
   private foldedRatiosDue = 0;
+  /** An asset whose balance is being merged into one note, one combine at a time, and how many combines that has taken. */
+  private combining: { asset: Hex; steps: number } | null = null;
   view: PrivateView | null = null;
   private stopped = false;
 
@@ -174,6 +178,7 @@ export class Engine {
       this.lastSyncError = null;
       this.view = buildView(this.chain, this.decoded, this.address, { error: null });
       this.settleWaiting();
+      this.continueCombine();
       // Balances and positions show now. Claim ratios come from extra chain reads and only decide when a claim turns
       // redeemable, so they land with the next publish instead of holding the whole account back.
       this.publish();
@@ -535,8 +540,29 @@ export class Engine {
     this.update(id, { stage: "recovery_required", reason: "NO_RECEIPT", canRetry: false, message: "No receipt after ten minutes. Check your wallet's history before retrying." });
   }
 
+  /**
+   * One proof spends at most two notes from one address, and every payout lands at its own address, so a balance that has
+   * seen a few trades needs several combines before it is one note. After each one lands, start the next, until the
+   * balance is a single note in the tree. Never more than MAX_COMBINE_STEPS in a row, and never two at once.
+   */
+  private continueCombine(): void {
+    const c = this.combining;
+    if (!c || !this.decoded || this.stopped) return;
+    if (this.ops.some((o) => o.intent.t === "combine" && ACTIVE.has(o.stage))) return;
+    const mine = this.decoded.notes.filter((n) => n.asset === BigInt(c.asset));
+    // Wait for the last combine's note to enter the tree, or the next one would work from an incomplete picture.
+    if (mine.some((n) => n.leafIndex >= this.chain.processed)) return;
+    if (mine.length <= 1 || c.steps >= MAX_COMBINE_STEPS) {
+      this.combining = null;
+      return;
+    }
+    this.combining = { asset: c.asset, steps: c.steps + 1 };
+    void this.start({ intent: { t: "combine", asset: c.asset }, title: `Combine notes, step ${c.steps + 1}`, href: "/app/portfolio" });
+  }
+
   private async settle(id: string): Promise<void> {
     const op = this.ops.find((o) => o.id === id)!;
+    if (op.intent.t === "combine" && (!this.combining || this.combining.asset !== op.intent.asset)) this.combining = { asset: op.intent.asset, steps: 1 };
     if (!this.needsWait(op)) {
       this.update(id, { stage: "confirmed", message: null, reason: null });
       await this.syncOnce();
@@ -618,7 +644,7 @@ export class Engine {
     const free = this.decoded!.notes.filter((n) => n.asset === BigInt(asset) && n.leafIndex < this.chain.processed).reduce((s, n) => s + n.value, 0n);
     const arriving = this.decoded!.notes.filter((n) => n.asset === BigInt(asset) && n.leafIndex >= this.chain.processed).reduce((s, n) => s + n.value, 0n);
     if (free < amount && free + arriving >= amount) throw new Named("NOT_IN_TREE", "Waiting for your funds to enter the private tree.");
-    if (free >= amount) throw new Named("FRAGMENTED", "Your balance is split across too many notes for one proof. Combine them in Funds, then try again.", false);
+    if (free >= amount) throw new Named("FRAGMENTED", "Your balance is in separate pieces from earlier trades, and one order can use only part of it. Press Combine in Portfolio once: it merges them step by step. Then try again.", false);
     throw new Named("INSUFFICIENT_PRIVATE_BALANCE", "Your private balance doesn't cover this.", false);
   }
 

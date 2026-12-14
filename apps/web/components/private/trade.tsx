@@ -54,7 +54,10 @@ function Ticket({ view, m, symbol, routeKey }: { view: PrivateView; m: MarketVie
   const required = im !== null && fee !== null ? im + fee : null;
   const free = balanceOf(view, m.collateral);
   const overBalance = unlocked && marginInput !== null && marginInput > free;
-  const ready = size !== null && size > 0n && size <= m.maxPairSize && marginInput !== null && required !== null && marginInput >= required && !overBalance && limit !== null;
+  // One order spends at most two notes from one address. The rest of the balance has to be combined first.
+  const spendable = view.balances.find((b) => b.asset.toLowerCase() === m.collateral.toLowerCase())?.largestSpendable ?? 0n;
+  const fragmented = unlocked && marginInput !== null && !overBalance && marginInput > spendable;
+  const ready = size !== null && size > 0n && size <= m.maxPairSize && marginInput !== null && required !== null && marginInput >= required && !overBalance && !fragmented && limit !== null;
   const go = async () => {
     if (!ready || size === null || marginInput === null || limit === null) return;
     setNote(null);
@@ -103,6 +106,12 @@ function Ticket({ view, m, symbol, routeKey }: { view: PrivateView; m: MarketVie
       </div>
       <p className={styles.note}>Rooq locks your margin privately and waits for a maker. A match isn&apos;t guaranteed. If nothing matches by expiry, your funds come back.{m.maxCloseSpreadBps !== null ? " When you close, the price is the mark less your maker's close spread, which this market caps at the figure above." : ""}</p>
       <RelayLabel />
+      {fragmented ? (
+        <div className="notice" data-tone="warning" role="alert" data-testid="fragmented">
+          <p>{`Up to ${amountText(view, m.collateral, spendable, 2)} can go into one order right now. The rest of your balance is in separate pieces from earlier trades. Combine merges them, a step at a time, and you can place this order when it's done.`}</p>
+          <button type="button" className="btn btn-sm" onClick={() => void wallet.start({ t: "combine", asset: m.collateral }, `Combine ${token.symbol} notes`, "/app/portfolio")}>Combine my balance</button>
+        </div>
+      ) : null}
       {!m.markFresh ? <p className="notice" data-tone="warning" role="alert">The price is out of date. New positions are blocked until it refreshes.</p> : null}
       {note ? <p className="notice" role="status">{note}</p> : null}
       {awaitingConfirm && limit !== null ? (
