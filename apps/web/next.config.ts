@@ -15,6 +15,12 @@ function gitRevision(): string | null {
 /** A dated id stands in when the checkout has no commit to name. Development keeps the status bar's "dev". */
 const buildId = isDev ? null : process.env.NEXT_PUBLIC_BUILD_ID ?? process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? gitRevision() ?? new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
 
+/**
+ * Unique to every build, unlike NEXT_PUBLIC_BUILD_ID (a fixed label on the hosted projects). An open tab compares its own
+ * with /api/version to know a newer deployment is live.
+ */
+const deployId = isDev ? null : process.env.VERCEL_DEPLOYMENT_ID ?? `${Date.now().toString(36)}`;
+
 const connect = connectSources(isDev).join(" ");
 
 /** This site's read API. Finished history blocks are proxied through the site so Vercel's CDN can keep them near visitors. */
@@ -35,7 +41,7 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  env: buildId ? { NEXT_PUBLIC_BUILD_ID: buildId } : {},
+  env: { ...(buildId ? { NEXT_PUBLIC_BUILD_ID: buildId } : {}), ...(deployId ? { NEXT_PUBLIC_DEPLOY_ID: deployId } : {}) },
   reactStrictMode: true,
   turbopack: { resolveAlias: { "@base-org/account": "./lib/empty-module.ts" } },
   agentRules: false,

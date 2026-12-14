@@ -7,7 +7,7 @@ const CHECK_EVERY_MS = 5 * 60_000;
 const BUSY = new Set(["preparing_proof", "queued", "submitted", "included", "rechecking", "awaiting_signature"]);
 
 /** The build this tab loaded. Development has none, so the check stays off there. */
-const LOADED_BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? null;
+const LOADED_BUILD = process.env.NEXT_PUBLIC_DEPLOY_ID ?? null;
 
 /**
  * Asks the server which build it serves, every few minutes and whenever the tab comes back into view, and offers a
