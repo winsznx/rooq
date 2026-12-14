@@ -126,6 +126,9 @@ export function PositionDialog({ id, onClose }: { id: string | null; onClose: ()
   const reduceWad = parseDecimal(reduce, 18);
   const isTaker = p.side === "taker";
   const marginBlock = changeBlock(view, p, mode, mode === "add" ? parsed : null);
+  const bal = view.balances.find((b) => b.asset.toLowerCase() === p.asset.toLowerCase());
+  // A top-up spends exactly one note, so the largest single note is the most it can add right now.
+  const addFragmented = mode === "add" && parsed !== null && parsed > 0n && bal !== undefined && parsed <= bal.free && parsed > bal.largestNote;
   const reduceBlock = changeBlock(view, p, "reduce", null);
   const start = (t: Parameters<typeof wallet.start>[0], label: string) => {
     void wallet.start(t, label, "/app/portfolio");
@@ -147,7 +150,13 @@ export function PositionDialog({ id, onClose }: { id: string | null; onClose: ()
             <AmountField label={mode === "add" ? "Add margin" : "Remove margin"} value={amount} onChange={setAmount} decimals={token.decimals} unit={token.symbol} balanceLabel={mode === "add" ? "Private balance" : "Your margin"} balance={mode === "add" ? balanceOf(view, p.asset) : myMargin(p)} />
             <p className={styles.note}>{mode === "remove" ? "You must stay above initial margin at a fresh price, counting gains only up to what your counterparty has posted." : "Added from your private balance, using one note."} A position can change once every 10 minutes, except for a top-up that brings it back to initial margin.</p>
             {marginBlock ? <p className="notice" role="status">{marginBlock}</p> : null}
-            <button type="button" className="btn btn-primary btn-block" disabled={parsed === null || parsed <= 0n || marginBlock !== null} onClick={() => parsed !== null && start({ t: "update", position: p.id, add: mode === "add" ? parsed : 0n, remove: mode === "remove" ? parsed : 0n, reduce: 0n }, `${mode === "add" ? "Add" : "Remove"} margin on ${title}`)}>
+            {addFragmented ? (
+              <div className="notice" data-tone="warning" role="alert">
+                <p>{`Up to ${amountText(view, p.asset, bal.largestNote, 2)} can be added in one step right now. The rest of your balance is in separate pieces from earlier trades. Combine merges them, a step at a time.`}</p>
+                <button type="button" className="btn btn-sm" onClick={() => start({ t: "combine", asset: p.asset }, `Combine ${token.symbol} notes`)}>Combine my balance</button>
+              </div>
+            ) : null}
+            <button type="button" className="btn btn-primary btn-block" disabled={parsed === null || parsed <= 0n || marginBlock !== null || addFragmented} onClick={() => parsed !== null && start({ t: "update", position: p.id, add: mode === "add" ? parsed : 0n, remove: mode === "remove" ? parsed : 0n, reduce: 0n }, `${mode === "add" ? "Add" : "Remove"} margin on ${title}`)}>
               {mode === "add" ? "Add margin" : "Remove margin"}
             </button>
           </div>

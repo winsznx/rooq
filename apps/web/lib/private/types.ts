@@ -90,6 +90,8 @@ export interface BalanceView {
   readonly arriving: bigint;
   /** Largest amount one proof can move (two notes of one address). */
   readonly largestSpendable: bigint;
+  /** Largest single note in the tree: what a margin top-up, which spends one note, can add. */
+  readonly largestNote: bigint;
   readonly noteCount: number;
 }
 

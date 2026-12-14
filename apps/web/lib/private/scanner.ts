@@ -384,7 +384,7 @@ export function buildView(chain: ChainState, d: Decoded, address: string, sync: 
     const inTree = held.filter((n) => n.leafIndex < chain.processed);
     return {
       asset: hex20(asset), free: inTree.reduce((s, n) => s + n.value, 0n), arriving: held.filter((n) => n.leafIndex >= chain.processed).reduce((s, n) => s + n.value, 0n),
-      largestSpendable: largestPair(inTree).reduce((s, n) => s + n.value, 0n), noteCount: inTree.length,
+      largestSpendable: largestPair(inTree).reduce((s, n) => s + n.value, 0n), largestNote: inTree.reduce((m, n) => (n.value > m ? n.value : m), 0n), noteCount: inTree.length,
     };
   });
 

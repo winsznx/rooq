@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Hex } from "viem";
 import { formatFixed } from "@rooq/sdk";
 import { HideValuesToggle } from "@/components/account/summary";
@@ -8,7 +8,7 @@ import { AssetEmblem, Skeleton } from "@/components/primitives";
 import { CHAIN_CONFIG } from "@/lib/env";
 import { useHideValues } from "@/lib/preferences";
 import { marketArtwork, tokenArtwork } from "@/lib/private/assets";
-import { ensureAccount, usePrivate } from "@/lib/private/client";
+import { ensureAccount, usePrivate, wallet } from "@/lib/private/client";
 import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
 import type { MarketView, OpIcon, PrivateView, TokenInfo } from "@/lib/private/types";
 import styles from "./private.module.css";
@@ -235,13 +235,34 @@ export function SyncBadge() {
   const view = useView();
   if (!view) return null;
   const { sync } = view;
-  if (sync.error) return <span className={styles.badge} data-tone="bad">{`Stale: ${SYNC_COPY[sync.error] ?? sync.error}`}</span>;
+  if (sync.error) return <span className={styles.row}><span className={styles.badge} data-tone="bad">{`Stale: ${SYNC_COPY[sync.error] ?? sync.error}`}</span><RefreshButton /></span>;
   const lag = sync.queueLength - sync.processed;
   return (
-    <span className={styles.badge} data-tone="ok" title={sync.root ?? undefined}>
-      {`Synced to block ${sync.head?.toString() ?? "?"}${lag > 0 ? `, ${lag} entries entering the tree` : ""}`}
+    <span className={styles.row}>
+      <span className={styles.badge} data-tone="ok" title={sync.root ?? undefined}>
+        {`Synced to block ${sync.head?.toString() ?? "?"}${lag > 0 ? `, ${lag} entries entering the tree` : ""}`}
+      </span>
+      <RefreshButton />
     </span>
   );
+}
+
+/** Reads the chain again now, inside the app, so nobody needs the browser's reload (which drops the open account). */
+function RefreshButton() {
+  const { status } = usePrivate();
+  const [busy, setBusy] = useState(false);
+  if (status !== "unlocked") return null;
+  const refresh = async () => {
+    setBusy(true);
+    try {
+      await wallet.syncNow();
+    } catch (error) {
+      console.warn("rooq: refresh didn't start", error);
+    } finally {
+      window.setTimeout(() => setBusy(false), 1_500);
+    }
+  };
+  return <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>{busy ? "Refreshing" : "Refresh"}</button>;
 }
 
 /** Shown on an old deployment: the account still reads, and this is how a tester gets their money onto the new one. */

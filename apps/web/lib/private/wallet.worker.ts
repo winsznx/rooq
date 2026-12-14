@@ -321,7 +321,8 @@ async function handle(r: WorkerRequest): Promise<unknown> {
       return { match: full.key === fast.key, fullMs: full.ms, fastMs: fast.ms, addresses: full.d.nextAddress, notes: full.d.notes.length, positions: full.d.positions.length, claims: full.d.claims.length, locks: full.d.locks.length };
     }
     case "syncNow":
-      void engine!.syncOnce();
+      if (!engine) return false;
+      void engine.syncOnce();
       return true;
     case "tradeReceipt":
       return (await synced()).tradeReceipt(r.positionId, r.disclosure, r.competition);

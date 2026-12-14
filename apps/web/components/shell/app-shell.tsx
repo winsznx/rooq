@@ -41,6 +41,7 @@ import { WalletButton, useWalletState } from "../wallet";
 import { OperationCenter } from "../ops/operation-center";
 import { MarketSwitcher } from "./market-switcher";
 import styles from "./shell.module.css";
+import { UpdateNotice } from "./update-notice";
 
 interface NavItem {
   readonly href: Route;
@@ -254,6 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <WalletTxBridge />
       <AccountSheet />
       <LockWatcher />
+      <UpdateNotice />
     </div>
     </ShellContext.Provider>
   );

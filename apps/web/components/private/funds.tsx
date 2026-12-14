@@ -237,7 +237,8 @@ export function BalancesPanel({ onShield, onUnshield, onTransfer }: { onShield: 
 }
 
 function BalanceRow({ b, view, onUnshield }: { b: BalanceView; view: PrivateView; onUnshield: (asset?: Hex) => void }) {
-  const canCombine = b.noteCount > 1 && b.largestSpendable < b.free;
+  // Two notes cover an order, but a margin top-up spends one, so merging is useful until a single note is left.
+  const canCombine = b.noteCount > 1;
   return (
     <div className={`${styles.rowLine} ${styles.balanceRow}`}>
       <TokenLabel view={view} asset={b.asset} />

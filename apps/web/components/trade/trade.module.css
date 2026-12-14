@@ -119,7 +119,7 @@
 
 /* loading placeholders: same boxes as the real panels */
 .chartSkeleton { display: grid; min-height: 300px; padding: 4px 12px 12px; opacity: 0.6; }
-.skeletonTicket { display: grid; gap: 14px; padding-bottom: 16px; }
+.skeletonTicket { display: grid; gap: 14px; }
 .skeletonField { display: grid; gap: 6px; }
 .skeletonLine { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--rq-line); }
 .skeletonLine:first-child { border-top: 0; }
@@ -136,7 +136,8 @@
 .fills td, .fills th { height: 30px; padding: 0 16px; font-size: 12px; }
 
 /* ticket */
-.ticketPanel { padding: 14px 16px 0; min-width: 0; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-panel); background: var(--rq-surface); }
+/* The private tickets end in a plain button, so the panel carries its own bottom padding (the old sticky .ctaWrap did). */
+.ticketPanel { padding: 14px 16px 16px; min-width: 0; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-panel); background: var(--rq-surface); }
 .ticket { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .ticketContext { display: grid; gap: 2px; }
 .modeNote { margin: 0; font-size: 13px; font-weight: 500; }
