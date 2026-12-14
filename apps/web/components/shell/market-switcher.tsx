@@ -6,12 +6,14 @@ import { useMemo, useState } from "react";
 import { price } from "@/lib/display";
 import { usePrivate } from "@/lib/private/client";
 import { listedMarkets } from "@/lib/private/market-list";
+import { useNavPrefetch } from "@/lib/nav-prefetch";
 import { Dialog } from "../feedback/dialog";
 import { AssetEmblem, PerpStatusPill } from "../primitives";
 import { Search } from "../icons";
 
 /** Cmd-K switcher (teardown rule 27): filters by symbol or name as you type. */
 export function MarketSwitcher({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const prefetch = useNavPrefetch();
   const { view } = usePrivate();
   const [q, setQ] = useState("");
   const path = usePathname() ?? "";
@@ -29,7 +31,7 @@ export function MarketSwitcher({ open, onOpenChange }: { open: boolean; onOpenCh
       <ul className="switcher-list" role="list">
         {results.map((m) => (
           <li key={m.key}>
-            <Link href={`/app/trade/${m.key}?mode=${m.market ? "perps" : "spot"}`} className="switcher-row" aria-current={path === `/app/trade/${m.key}` ? "true" : undefined} onClick={() => onOpenChange(false)}>
+            <Link href={`/app/trade/${m.key}?mode=${m.market ? "perps" : "spot"}`} prefetch={prefetch} className="switcher-row" aria-current={path === `/app/trade/${m.key}` ? "true" : undefined} onClick={() => onOpenChange(false)}>
               <AssetEmblem logoUrl={m.logoUrl} assetClass={m.assetClass} size={24} label={m.symbol} />
               <span className="switcher-name">
                 <strong>{m.symbol}</strong>

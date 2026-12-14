@@ -14,6 +14,7 @@ import { PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
 import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
 import { SPOT_ENABLED } from "@/lib/private/markets";
 import { COMPETITION_API } from "@/lib/competition";
+import { useNavPrefetch } from "@/lib/nav-prefetch";
 import { NOT_DEPLOYED_COPY } from "../private/kit";
 import { AccountSheet, LockWatcher, WalletLink } from "../private/account";
 import { WalletTxBridge } from "../private/wallet-bridge";
@@ -85,8 +86,9 @@ const ShellContext = createContext<ShellApi>({ openMenu: () => undefined, openSe
 export const useShell = () => useContext(ShellContext);
 
 export function Wordmark() {
+  const prefetch = useNavPrefetch();
   return (
-    <Link href="/" className={styles.wordmark} aria-label="Rooq home">
+    <Link href="/" prefetch={prefetch} className={styles.wordmark} aria-label="Rooq home">
       <BrandMark variant="horizontal" className={styles.logoWide} />
       <BrandMark variant="wordmark" className={styles.logoCompact} />
       <BrandMark variant="micro" className={styles.logoMicro} />
@@ -95,6 +97,7 @@ export function Wordmark() {
 }
 
 function NavLink({ item, path, compact }: { item: NavItem; path: string; compact: boolean }) {
+  const prefetch = useNavPrefetch();
   const active = item.match(path);
   const Icon = item.icon;
   if (item.external) {
@@ -106,7 +109,7 @@ function NavLink({ item, path, compact }: { item: NavItem; path: string; compact
     );
   }
   return (
-    <Link href={item.href} className={styles.navLink} aria-current={active ? "page" : undefined} title={compact ? item.label : undefined}>
+    <Link href={item.href} prefetch={prefetch} className={styles.navLink} aria-current={active ? "page" : undefined} title={compact ? item.label : undefined}>
       <Icon size={20} />
       <span className={styles.navLabel}>{item.label}</span>
     </Link>
@@ -117,6 +120,7 @@ function StatusBar() {
   const { view, offline } = usePrivate();
   const { address, isConnected, wrongChain } = useWalletState();
   const now = useNow();
+  const prefetch = useNavPrefetch();
   const block = view && view.sync.head !== null ? { number: view.sync.head, timestamp: view.chainNow ?? 0n } : null;
   const age = block ? now - Number(block.timestamp) : null;
   return (
@@ -132,7 +136,7 @@ function StatusBar() {
       {block && age !== null && age >= 0 ? <span className="faint">{`Last block ${formatAge(age)}`}</span> : null}
       <span className={wrongChain ? "warn" : undefined}>{!isConnected ? "Wallet not connected" : wrongChain ? "Wrong network" : `Wallet ${address?.slice(0, 6)}…${address?.slice(-4)}`}</span>
       <span className={styles.statusRight}>
-        <Link href="/status">{copy.system.status}</Link>
+        <Link href="/status" prefetch={prefetch}>{copy.system.status}</Link>
         <span className="faint">build {process.env.NEXT_PUBLIC_BUILD_ID ?? "dev"}</span>
       </span>
     </footer>
@@ -141,6 +145,7 @@ function StatusBar() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "/app";
+  const navPrefetch = useNavPrefetch();
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [docked, setDocked] = useState(false);
@@ -217,7 +222,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {MOBILE_TABS.map((item) => {
           const Icon = item.icon;
           return (
-            <Link key={item.href} href={item.href} className={styles.tab} aria-current={item.match(path) ? "page" : undefined}>
+            <Link key={item.href} href={item.href} prefetch={navPrefetch} className={styles.tab} aria-current={item.match(path) ? "page" : undefined}>
               <Icon size={20} />
               <span>{item.label}</span>
             </Link>
@@ -242,7 +247,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               );
             }
             return (
-              <Link key={item.href} href={item.href} className={styles.moreLink} onClick={() => setMoreOpen(false)}>
+              <Link key={item.href} href={item.href} prefetch={navPrefetch} className={styles.moreLink} onClick={() => setMoreOpen(false)}>
                 <Icon size={20} />
                 {item.label}
               </Link>
