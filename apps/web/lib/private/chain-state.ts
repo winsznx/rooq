@@ -699,7 +699,11 @@ export class ChainState {
     const client = this.client;
     try {
       const head = this.head ?? (await client.getBlockNumber({ cacheTime: 0 }));
-      this.marketsFrom = await scanLogs(this.marketsFrom ?? d.startBlock, head, async (fromBlock, toBlock) => {
+      // The read API lists every market created up to its synced block (the services add them as they index), so the chain
+      // scan only covers what it hasn't reached yet. Scanning from deployment instead read millions of blocks per visit.
+      // A read API that left one out would only hide it from the list; it never touches funds.
+      const scanFrom = this.marketsFrom ?? (this.syncedBlock !== null && this.syncedBlock > d.startBlock ? this.syncedBlock : d.startBlock);
+      this.marketsFrom = await scanLogs(scanFrom, head, async (fromBlock, toBlock) => {
         const logs = await client.getLogs({ address: registry, event: CREATED_EVENT, fromBlock, toBlock });
         for (const l of logs) this.createdMarkets.push({ id: l.args.market!, feedId: l.args.feedId! });
       });
