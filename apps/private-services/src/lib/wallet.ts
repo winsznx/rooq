@@ -22,7 +22,9 @@ export interface OwnLock {
 export class ShieldedWallet {
   readonly main: WalletKeys;
   private readonly lockCache = new Map<bigint, LockRecord | null>();
-  private readonly noteCache = new Map<string, OwnedNote | null>();
+  /** Notes found for each key, and how far through the record list that key has been checked. */
+  private readonly found = new Map<bigint, OwnedNote[]>();
+  private readonly scannedTo = new Map<bigint, number>();
   private readonly addressCache = new Map<number, WalletKeys>();
 
   constructor(
@@ -75,25 +77,45 @@ export class ShieldedWallet {
     return { used, next };
   }
 
-  private ownedBy(keys: WalletKeys, r: WalletRecord): OwnedNote | null {
-    const cacheKey = `${keys.pk.x}:${r.commitment}`;
-    let note = this.noteCache.get(cacheKey);
-    if (note === undefined) {
-      note = scanCreated(keys, this.deployment, [{ firstLeafIndex: r.leafIndex, commitments: [r.commitment], ciphertexts: [r.ciphertext] }])[0] ?? null;
-      this.noteCache.set(cacheKey, note);
+  /**
+   * Notes for one key among the free records, checking each record once per key ever. A one-time address can't be
+   * paid before the wallet's own lock that names it is on chain, so its scan starts there (`from`), not at leaf 0:
+   * without that, a busy maker re-checked every record against hundreds of addresses on each start.
+   */
+  private notesFor(keys: WalletKeys, free: readonly WalletRecord[], from: number): OwnedNote[] {
+    const id = keys.pk.x;
+    const have = this.found.get(id) ?? [];
+    const start = Math.max(this.scannedTo.get(id) ?? 0, from);
+    let last = start;
+    for (const r of free) {
+      if (r.leafIndex < start) continue;
+      const n = scanCreated(keys, this.deployment, [{ firstLeafIndex: r.leafIndex, commitments: [r.commitment], ciphertexts: [r.ciphertext] }])[0];
+      if (n) have.push(n);
+      if (r.leafIndex + 1 > last) last = r.leafIndex + 1;
     }
-    return note;
+    this.found.set(id, have);
+    this.scannedTo.set(id, last);
+    return have;
   }
 
   /** Spendable notes among current records, unspent and in the tree. */
   notes(records: readonly WalletRecord[], deposits: readonly ShieldedDeposit[], processed: number, isSpent: (nullifier: bigint) => boolean): SpendableNote[] {
     const mine: SpendableNote[] = scanDeposits(this.seed, this.main, this.deployment, deposits, undefined, depositDerivation(2, this.deployment)).map((n) => ({ ...n, keys: this.main }));
     const free = records.filter((r) => r.kind === RECORD_FREE);
-    for (const keys of [this.main, ...this.usedAddresses(records).used]) {
-      for (const r of free) {
-        const n = this.ownedBy(keys, r);
-        if (n) mine.push({ ...n, keys });
+    // A reorg can drop records this wallet already scanned: start over rather than keep a note that's no longer there.
+    const byLeaf = new Map(free.map((r) => [r.leafIndex, r.commitment]));
+    const lastLeaf = free.length > 0 ? free[free.length - 1]!.leafIndex + 1 : 0;
+    for (const [id, notes] of this.found) {
+      if ((this.scannedTo.get(id) ?? 0) > lastLeaf || notes.some((n) => byLeaf.get(n.leafIndex) !== n.commitment)) {
+        this.found.clear();
+        this.scannedTo.clear();
+        break;
       }
+    }
+    const firstUse = new Map<bigint, number>();
+    for (const l of this.ownLocks(records)) if (!firstUse.has(l.record.ownerX) || l.leafIndex < firstUse.get(l.record.ownerX)!) firstUse.set(l.record.ownerX, l.leafIndex);
+    for (const keys of [this.main, ...this.usedAddresses(records).used]) {
+      for (const n of this.notesFor(keys, free, keys === this.main ? 0 : firstUse.get(keys.pk.x) ?? 0)) mine.push({ ...n, keys });
     }
     return mine.filter((n) => n.value > 0n && n.leafIndex < processed && !isSpent(n.nullifier)).sort((a, b) => a.leafIndex - b.leafIndex);
   }
