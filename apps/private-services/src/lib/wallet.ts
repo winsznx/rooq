@@ -5,7 +5,12 @@ export interface WalletRecord {
   readonly kind: number;
   readonly commitment: bigint;
   readonly ciphertext: readonly bigint[];
+  /** The transaction that created it, when known. Lets a release's refund be found by its transaction alone. */
+  readonly tx?: string;
 }
+
+/** Where a one-time address can have been paid, from the fate of the wallet's own locks that name it. */
+export type AddressWindow = { readonly kind: "none" } | { readonly kind: "tx"; readonly tx: string } | { readonly kind: "from"; readonly leaf: number };
 
 export type SpendableNote = OwnedNote & { readonly keys: WalletKeys };
 
@@ -82,13 +87,17 @@ export class ShieldedWallet {
    * paid before the wallet's own lock that names it is on chain, so its scan starts there (`from`), not at leaf 0:
    * without that, a busy maker re-checked every record against hundreds of addresses on each start.
    */
-  private notesFor(keys: WalletKeys, free: readonly WalletRecord[], from: number): OwnedNote[] {
+  private notesFor(keys: WalletKeys, free: readonly WalletRecord[], from: number, onlyTx: string | null = null): OwnedNote[] {
     const id = keys.pk.x;
     const have = this.found.get(id) ?? [];
     const start = Math.max(this.scannedTo.get(id) ?? 0, from);
     let last = start;
     for (const r of free) {
       if (r.leafIndex < start) continue;
+      if (onlyTx !== null && r.tx !== onlyTx) {
+        if (r.leafIndex + 1 > last) last = r.leafIndex + 1;
+        continue;
+      }
       const n = scanCreated(keys, this.deployment, [{ firstLeafIndex: r.leafIndex, commitments: [r.commitment], ciphertexts: [r.ciphertext] }])[0];
       if (n) have.push(n);
       if (r.leafIndex + 1 > last) last = r.leafIndex + 1;
@@ -99,7 +108,12 @@ export class ShieldedWallet {
   }
 
   /** Spendable notes among current records, unspent and in the tree. */
-  notes(records: readonly WalletRecord[], deposits: readonly ShieldedDeposit[], processed: number, isSpent: (nullifier: bigint) => boolean): SpendableNote[] {
+  /**
+   * `lockFate`, when given, says how each own lock ended, so addresses whose locks were never consumed are skipped and a
+   * released lock's address is checked only within the release transaction (its refund is created there). A maker that
+   * reposts quotes uses a fresh address each time, so this keeps a start proportional to fills, not to quotes posted.
+   */
+  notes(records: readonly WalletRecord[], deposits: readonly ShieldedDeposit[], processed: number, isSpent: (nullifier: bigint) => boolean, lockFate?: (lock: OwnLock) => { readonly tx: string; readonly matched: boolean } | null): SpendableNote[] {
     const mine: SpendableNote[] = scanDeposits(this.seed, this.main, this.deployment, deposits, undefined, depositDerivation(2, this.deployment)).map((n) => ({ ...n, keys: this.main }));
     const free = records.filter((r) => r.kind === RECORD_FREE);
     // A reorg can drop records this wallet already scanned: start over rather than keep a note that's no longer there.
@@ -113,10 +127,32 @@ export class ShieldedWallet {
       }
     }
     const firstUse = new Map<bigint, number>();
-    for (const l of this.ownLocks(records)) if (!firstUse.has(l.record.ownerX) || l.leafIndex < firstUse.get(l.record.ownerX)!) firstUse.set(l.record.ownerX, l.leafIndex);
-    for (const keys of [this.main, ...this.usedAddresses(records).used]) {
-      for (const n of this.notesFor(keys, free, keys === this.main ? 0 : firstUse.get(keys.pk.x) ?? 0)) mine.push({ ...n, keys });
+    const locksByOwner = new Map<bigint, OwnLock[]>();
+    for (const l of this.ownLocks(records)) {
+      if (!firstUse.has(l.record.ownerX) || l.leafIndex < firstUse.get(l.record.ownerX)!) firstUse.set(l.record.ownerX, l.leafIndex);
+      locksByOwner.set(l.record.ownerX, [...(locksByOwner.get(l.record.ownerX) ?? []), l]);
+    }
+    for (const n of this.notesFor(this.main, free, 0)) mine.push({ ...n, keys: this.main });
+    for (const keys of this.usedAddresses(records).used) {
+      const from = firstUse.get(keys.pk.x) ?? 0;
+      const window = lockFate ? addressWindow(locksByOwner.get(keys.pk.x) ?? [], lockFate, from) : ({ kind: "from", leaf: from } as const);
+      if (window.kind === "none") continue;
+      const found = window.kind === "tx" ? this.notesFor(keys, free, from, window.tx) : this.notesFor(keys, free, window.leaf);
+      for (const n of found) mine.push({ ...n, keys });
     }
     return mine.filter((n) => n.value > 0n && n.leafIndex < processed && !isSpent(n.nullifier)).sort((a, b) => a.leafIndex - b.leafIndex);
   }
+}
+
+/**
+ * Every lock naming an address unconsumed: nothing can have been paid to it. All of them released in one transaction:
+ * only that transaction can hold its refund. Anything matched (a pair now pays it out over time) or mixed: scan from
+ * the address's first lock, as before.
+ */
+export function addressWindow(locks: readonly OwnLock[], fate: (lock: OwnLock) => { readonly tx: string; readonly matched: boolean } | null, from: number): AddressWindow {
+  const fates = locks.map(fate);
+  if (fates.every((f) => f === null)) return { kind: "none" };
+  if (fates.some((f) => f === null || f.matched)) return { kind: "from", leaf: from };
+  const txs = new Set(fates.map((f) => f!.tx));
+  return txs.size === 1 ? { kind: "tx", tx: [...txs][0]! } : { kind: "from", leaf: from };
 }
