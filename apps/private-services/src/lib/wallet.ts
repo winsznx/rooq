@@ -1,4 +1,4 @@
-import { depositDerivation, deriveKeys, LOCK_CT_LEN, lockAddressKeys, openLock, RECORD_FREE, RECORD_LOCK, scanCreated, scanDeposits, type LockRecord, type OwnedNote, type ShieldedDeposit, type WalletKeys } from "@rooq/private-sdk";
+import { depositDerivation, deriveKeys, LOCK_CT_LEN, lockAddressKeys, lockCommitment, openLock, openPair, PAIR_CT_LEN, PAIR_CT_MAKER, PAIR_CT_TAKER, RECORD_FREE, RECORD_LOCK, RECORD_PAIR, recNullifier, scanCreated, scanDeposits, type LockRecord, type OwnedNote, type PairRecord, type ShieldedDeposit, type WalletKeys } from "@rooq/private-sdk";
 
 export interface WalletRecord {
   readonly leafIndex: number;
@@ -8,9 +8,6 @@ export interface WalletRecord {
   /** The transaction that created it, when known. Lets a release's refund be found by its transaction alone. */
   readonly tx?: string;
 }
-
-/** Where a one-time address can have been paid, from the fate of the wallet's own locks that name it. */
-export type AddressWindow = { readonly kind: "none" } | { readonly kind: "tx"; readonly tx: string } | { readonly kind: "from"; readonly leaf: number };
 
 export type SpendableNote = OwnedNote & { readonly keys: WalletKeys };
 
@@ -31,6 +28,7 @@ export class ShieldedWallet {
   private readonly found = new Map<bigint, OwnedNote[]>();
   private readonly scannedTo = new Map<bigint, number>();
   private checks = 0;
+  private readonly pairCache = new Map<string, PairRecord | null>();
   private readonly addressCache = new Map<number, WalletKeys>();
 
   constructor(
@@ -109,6 +107,57 @@ export class ShieldedWallet {
     return have;
   }
 
+  /** Transactions where this address can have been paid: where each of its locks, then each pair version, was consumed. */
+  private paymentTxs(keys: WalletKeys, locks: readonly OwnLock[], byTx: ReadonlyMap<string, readonly WalletRecord[]>, spentTx: (nullifier: bigint) => string | null): Set<string> {
+    const txs = new Set<string>();
+    const queue: string[] = [];
+    for (const l of locks) {
+      const tx = spentTx(recNullifier(lockCommitment(this.deployment, l.record), l.record.recNonce));
+      if (tx !== null) queue.push(tx);
+    }
+    while (queue.length > 0 && txs.size < MAX_PAYMENT_TXS) {
+      const tx = queue.shift()!;
+      if (txs.has(tx)) continue;
+      txs.add(tx);
+      for (const r of byTx.get(tx) ?? []) {
+        if (r.kind !== RECORD_PAIR) continue;
+        const pair = this.pairFor(keys, r);
+        if (!pair) continue;
+        const next = spentTx(recNullifier(r.commitment, pair.recNonce));
+        if (next !== null) queue.push(next);
+      }
+    }
+    return txs;
+  }
+
+  /** This address's view of a pair record: as maker or as taker, whichever slot it can open. */
+  private pairFor(keys: WalletKeys, r: WalletRecord): PairRecord | null {
+    const key = `${keys.pk.x}:${r.commitment}`;
+    let p = this.pairCache.get(key);
+    if (p === undefined) {
+      p = null;
+      for (const slot of [PAIR_CT_MAKER, PAIR_CT_TAKER]) {
+        p = openPair(r.ciphertext.slice(slot * PAIR_CT_LEN, (slot + 1) * PAIR_CT_LEN), keys.encSk, this.deployment, r.commitment);
+        if (p) break;
+      }
+      this.pairCache.set(key, p);
+    }
+    return p;
+  }
+
+  private readonly noteCache = new Map<string, OwnedNote | null>();
+
+  private ownedBy(keys: WalletKeys, r: WalletRecord): OwnedNote | null {
+    const key = `${keys.pk.x}:${r.commitment}`;
+    let n = this.noteCache.get(key);
+    if (n === undefined) {
+      this.checks++;
+      n = scanCreated(keys, this.deployment, [{ firstLeafIndex: r.leafIndex, commitments: [r.commitment], ciphertexts: [r.ciphertext] }])[0] ?? null;
+      this.noteCache.set(key, n);
+    }
+    return n;
+  }
+
   /** How many keys have been scanned and how many record checks that took, for the maker's start-up log. */
   scanStats(): { keysScanned: number; checks: number } {
     return { keysScanned: this.scannedTo.size, checks: this.checks };
@@ -116,11 +165,12 @@ export class ShieldedWallet {
 
   /** Spendable notes among current records, unspent and in the tree. */
   /**
-   * `lockFate`, when given, says how each own lock ended, so addresses whose locks were never consumed are skipped and a
-   * released lock's address is checked only within the release transaction (its refund is created there). A maker that
-   * reposts quotes uses a fresh address each time, so this keeps a start proportional to fills, not to quotes posted.
+   * `spentTx`, when given, names the transaction that consumed a nullifier. A one-time address can only be paid where
+   * something it holds is consumed: its lock (a release refunds there, a match opens a pair) and then each version of
+   * that pair (an update re-issues it, a close or liquidation pays out). Following that chain checks a handful of
+   * transactions per address instead of every record since it was first used.
    */
-  notes(records: readonly WalletRecord[], deposits: readonly ShieldedDeposit[], processed: number, isSpent: (nullifier: bigint) => boolean, lockFate?: (lock: OwnLock) => { readonly tx: string; readonly matched: boolean } | null): SpendableNote[] {
+  notes(records: readonly WalletRecord[], deposits: readonly ShieldedDeposit[], processed: number, isSpent: (nullifier: bigint) => boolean, spentTx?: (nullifier: bigint) => string | null): SpendableNote[] {
     const mine: SpendableNote[] = scanDeposits(this.seed, this.main, this.deployment, deposits, undefined, depositDerivation(2, this.deployment)).map((n) => ({ ...n, keys: this.main }));
     const free = records.filter((r) => r.kind === RECORD_FREE);
     // A reorg can drop records this wallet already scanned: start over rather than keep a note that's no longer there.
@@ -140,26 +190,25 @@ export class ShieldedWallet {
       locksByOwner.set(l.record.ownerX, [...(locksByOwner.get(l.record.ownerX) ?? []), l]);
     }
     for (const n of this.notesFor(this.main, free, 0)) mine.push({ ...n, keys: this.main });
+    const byTx = new Map<string, WalletRecord[]>();
+    if (spentTx) for (const r of records) if (r.tx !== undefined) byTx.set(r.tx, [...(byTx.get(r.tx) ?? []), r]);
     for (const keys of this.usedAddresses(records).used) {
-      const from = firstUse.get(keys.pk.x) ?? 0;
-      const window = lockFate ? addressWindow(locksByOwner.get(keys.pk.x) ?? [], lockFate, from) : ({ kind: "from", leaf: from } as const);
-      if (window.kind === "none") continue;
-      const found = window.kind === "tx" ? this.notesFor(keys, free, from, window.tx) : this.notesFor(keys, free, window.leaf);
-      for (const n of found) mine.push({ ...n, keys });
+      if (!spentTx) {
+        for (const n of this.notesFor(keys, free, firstUse.get(keys.pk.x) ?? 0)) mine.push({ ...n, keys });
+        continue;
+      }
+      for (const tx of this.paymentTxs(keys, locksByOwner.get(keys.pk.x) ?? [], byTx, spentTx)) {
+        for (const r of byTx.get(tx) ?? []) {
+          if (r.kind !== RECORD_FREE) continue;
+          const n = this.ownedBy(keys, r);
+          if (n) mine.push({ ...n, keys });
+        }
+      }
     }
     return mine.filter((n) => n.value > 0n && n.leafIndex < processed && !isSpent(n.nullifier)).sort((a, b) => a.leafIndex - b.leafIndex);
   }
 }
 
-/**
- * Every lock naming an address unconsumed: nothing can have been paid to it. All of them released in one transaction:
- * only that transaction can hold its refund. Anything matched (a pair now pays it out over time) or mixed: scan from
- * the address's first lock, as before.
- */
-export function addressWindow(locks: readonly OwnLock[], fate: (lock: OwnLock) => { readonly tx: string; readonly matched: boolean } | null, from: number): AddressWindow {
-  const fates = locks.map(fate);
-  if (fates.every((f) => f === null)) return { kind: "none" };
-  if (fates.some((f) => f === null || f.matched)) return { kind: "from", leaf: from };
-  const txs = new Set(fates.map((f) => f!.tx));
-  return txs.size === 1 ? { kind: "tx", tx: [...txs][0]! } : { kind: "from", leaf: from };
-}
+
+/** A pair re-issued this many times is beyond anything real; the walk stops rather than loop on bad data. */
+const MAX_PAYMENT_TXS = 256;

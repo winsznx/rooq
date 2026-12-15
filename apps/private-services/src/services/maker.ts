@@ -2,13 +2,13 @@
  * Keeps maker locks posted with configured terms, funded from a shielded wallet. Locks go out through the relayer, so the
  * maker's own funding address never links its fills together on chain (D-01). All state is the wallet rebuilt from chain.
  */
-import { lockAddressKeys, lockWitness, addressOf, lockCommitment, MAX_MAKER_LIFETIME, recNullifier, releaseWitness, ROLE_MAKER, makerTerms, RECORD_PAIR, toHex32, type HeldLock } from "@rooq/private-sdk";
+import { lockAddressKeys, lockWitness, addressOf, lockCommitment, MAX_MAKER_LIFETIME, recNullifier, releaseWitness, ROLE_MAKER, makerTerms, toHex32, type HeldLock } from "@rooq/private-sdk";
 import { sleep } from "../lib/chain";
 import { intEnv, PORTS, requireEnv, takeScalar } from "../lib/config";
 import { Provers } from "../lib/provers";
 import { encodeRelayBody, SERVICE_TOKEN_HEADER, serviceTokenTransportAllowed } from "../lib/relay-codec";
 import { runService, type ServiceContext } from "../lib/service";
-import { ShieldedWallet, type OwnLock, type SpendableNote } from "../lib/wallet";
+import { ShieldedWallet, type SpendableNote } from "../lib/wallet";
 import { errorMessage } from "../lib/log";
 
 interface MakerTerms {
@@ -113,13 +113,8 @@ class MakerService {
       await ledger.sync();
     }
 
-    // How each own lock ended: consumed in which transaction, and whether that transaction opened a pair (a match) or
-    // only returned the funds (a release). The wallet scan skips addresses nothing can have reached.
-    const pairTxs = new Set(ledger.records.filter((r) => r.kind === RECORD_PAIR).map((r) => r.tx));
-    const lockFate = (l: OwnLock): { tx: string; matched: boolean } | null => {
-      const spent = ledger.consumption(toHex32(recNullifier(lockCommitment(chain.deploymentId, l.record), l.record.recNonce)));
-      return spent ? { tx: spent.tx, matched: pairTxs.has(spent.tx) } : null;
-    };
+    // Where each nullifier was consumed, so the wallet checks a one-time address only in the transactions that could pay it.
+    const spentTx = (nf: bigint): string | null => ledger.consumption(toHex32(nf))?.tx ?? null;
 
     let blocked: string | null = null;
     let target = 0;
@@ -134,7 +129,7 @@ class MakerService {
       }
       for (let have = liveByMarket(t.market); have < t.locks; have++) {
         const tn = performance.now();
-        const notes = this.wallet.notes(ledger.records, ledger.deposits, ledger.processed, (nf) => ledger.isSpent(nf), lockFate);
+        const notes = this.wallet.notes(ledger.records, ledger.deposits, ledger.processed, (nf) => ledger.isSpent(nf), spentTx);
         if (!this.timed) {
           this.timed = true;
           log.info("tick_phase", { phase: "first_notes", ms: Math.round(performance.now() - tn), notes: notes.length, ...this.wallet.scanStats() });
