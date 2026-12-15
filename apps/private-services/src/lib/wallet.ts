@@ -30,6 +30,7 @@ export class ShieldedWallet {
   /** Notes found for each key, and how far through the record list that key has been checked. */
   private readonly found = new Map<bigint, OwnedNote[]>();
   private readonly scannedTo = new Map<bigint, number>();
+  private checks = 0;
   private readonly addressCache = new Map<number, WalletKeys>();
 
   constructor(
@@ -98,6 +99,7 @@ export class ShieldedWallet {
         if (r.leafIndex + 1 > last) last = r.leafIndex + 1;
         continue;
       }
+      this.checks++;
       const n = scanCreated(keys, this.deployment, [{ firstLeafIndex: r.leafIndex, commitments: [r.commitment], ciphertexts: [r.ciphertext] }])[0];
       if (n) have.push(n);
       if (r.leafIndex + 1 > last) last = r.leafIndex + 1;
@@ -105,6 +107,11 @@ export class ShieldedWallet {
     this.found.set(id, have);
     this.scannedTo.set(id, last);
     return have;
+  }
+
+  /** How many keys have been scanned and how many record checks that took, for the maker's start-up log. */
+  scanStats(): { keysScanned: number; checks: number } {
+    return { keysScanned: this.scannedTo.size, checks: this.checks };
   }
 
   /** Spendable notes among current records, unspent and in the tree. */
