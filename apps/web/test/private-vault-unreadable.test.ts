@@ -83,7 +83,8 @@ describe("records the browser can no longer read", () => {
     await vault.rememberWithDeviceKey(address, 123n, "acct");
     expect(await vault.openRemembered(address, null)).toBe(123n);
 
-    const [remembered] = [...fake.data.keys()].filter((k) => k.startsWith("remember"));
+    const remembered = [...fake.data.keys()].find((k) => k.startsWith("remember"));
+    if (!remembered) throw new Error("the remembered sign-in wasn't stored");
     lost.add(remembered);
     await expect(vault.openRemembered(address, null)).rejects.toThrow("Sign with your wallet instead");
     expect([...fake.data.keys()].some((k) => k.startsWith("remember") || k.startsWith("device-key"))).toBe(false);
