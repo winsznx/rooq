@@ -7,7 +7,7 @@ import { DEPLOYMENT_MISMATCH, NOT_DEPLOYED } from "./deployment-pin";
 import type { DepositReservation } from "./deposit-reservations";
 import { Named } from "./named";
 import { buildPublicView } from "./public-view";
-import { forgetRemembered, isVerified, loadEncrypted, loadRemembered, markVerified, openRemembered, operationsKey, rememberWithDeviceKey, rememberWithPasskey, saveEncrypted } from "./vault";
+import { forgetRemembered, isVerified, loadEncryptedOrForget, loadRemembered, markVerified, openRemembered, operationsKey, rememberWithDeviceKey, rememberWithPasskey, saveEncrypted } from "./vault";
 import type { AccountSource, PrivateOp, RememberedInfo, VaultStatus, WorkerEvent, WorkerRequest } from "./types";
 
 const ctx = self as unknown as { postMessage: (m: unknown) => void; onmessage: ((e: MessageEvent) => void) | null };
@@ -137,11 +137,11 @@ async function openAccount(address: string, seed: bigint, source: AccountSource)
     if (view) emit({ e: "view", view });
     emit({ e: "ops", ops });
   }, persistDeposits);
-  engine.restoreDeposits((await loadEncrypted<DepositReservation[]>(key, depositsName)) ?? []);
+  engine.restoreDeposits((await loadEncryptedOrForget<DepositReservation[]>(key, depositsName)) ?? []);
   // Decrypted results from earlier visits, sealed with this account's key: each record is tried against the keys once per device.
   const scanName = `scan:${accountId}:${PRIVATE_CHAIN_ID}:${PRIVATE_RECORD_VERSION}`;
   try {
-    scanner.importCache(fromStored(await loadEncrypted<unknown>(key, scanName)));
+    scanner.importCache(fromStored(await loadEncryptedOrForget<unknown>(key, scanName)));
   } catch (error) {
     console.warn("rooq: stored scan results unreadable, decrypting again", error);
   }
@@ -154,7 +154,7 @@ async function openAccount(address: string, seed: bigint, source: AccountSource)
     scanSavedAt = Date.now();
     persistQueue = persistQueue.then(() => saveEncrypted(key, scanName, toStored(scanner.exportCache()))).catch((error: unknown) => console.warn("rooq: scan results not stored", error));
   };
-  const stored = (await loadEncrypted<unknown[]>(key, name)) ?? [];
+  const stored = (await loadEncryptedOrForget<unknown[]>(key, name)) ?? [];
   engine.ops = JSON.parse(JSON.stringify(stored), (_k, v: unknown) => (typeof v === "string" && /^n:-?\d+$/.test(v) ? BigInt(v.slice(2)) : v)) as Engine["ops"];
   emit({ e: "ops", ops: engine.publicOps() });
   // The account is open now. Its first read of the chain can take a minute on a slow connection, so it runs behind the
