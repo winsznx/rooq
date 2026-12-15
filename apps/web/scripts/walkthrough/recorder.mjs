@@ -31,7 +31,8 @@ export async function startRecorder(out, key) {
   const client = createPublicClient({ chain, transport: http(RPC) });
   const wallet = createWalletClient({ account, chain, transport: http(RPC) });
   const browser = await chromium.launch({ headless: true, channel: process.env.PW_CHANNEL || undefined, args: ["--force-device-scale-factor=2"] });
-  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
+  // REC_MOBILE=1 records as a touch phone (Pixel 7 size), for checking mobile layouts with a real account.
+  const ctx = await browser.newContext(process.env.REC_MOBILE ? { viewport: { width: 412, height: 839 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
   // Like a real wallet, accounts stay hidden until the page asks for access, so a fresh visit starts disconnected.
   let granted = false;
   await ctx.exposeFunction("__rooqWallet", async (method, params) => {

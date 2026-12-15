@@ -131,7 +131,12 @@
 /* position tray */
 .tray { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; height: 100%; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-panel); background: var(--rq-surface); overflow: hidden; }
 .trayTabs { justify-self: start; margin: 8px 12px 4px; }
-.trayBody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* Only a scroll box where the tray has a fixed height (desktop). On a phone it grows with its content, and an
+   overflow/overscroll-contain box there swallows one-finger swipes: the page never scrolls past the positions. */
+.trayBody { min-height: 0; }
+@media (min-width: 1024px) {
+  .trayBody { overflow-y: auto; overscroll-behavior: contain; }
+}
 .trayNote { margin: 0; padding: 8px 16px; font-size: 12px; color: var(--rq-ink-tertiary); }
 .fills td, .fills th { height: 30px; padding: 0 16px; font-size: 12px; }
 
