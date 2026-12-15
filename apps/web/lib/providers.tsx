@@ -10,6 +10,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { TRANSITION } from "./motion";
 import { wagmiConfig } from "./wagmi";
 import { ToastProvider } from "@/components/feedback/toast";
+import { OpenInWalletDialog } from "@/components/open-in-wallet";
 
 /** Publishes the on-screen keyboard's height so sticky actions and sheets can stay above it. */
 function useKeyboardInset() {
@@ -48,7 +49,10 @@ export function Providers({ children }: { children: ReactNode }) {
         <RainbowKitProvider appInfo={{ appName: "Rooq" }} theme={{ lightMode: lightTheme({ accentColor: "#0C0F10", borderRadius: "large" }), darkMode: darkTheme({ accentColor: "#F5F7F7", accentColorForeground: "#0C0F10", borderRadius: "large" }) }}>
         <MotionConfig reducedMotion="user" transition={TRANSITION.select}>
           <Tooltip.Provider delayDuration={200}>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              {children}
+              <OpenInWalletDialog />
+            </ToastProvider>
           </Tooltip.Provider>
         </MotionConfig>
         </RainbowKitProvider>

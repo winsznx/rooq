@@ -5,7 +5,9 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useSignMessage, useSwitchChain, useWalletClient } from "wagmi";
 import { CHAIN_CONFIG } from "@/lib/env";
 import { Dialog } from "@/components/feedback/dialog";
+import { useConnectWallet } from "@/components/open-in-wallet";
 import { setHideValues } from "@/lib/preferences";
+import { useWalletAppsOpen } from "@/lib/wallet-apps";
 import { accountMessage, PREVIOUS_DERIVATION } from "@/lib/private/account";
 import { closeAccountSheet, ensureAccount, tabSession, usePrivate, wallet, WalletError } from "@/lib/private/client";
 import { createPasskey, passkeysAvailable, PasskeyUnsupported, assertPasskey as readPasskey } from "@/lib/private/passkey";
@@ -77,7 +79,9 @@ export function AccountSheet() {
 
 function Sheet({ address }: { address: string | undefined }) {
   const { status, remembered, verified, sheetOpen } = usePrivate();
-  const { openConnectModal, connectModalOpen } = useConnectModal();
+  const { connectModalOpen } = useConnectModal();
+  const connectWallet = useConnectWallet();
+  const walletAppsOpen = useWalletAppsOpen();
   const { signMessageAsync } = useSignMessage();
   const { chainId } = useAccount();
   const { switchChainAsync } = useSwitchChain();
@@ -152,10 +156,10 @@ function Sheet({ address }: { address: string | undefined }) {
   const showFallback = status === "sign" && (nonDeterministic || showPasskey);
 
   return (
-    <Dialog open={sheetOpen && !connectModalOpen} onOpenChange={(o) => { if (!o) closeAccountSheet(); }} title={title} description={EXPLAIN} width={460}>
+    <Dialog open={sheetOpen && !connectModalOpen && !walletAppsOpen} onOpenChange={(o) => { if (!o) closeAccountSheet(); }} title={title} description={EXPLAIN} width={460}>
       <div className={styles.stack} data-testid="account-sheet">
         {status === "no_wallet" ? (
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => openConnectModal?.()}>Connect wallet</button>
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={connectWallet}>Connect wallet</button>
         ) : null}
         {status === "unlock" ? (
           <>
