@@ -93,16 +93,23 @@ function Sheet({ address }: { address: string | undefined }) {
   // Signs the deployment's previous sign-in message, so an account opened before it changed can move its balance.
   const [previous, setPrevious] = useState(false);
 
-  const run = async (label: string, fn: () => Promise<unknown>) => {
+  // The step that was running when something failed, so a wallet's terse error still says where it happened.
+  const step = useRef<string | null>(null);
+  const showBusy = (label: string) => {
+    step.current = label;
     setBusy(label);
+  };
+
+  const run = async (label: string, fn: () => Promise<unknown>) => {
+    showBusy(label);
     setError(null);
     try {
       await fn();
       if (!verified) setHideValues(true);
     } catch (err) {
       const rejected = isRejection(err);
-      if (!rejected) console.warn("rooq: account step failed", err);
-      setError(rejected ? "You declined in your wallet. Nothing changed." : err instanceof WalletError ? err.message : `Your wallet couldn't complete this: ${walletDetail(err)}. Nothing changed.`);
+      if (!rejected) console.warn("rooq: account step failed", step.current, err);
+      setError(rejected ? "You declined in your wallet. Nothing changed." : err instanceof WalletError ? err.message : `Your wallet couldn't complete this (${(step.current ?? label).toLowerCase()}): ${walletDetail(err)}. Nothing changed.`);
       if (err instanceof WalletError && err.reason === "NON_DETERMINISTIC") setNonDeterministic(true);
     } finally {
       setBusy(null);
@@ -112,12 +119,12 @@ function Sheet({ address }: { address: string | undefined }) {
   const sign = () =>
     run("Waiting for your wallet", async () => {
       if (chainId !== CHAIN_CONFIG.chainId) {
-        setBusy(`Switching your wallet to ${CHAIN_CONFIG.name}`);
+        showBusy(`Switching your wallet to ${CHAIN_CONFIG.name}`);
         await switchChainAsync({ chainId: CHAIN_CONFIG.chainId }).catch((err: unknown) => {
           if (isRejection(err)) throw err;
           throw new WalletError("SWITCH_FAILED", `Your wallet couldn't switch to ${CHAIN_CONFIG.name} (${walletDetail(err)}). Switch to chain ${CHAIN_CONFIG.chainId} in your wallet, then sign again.`);
         });
-        setBusy("Waiting for your wallet");
+        showBusy("Waiting for your wallet");
       }
       // A remembered connection can outlive the wallet's permission for this site. Asking again is instant when it still holds.
       if (walletClient) {
@@ -135,7 +142,7 @@ function Sheet({ address }: { address: string | undefined }) {
         await wallet.openSigned(address!, first, previous);
         return;
       }
-      setBusy("Signing again to check this wallet");
+      showBusy("Signing again to check this wallet");
       const second = await signMessageAsync({ message });
       await wallet.openSignedTwice(address!, first, second, previous);
     });
@@ -297,10 +304,12 @@ function isRejection(err: unknown): boolean {
   return err instanceof Error && (err.name === "UserRejectedRequestError" || /rejected|denied/i.test(err.message));
 }
 
+/** viem's short message plus the wallet's own words (`details`), which is where wallets say what they actually refused. */
 function walletDetail(err: unknown): string {
   if (err instanceof Error) {
-    const short = "shortMessage" in err && typeof err.shortMessage === "string" ? err.shortMessage : err.message;
-    return short.split("\n")[0]!.replace(/\.$/, "").slice(0, 140);
+    const short = ("shortMessage" in err && typeof err.shortMessage === "string" ? err.shortMessage : err.message).split("\n")[0]!.replace(/\.$/, "");
+    const details = "details" in err && typeof err.details === "string" ? err.details.split("\n")[0]!.replace(/\.$/, "") : "";
+    return (details && details !== short ? `${short} (${details})` : short).slice(0, 220);
   }
   return "unknown error";
 }
