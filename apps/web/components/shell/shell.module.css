@@ -553,3 +553,10 @@
     background: var(--rq-surface-pressed);
   }
 }
+
+/* A gap between the rail panel and the page, so the panel's edge never meets the content's border. */
+@media (min-width: 768px) {
+  .main {
+    padding-left: 12px;
+  }
+}
