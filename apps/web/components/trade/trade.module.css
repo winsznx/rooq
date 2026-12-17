@@ -109,6 +109,9 @@
 .chart { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-panel); background: var(--rq-surface); overflow: hidden; }
 .chartHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 8px 12px; }
 .chartLegend { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chartControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.chartControls::-webkit-scrollbar { display: none; }
+.chartSource { min-width: 0; }
 .chartBody { position: relative; min-height: 300px; display: grid; }
 .chartCanvas { min-height: 300px; height: 100%; }
 .chartCanvas[data-empty="true"] { visibility: hidden; }
@@ -186,4 +189,3 @@
 @media (min-width: 1024px) {
   .ctaWrap { bottom: 0; }
 }
-.chartClosed { position: absolute; left: 12px; bottom: 34px; margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--rq-surface); box-shadow: 0 0 0 1px var(--rq-line); color: var(--rq-ink-secondary); font-size: 12px; pointer-events: none; }

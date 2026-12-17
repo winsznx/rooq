@@ -21,14 +21,14 @@ const mono = localFont({
   display: "swap",
 });
 
-const SITE_TITLE = CRYPTO_SHARE?.title ?? "Rooq | Private markets for stock tokens";
+const SITE_TITLE = CRYPTO_SHARE?.title ?? "Rooq | Private markets for everything on-chain";
 const SHARE_DESCRIPTION =
   CRYPTO_SHARE?.description ??
-  "Buy stock tokens like TSLA and AMZN or trade their price with leverage on Robinhood Chain, while your balances and positions stay out of public view. Testnet.";
+  "Trade stocks, crypto and more on-chain, on spot or with leverage, while your balances and positions stay out of public view. Testnet.";
 
 export const metadata: Metadata = {
   title: { default: SITE_TITLE, template: "%s | Rooq" },
-  keywords: ["private trading", "stock tokens", "tokenized stocks", "perpetuals", "private perps", "private spot", "zero-knowledge", "Robinhood Chain", "TSLA", "USDG"],
+  keywords: ["private trading", "on-chain markets", "private perps", "stock tokens", "crypto", "tokenized stocks", "perpetuals", "private perps", "private spot", "zero-knowledge", "Robinhood Chain", "TSLA", "USDG"],
   description: SHARE_DESCRIPTION,
   applicationName: "Rooq",
   robots: { index: true, follow: true },

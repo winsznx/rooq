@@ -33,7 +33,7 @@ const JSON_LD = {
       operatingSystem: "Web",
       description:
         CRYPTO_SHARE?.appDescription ??
-        "A private market for stock tokens on Robinhood Chain testnet. Buy tokenized stocks on spot or trade their price with leverage on perpetuals, while balances, positions and trades stay out of public view.",
+        "Private markets for everything on-chain, on testnet. Buy stock tokens and crypto on spot or trade their price with leverage on perpetuals, while balances, positions and trades stay out of public view.",
       publisher: { "@id": `${SITE_URL}/#org` },
     },
   ],
@@ -50,9 +50,9 @@ export default function Landing() {
           <div className={styles.heroCopy}>
             <h1 id="hero-title" className={styles.h1}>
               Private markets
-              <br /> for stock tokens
+              <br /> for everything on-chain
             </h1>
-            <p className={styles.sub}>Buy the token or trade its price with leverage, while your balances and positions stay out of public view.</p>
+            <p className={styles.sub}>Stocks, crypto and more. Buy them or trade their price with leverage, while your balances and positions stay out of public view.</p>
             <Link href="/app/markets" className={`btn btn-primary ${styles.heroCta}`}>
               Start trading
             </Link>
