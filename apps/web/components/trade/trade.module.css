@@ -83,6 +83,25 @@
 .menuButton { display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; background: transparent; color: var(--rq-ink-tertiary); font-size: 11px; font-weight: 600; cursor: pointer; }
 
 :global(html[data-keyboard="open"]) .sectionBar { visibility: hidden; }
+/* Phones: Long and Short stay one tap away on the chart and position views, just above the section bar. */
+.quickSides {
+  position: fixed;
+  z-index: var(--rq-z-sticky);
+  left: 0;
+  right: 0;
+  bottom: calc(var(--rq-tabbar-h) + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--rq-app-bg);
+  border-top: 1px solid var(--rq-line);
+}
+.quickSides button[data-side="long"] { --btn-bg: color-mix(in srgb, var(--rq-positive) 14%, var(--rq-surface)); color: var(--rq-positive); font-weight: 600; }
+.quickSides button[data-side="short"] { --btn-bg: color-mix(in srgb, var(--rq-negative) 14%, var(--rq-surface)); color: var(--rq-negative); font-weight: 600; }
+:global(html[data-keyboard="open"]) .quickSides { visibility: hidden; }
+@media (max-width: 767px) { .page[data-quick="true"] { padding-bottom: 68px; } }
+@media (min-width: 768px) { .quickSides { display: none; } }
 @media (min-width: 768px) and (max-width: 1023px) {
   .sectionBar { position: static; height: auto; padding-bottom: 0; grid-template-columns: minmax(0, 1fr); border-top: 0; border-bottom: 1px solid var(--rq-line); }
   .menuButton { display: none; }

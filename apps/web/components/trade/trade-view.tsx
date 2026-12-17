@@ -13,6 +13,7 @@ import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
 import { StateBlock, Tabs, tabId, tabPanelId } from "../primitives";
 import { Menu } from "../icons";
 import { useShell } from "../shell/app-shell";
+import { setTicketSide } from "@/lib/ticket-side";
 import { MarketHeader, type Mode } from "./market-header";
 import { MarketFacts } from "./market-facts";
 import { PrivateChart } from "./private-chart";
@@ -28,7 +29,7 @@ export function TradeView({ marketKey, mode: requestedMode }: { marketKey: strin
   const shell = useShell();
   const [section, setSection] = useState<Section>("trade");
   const [factsOpen, setFactsOpen] = useState(false);
-  const [trayTab, setTrayTab] = useState<"positions" | "locks">("positions");
+  const [trayTab, setTrayTab] = useState<"positions" | "locks" | "history">("positions");
   const m = markets ? findListed(markets, marketKey) : undefined;
   const mode: Mode = requestedMode === "perps" && m && !m.market ? "spot" : requestedMode === "spot" && m && !m.pool ? "perps" : requestedMode;
 
@@ -69,13 +70,19 @@ export function TradeView({ marketKey, mode: requestedMode }: { marketKey: strin
   ];
 
   return (
-    <div className={styles.page} data-mode={mode}>
+    <div className={styles.page} data-mode={mode} data-quick={perps && Boolean(m?.market) && section !== "trade"}>
       <div className={styles.grid}>
         <div className={styles.headArea}>
           {m ? <MarketHeader m={m} mode={mode} factsOpen={factsOpen} onToggleFacts={() => setFactsOpen((o) => !o)} /> : <MarketHeaderSkeleton marketKey={marketKey} mode={mode} />}
           {m && factsOpen ? <MarketFacts m={m} mode={mode} /> : null}
         </div>
 
+        {perps && m?.market && section !== "trade" ? (
+          <div className={styles.quickSides} role="group" aria-label="Open a position">
+            <button type="button" className="btn btn-lg" data-side="long" onClick={() => { setTicketSide("long"); setSection("trade"); }}>Long {m.symbol}</button>
+            <button type="button" className="btn btn-lg" data-side="short" onClick={() => { setTicketSide("short"); setSection("trade"); }}>Short {m.symbol}</button>
+          </div>
+        ) : null}
         <div className={styles.sectionBar}>
           <Tabs group="trade-section" label="Trade sections" tabs={sections} value={section} onChange={setSection} block className={styles.sectionTabs} />
           <button type="button" className={styles.menuButton} onClick={shell.openMenu}>
@@ -102,6 +109,7 @@ export function TradeView({ marketKey, mode: requestedMode }: { marketKey: strin
               tabs={[
                 { value: "positions" as const, label: positionsLabel },
                 { value: "locks" as const, label: "Waiting for a match" },
+                ...(perps ? [{ value: "history" as const, label: "History" }] : []),
               ]}
               value={trayTab}
               onChange={setTrayTab}

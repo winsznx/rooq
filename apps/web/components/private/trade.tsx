@@ -6,6 +6,7 @@ import { StateBlock } from "@/components/primitives";
 import { AmountField } from "@/components/funds/amount-field";
 import type { ListedMarket } from "@/lib/private/market-list";
 import { useSlippageBps } from "@/lib/preferences";
+import { setTicketSide, useTicketSide } from "@/lib/ticket-side";
 import { fee as feeOf, liquidationPrice, margin as marginOf, slip } from "@/lib/private/math";
 import { ensureAccount, usePrivate, wallet } from "@/lib/private/client";
 import type { LockView, MarketView, PrivateView } from "@/lib/private/types";
@@ -62,7 +63,8 @@ export function sizeFor(marginValue: bigint, leverageTenths: number, mark: bigin
 function Ticket({ view, m, symbol, routeKey }: { view: PrivateView; m: MarketView; symbol: string; routeKey: string }) {
   const { status } = usePrivate();
   const slippageBps = useSlippageBps();
-  const [side, setSide] = useState<"long" | "short">("long");
+  const side = useTicketSide();
+  const setSide = setTicketSide;
   const [marginText, setMarginText] = useState("");
   const [lev, setLev] = useState(10);
   const [expiry, setExpiry] = useState(3_600n);
@@ -249,7 +251,7 @@ export function LockRow({ l, view }: { l: LockView; view: PrivateView }) {
 }
 
 /** Positions and open locks in the trade tray. Masked until the account opens; nothing public is shown instead. */
-export function PrivateTray({ market, kind }: { market: MarketView | null; kind: "positions" | "locks" }) {
+export function PrivateTray({ market, kind }: { market: MarketView | null; kind: "positions" | "locks" | "history" }) {
   const view = useView();
   const { status } = usePrivate();
   const [managing, setManaging] = useState<string | null>(null);
@@ -258,12 +260,16 @@ export function PrivateTray({ market, kind }: { market: MarketView | null; kind:
   }
   if (kind === "locks") {
     const locks = view.locks.filter((l) => (l.role === "taker" || l.role === "maker") && (!market || l.market === market.id) && (l.status === "live" || l.status === "queued" || l.status === "expired"));
-    return locks.length === 0 ? <StateBlock kind="empty" title="Nothing waiting for a match" /> : <div className={styles.stack} style={{ padding: 12 }}>{locks.map((l) => <LockRow key={l.id} l={l} view={view} />)}</div>;
+    return locks.length === 0 ? <StateBlock kind="empty" title="Nothing waiting for a match" body="Orders wait here until a maker fills them. If none does in time, the margin comes back." /> : <div className={styles.stack} style={{ padding: 12 }}>{locks.map((l) => <LockRow key={l.id} l={l} view={view} />)}</div>;
+  }
+  if (kind === "history") {
+    const ended = view.positions.filter((p) => (!market || p.market === market.id) && p.status !== "open");
+    return ended.length === 0 ? <StateBlock kind="empty" title="No closed trades yet" body="Closed and liquidated positions in this market show here, with a share card for each." /> : <div className={styles.stack} style={{ padding: 12 }}>{ended.map((p) => <PositionCard key={p.id} p={p} onOpen={() => undefined} />)}</div>;
   }
   const positions = view.positions.filter((p) => (!market || p.market === market.id) && p.status === "open");
   return (
     <div className={styles.stack} style={{ padding: 12 }}>
-      {positions.length === 0 ? <StateBlock kind="empty" title="No open position in this market" /> : positions.map((p) => <PositionCard key={p.id} p={p} onOpen={() => setManaging(p.id)} />)}
+      {positions.length === 0 ? <StateBlock kind="empty" title="No open position in this market" body="Your next trade here will show in this tab." /> : positions.map((p) => <PositionCard key={p.id} p={p} onOpen={() => setManaging(p.id)} />)}
       <PositionDialog id={managing} onClose={() => setManaging(null)} />
     </div>
   );
