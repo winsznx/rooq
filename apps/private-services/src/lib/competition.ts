@@ -97,7 +97,7 @@ const POOL = parseAbi(["function rootSeqOf(bytes32 root) view returns (uint256)"
 export interface Standing {
   readonly rank: number;
   readonly handle: string;
-  /** The ranking score: the entrant's average return on margin, pulled toward zero when they have entered few trades. */
+  /** The ranking score: the average return on margin of the entrant's best entries, pulled toward zero when they have few. */
   readonly scoreBps: number;
   readonly avgReturnBps: number;
   readonly bestReturnBps: number;
@@ -117,6 +117,16 @@ export interface Standing {
 export const SCORE_CAP_BPS = 10_000;
 export const PRIOR_TRADES = 3;
 export const MIN_TRADES_FOR_PRIZE = 3;
+/**
+ * Only an entrant's best entries count. A handle is plain text, so anyone can enter their own losing trades under someone
+ * else's handle; counting the best entries means extra entries can never lower a score.
+ */
+export const COUNTED_TRADES = 10;
+
+/** The entries that count toward a score: the best COUNTED_TRADES by return. */
+export function countedReturns(returnsBps: readonly number[]): number[] {
+  return [...returnsBps].sort((a, b) => b - a).slice(0, COUNTED_TRADES);
+}
 
 export function scoreOf(returnsBps: readonly number[]): number {
   const sum = returnsBps.reduce((total, r) => total + Math.min(r, SCORE_CAP_BPS), 0);
@@ -129,11 +139,11 @@ export function standings(entries: readonly Entry[]): Standing[] {
   for (const e of entries) byHandle.set(e.handle, [...(byHandle.get(e.handle) ?? []), e]);
   return [...byHandle.values()]
     .map((list) => {
-      const returns = list.map((e) => e.returnBps);
+      const returns = countedReturns(list.map((e) => e.returnBps));
       const best = list.reduce((a, b) => (b.returnBps > a.returnBps ? b : a));
       return {
         handle: best.handle, scoreBps: scoreOf(returns), avgReturnBps: Math.round(returns.reduce((a, b) => a + b, 0) / returns.length),
-        bestReturnBps: best.returnBps, trades: list.length, wins: returns.filter((r) => r > 0).length, eligible: list.length >= MIN_TRADES_FOR_PRIZE,
+        bestReturnBps: best.returnBps, trades: list.length, wins: list.filter((e) => e.returnBps > 0).length, eligible: list.length >= MIN_TRADES_FOR_PRIZE,
         chainId: best.chainId, enteredAt: Math.min(...list.map((e) => e.createdAt)),
       };
     })

@@ -45,7 +45,7 @@ function Rules({ info }: { info: CompetitionInfo }) {
         <li><p>Prove it below with your X handle. <span>The proof is made on your device. Enter at least 3 trades to be eligible for a prize.</span></p></li>
         <li><p>{info.postUrl ? <>Quote <a href={info.postUrl} target="_blank" rel="noreferrer">the round&apos;s post</a> with your result.</> : "Share your result on X."} <span>The button appears next to your entered trade.</span></p></li>
       </ol>
-      <p className={styles.note}>Score is your average return on margin across the trades you enter, so a steady record beats one lucky trade. The questions below explain how it&apos;s worked out.</p>
+      <p className={styles.note}>Score is your average return on margin across your best 10 entered trades, so a steady record beats one lucky trade. The questions below explain how it&apos;s worked out.</p>
       <p className={styles.note}>The board shows your handle and results only. Your position, addresses and trades stay private, and nobody, us included, can link your trades together. We confirm winners by DM from the X account on the board before paying.</p>
     </section>
   );
@@ -165,17 +165,17 @@ function Entry({ info }: { info: CompetitionInfo }) {
           })}
         </ul>
       )}
-      <p className={styles.note}>The proof is made in your browser and tied to the handle above, so it can&apos;t be entered under anyone else&apos;s name.</p>
+      <p className={styles.note}>The proof is made in your browser for the handle above. Only your best 10 entries count toward your score, so entries someone else adds under your handle can&apos;t lower it once you have 10.</p>
     </section>
   );
 }
 
 const QUESTIONS: readonly (readonly [string, string])[] = [
-  ["How is the board ranked?", "By your score: the average return on margin across every trade you enter. Each trade counts up to +100%, so one huge trade can't carry the board. Until you have more trades, your average is pulled toward zero, as if you had also made three flat trades. Ten good trades beat one lucky one."],
+  ["How is the board ranked?", "By your score: the average return on margin across your best 10 entered trades. Each trade counts up to +100%, so one huge trade can't carry the board. Until you have more trades, your average is pulled toward zero, as if you had also made three flat trades. Ten good trades beat one lucky one."],
   ["How many trades do I need?", "At least 3 entered trades to be eligible for a prize. You show up on the board from your first entry, marked with how many more you need."],
   ["Which networks count?", "Robinhood Chain and BNB Chain. Every entry goes to the same board, wherever the trade was made."],
   ["Which trades count?", "Closed perp trades opened after the round started, with at least the minimum margin. Each trade can be entered once."],
-  ["What do Wins and Average mean?", "They cover the trades you chose to enter. Proofs can't be linked to each other, so nobody can see trades you didn't enter, us included."],
+  ["What do Wins and Average mean?", "Wins counts every trade entered under your handle. Average covers the best 10, the same trades as your score. Proofs can't be linked to each other, so nobody can see trades you didn't enter, us included."],
   ["What can others see about my trades?", "Your handle, return on margin and margin. Side, size, market, entry and your addresses stay private unless you choose to show them when you prove a trade."],
   ["Can I enter under more than one handle?", "One person, one handle. We confirm every winner by DM from the X account on the board before paying, and we can ask for a proof made live on that account."],
   ["When do winners get paid?", "After the round ends and each winner confirms by DM from the X account on the board."],
