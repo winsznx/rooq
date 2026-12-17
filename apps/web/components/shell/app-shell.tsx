@@ -41,6 +41,7 @@ import { ThemeToggle } from "../theme-toggle";
 import { WalletButton, useWalletState } from "../wallet";
 import { OperationCenter } from "../ops/operation-center";
 import { MarketSwitcher } from "./market-switcher";
+import { NetworkCard, NetworkChip } from "./network-card";
 import styles from "./shell.module.css";
 import { UpdateNotice } from "./update-notice";
 
@@ -171,8 +172,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className={styles.header}>
         <div className={styles.headerLeft}>
           <Wordmark />
-          <span className="tag" data-tone="test">
-            {copy.system.beta}
+          <span className={styles.headerNetwork}>
+            <NetworkChip />
           </span>
         </div>
         <button type="button" className={styles.search} onClick={() => setSearchOpen(true)} aria-keyshortcuts="Meta+K Control+K">
@@ -200,10 +201,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
 
       <nav className={styles.rail} aria-label="Primary">
-        <div className={styles.navGroup}>
-          {PRIMARY.map((item) => (
-            <NavLink key={item.href} item={item} path={path} compact={tradeRoute} />
-          ))}
+        <div className={styles.railTop}>
+          <div className={styles.railNetwork}>
+            <NetworkCard />
+          </div>
+          <div className={styles.navGroup}>
+            {PRIMARY.map((item) => (
+              <NavLink key={item.href} item={item} path={path} compact={tradeRoute} />
+            ))}
+          </div>
+          <Link href="/app/portfolio" prefetch={navPrefetch} className={`btn btn-primary btn-block ${styles.railCta}`}>
+            Shield funds
+          </Link>
         </div>
         <div className={styles.navGroup}>
           {SECONDARY.map((item) => (

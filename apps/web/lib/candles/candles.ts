@@ -12,6 +12,28 @@ export type CandleResolution = (typeof CANDLE_RESOLUTIONS)[number];
 
 export const RESOLUTION_LABEL: Record<CandleResolution, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W" };
 
+/** Seconds per candle. */
+export const RESOLUTION_SECONDS: Record<CandleResolution, number> = { "1m": 60, "5m": 300, "15m": 900, "1h": 3_600, "4h": 14_400, "1d": 86_400, "1w": 604_800 };
+
+/**
+ * The oracle line resampled to the candles' times: the last oracle price in each candle's window, stamped with the
+ * candle's open time. Lightweight Charts gives every timestamp its own slot, so unaligned minute points would crowd the
+ * axis and squeeze the candles.
+ */
+export function alignToCandles(points: readonly { time: number; price: number }[], candleTimes: readonly number[], resolution: CandleResolution): { time: number; value: number }[] {
+  if (candleTimes.length === 0) return [];
+  const step = RESOLUTION_SECONDS[resolution];
+  const first = candleTimes[0]!;
+  const byBucket = new Map<number, number>();
+  for (const p of points) {
+    if (p.time < first) continue;
+    const bucket = first + Math.floor((p.time - first) / step) * step;
+    byBucket.set(bucket, p.price);
+  }
+  const allowed = new Set(candleTimes);
+  return [...byBucket.entries()].filter(([t]) => allowed.has(t)).sort((x, y) => x[0] - y[0]).map(([time, value]) => ({ time, value }));
+}
+
 /** About 700 candles per view: enough history to read a trend without a heavy request. */
 export const RESOLUTION_LOOKBACK_SECONDS: Record<CandleResolution, number> = {
   "1m": 12 * 3_600,

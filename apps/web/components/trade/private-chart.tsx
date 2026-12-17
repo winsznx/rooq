@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CandlestickSeries, LineSeries, createChart, type IChartApi, type IPriceLine, type ISeriesApi, type UTCTimestamp } from "lightweight-charts";
 import { chartTheme, cssVar } from "@/lib/chart-theme";
-import { CANDLE_RESOLUTIONS, RESOLUTION_LABEL, candleCoinFor, type CandleResolution } from "@/lib/candles/candles";
+import { CANDLE_RESOLUTIONS, RESOLUTION_LABEL, alignToCandles, candleCoinFor, type CandleResolution } from "@/lib/candles/candles";
 import { useCandles } from "@/lib/candles/use-candles";
 import type { PricePoint } from "@/lib/private/types";
 import { Segmented } from "../primitives";
@@ -89,13 +89,14 @@ export function PrivateChart({ symbol, history, levels }: { symbol: string; hist
     oracleRef.current?.applyOptions(withCandles ? { lineWidth: 1, lineStyle: 2, lastValueVisible: false } : { lineWidth: 2, lineStyle: 0, lastValueVisible: true });
   }, [style, withCandles]);
 
-  // With candles, the oracle line is clipped to the candles' time range so older oracle history can't stretch the scale.
-  const firstCandle = candles[0]?.time ?? null;
+  // With candles, the oracle line is resampled onto the candles' own times (one point per candle, inside their range), so
+  // it can't crowd the time axis or stretch the scale. The candle size the data came back for is the one used to bucket.
+  const candleResolution = data?.resolution ?? resolution;
   useEffect(() => {
-    const points = firstCandle === null ? history : history.filter((p) => p.time >= firstCandle);
-    oracleRef.current?.setData(points.map((p) => ({ time: p.time as UTCTimestamp, value: p.price })));
-    if (firstCandle === null) chartRef.current?.timeScale().fitContent();
-  }, [history, firstCandle]);
+    const points = withCandles ? alignToCandles(history, candles.map((c) => c.time), candleResolution) : history.map((p) => ({ time: p.time, value: p.price }));
+    oracleRef.current?.setData(points.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+    if (!withCandles) chartRef.current?.timeScale().fitContent();
+  }, [history, candles, withCandles, candleResolution]);
 
   useEffect(() => {
     const series = oracleRef.current;

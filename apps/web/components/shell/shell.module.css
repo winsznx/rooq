@@ -308,3 +308,210 @@
     display: inline;
   }
 }
+
+/* Network: a card at the top of the full rail, a chip in the header otherwise. */
+.networkMark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 9px;
+  color: #fff;
+  font-weight: 700;
+  object-fit: cover;
+}
+.headerNetwork {
+  display: inline-flex;
+}
+.networkChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 10px 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rq-surface);
+  box-shadow: inset 0 0 0 1px var(--rq-line);
+  color: var(--rq-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.networkChip:hover {
+  background: var(--rq-surface-pressed);
+}
+.networkChipTag {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--rq-warning);
+}
+@media (max-width: 420px) {
+  .networkChipName {
+    display: none;
+  }
+}
+.railTop {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.railNetwork,
+.railCta {
+  display: none;
+}
+.networkCard {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--rq-surface);
+  box-shadow: inset 0 0 0 1px var(--rq-line);
+  color: var(--rq-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.networkCard:hover {
+  background: var(--rq-surface-pressed);
+}
+.networkCardText {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.networkCardText strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.networkCardText span {
+  margin-top: 1px;
+  font-size: 11.5px;
+  color: var(--rq-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.networkChevron {
+  flex: none;
+  color: var(--rq-ink-tertiary);
+}
+.networkMenu {
+  z-index: var(--rq-z-overlay, 100);
+  width: 260px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--rq-surface);
+  box-shadow: inset 0 0 0 1px var(--rq-line), var(--rq-shadow-overlay);
+}
+.networkMenuTitle {
+  margin: 4px 8px 6px;
+  font-size: 12px;
+  color: var(--rq-ink-tertiary);
+}
+.networkOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  border-radius: 10px;
+  color: var(--rq-ink);
+  text-decoration: none;
+}
+.networkOption[href]:hover {
+  background: var(--rq-surface-pressed);
+}
+.networkOption[aria-current="true"] {
+  background: var(--rq-surface-raised);
+}
+.networkOptionText {
+  display: grid;
+  flex: 1;
+}
+.networkOptionText strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.networkOptionText span {
+  font-size: 11.5px;
+  color: var(--rq-ink-secondary);
+}
+.networkHere {
+  font-size: 11px;
+  color: var(--rq-ink-secondary);
+}
+.networkMenuNote {
+  margin: 6px 8px 4px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--rq-ink-tertiary);
+}
+
+/* Full rail (desktop, and the trade page from 1920): Closeout's rows, a white raised pill for the current page. */
+@media (min-width: 1280px) {
+  .shell {
+    grid-template-columns: 252px minmax(0, 1fr);
+  }
+  .shell:not([data-trade="true"]) .headerNetwork {
+    display: none;
+  }
+  .shell:not([data-trade="true"]) .rail {
+    padding: 10px 14px 14px;
+  }
+  .shell:not([data-trade="true"]) .railNetwork {
+    display: block;
+  }
+  .shell:not([data-trade="true"]) .railCta {
+    display: inline-flex;
+  }
+  .shell:not([data-trade="true"]) .railCta {
+    margin-top: 4px;
+    min-height: 44px;
+    border-radius: 999px;
+  }
+  .shell:not([data-trade="true"]) .navGroup {
+    gap: 3px;
+  }
+  .shell:not([data-trade="true"]) .navLink {
+    min-height: 44px;
+    padding: 0 14px;
+    gap: 13px;
+    border-radius: 12px;
+  }
+  .shell:not([data-trade="true"]) .navLink:hover {
+    background: var(--rq-surface-pressed);
+  }
+  .shell:not([data-trade="true"]) .navLink[aria-current="page"] {
+    background: var(--rq-surface);
+    box-shadow: 0 1px 2px rgb(11 11 12 / 0.06), 0 4px 12px rgb(11 11 12 / 0.05);
+    font-weight: 600;
+  }
+}
+@media (min-width: 1920px) {
+  .shell[data-trade="true"] {
+    grid-template-columns: 252px minmax(0, 1fr);
+  }
+  .shell[data-trade="true"] .headerNetwork {
+    display: none;
+  }
+  .shell[data-trade="true"] .railNetwork {
+    display: block;
+  }
+  .shell[data-trade="true"] .railCta {
+    display: inline-flex;
+    min-height: 44px;
+    border-radius: 999px;
+  }
+  .shell[data-trade="true"] .rail {
+    padding: 10px 14px 14px;
+  }
+  .shell[data-trade="true"] .navLink {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+  }
+  .shell[data-trade="true"] .navLink[aria-current="page"] {
+    background: var(--rq-surface);
+    box-shadow: 0 1px 2px rgb(11 11 12 / 0.06), 0 4px 12px rgb(11 11 12 / 0.05);
+    font-weight: 600;
+  }
+}

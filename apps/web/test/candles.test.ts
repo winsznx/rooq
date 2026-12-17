@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { candleCoinFor, isCandleResolution, parseHyperliquidCandles } from "../lib/candles/candles";
+import { alignToCandles, candleCoinFor, isCandleResolution, parseHyperliquidCandles } from "../lib/candles/candles";
 
 describe("candleCoinFor", () => {
   it("maps crypto markets to Hyperliquid's perp of the same name", () => {
@@ -45,5 +45,25 @@ describe("parseHyperliquidCandles", () => {
 
   it("rejects a body that isn't a list", () => {
     expect(() => parseHyperliquidCandles({ error: "x" })).toThrow("unexpected shape");
+  });
+});
+
+describe("alignToCandles", () => {
+  it("keeps the last oracle price in each candle window, on the candle's time", () => {
+    const candles = [3_600, 7_200, 10_800];
+    const points = [
+      { time: 100, price: 1 },
+      { time: 3_700, price: 2 },
+      { time: 5_000, price: 3 },
+      { time: 7_300, price: 4 },
+    ];
+    expect(alignToCandles(points, candles, "1h")).toEqual([
+      { time: 3_600, value: 3 },
+      { time: 7_200, value: 4 },
+    ]);
+  });
+
+  it("returns nothing without candles", () => {
+    expect(alignToCandles([{ time: 1, price: 1 }], [], "1h")).toEqual([]);
   });
 });

@@ -6,6 +6,8 @@ import { styles } from "./kit";
 
 export interface ShareCardData {
   readonly market: string;
+  /** The market's logo, drawn beside its name. Only same-origin paths, so the canvas can still be exported. */
+  readonly logoUrl: string | null;
   readonly side: "Long" | "Short";
   readonly leverage: string;
   /** Return on margin, e.g. "+4.21%". */
@@ -27,12 +29,12 @@ function fontStack(): string {
   return getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
 }
 
-async function wordmark(): Promise<HTMLImageElement | null> {
+function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = "/brand/logos/wordmark-reversed.svg";
+    img.src = src;
   });
 }
 
@@ -51,7 +53,7 @@ export async function drawShareCard(data: ShareCardData, show: { size: boolean; 
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
-  const logo = await wordmark();
+  const [logo, marketLogo] = await Promise.all([loadImage("/brand/logos/wordmark-reversed.svg"), data.logoUrl?.startsWith("/") ? loadImage(data.logoUrl) : Promise.resolve(null)]);
   if (logo) ctx.drawImage(logo, 64, 56, 150, (150 * logo.height) / logo.width || 40);
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#f0a970";
@@ -60,9 +62,20 @@ export async function drawShareCard(data: ShareCardData, show: { size: boolean; 
   ctx.fillText(`${data.network} testnet`, W - 64, 86);
   ctx.textAlign = "left";
 
+  let nameX = 64;
+  if (marketLogo) {
+    const size = 56;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(64 + size / 2, 214, size / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(marketLogo, 64, 214 - size / 2, size, size);
+    ctx.restore();
+    nameX = 64 + size + 18;
+  }
   ctx.fillStyle = "#ffffff";
   ctx.font = `600 46px ${font}`;
-  ctx.fillText(`${data.market} ${data.side} ${data.leverage}`, 64, 230);
+  ctx.fillText(`${data.market} ${data.side} ${data.leverage}`, nameX, 230);
 
   ctx.fillStyle = data.positive ? "#5fd38a" : "#f07a6a";
   ctx.font = `700 150px ${font}`;

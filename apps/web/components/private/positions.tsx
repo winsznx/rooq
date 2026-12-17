@@ -11,6 +11,7 @@ import type { ClaimView, MarketView, PositionView, PrivateView } from "@/lib/pri
 import { amountText, balanceOf, countdown, Line, MarketIcon, PV, px, qty, Stat, styles, TokenIcon, tokenOf, useView } from "./kit";
 import { ShareCardDialog, type ShareCardData } from "./share-card";
 import { CRYPTO_NETWORK } from "@/lib/network";
+import { marketArtwork } from "@/lib/private/assets";
 
 const WAD = 10n ** 18n;
 
@@ -63,6 +64,7 @@ export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => voi
     pct !== null && pnlValue !== null && m
       ? {
           market: m.label,
+          logoUrl: marketArtwork(p.market).logoUrl,
           side: sideWord(p) as "Long" | "Short",
           leverage: myMargin(p) > 0n ? `${(Number((p.size * p.entry) / WAD / m.scale) / Number(myMargin(p))).toFixed(1)}x` : "",
           returnPct: pct,
