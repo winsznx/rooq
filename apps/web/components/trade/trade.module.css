@@ -112,7 +112,7 @@
   .page { height: calc(100dvh - var(--rq-header-h) - var(--rq-statusbar-h)); min-height: 460px; overflow: hidden; }
   .grid {
     height: 100%;
-    padding: 0 8px 8px 0;
+    padding: 0 8px 8px 12px;
     grid-template-columns: minmax(0, 1fr) var(--rq-layout-desktop-ticket);
     grid-template-rows: auto minmax(0, 1fr) minmax(170px, 28%);
     grid-template-areas: "head head" "chart ticket" "tray ticket";
