@@ -1,4 +1,4 @@
-import { X_HANDLE, X_URL } from "@rooq/config";
+import { BASE_LIVE, X_HANDLE, X_URL } from "@rooq/config";
 import { APP_URL, BLOG_URL, DOCS_URL, SUPPORT_EMAIL } from "@/lib/site";
 import { CookieSettingsButton } from "./cookie-settings";
 import styles from "./footer.module.css";
@@ -10,7 +10,7 @@ export function Footer() {
   return (
     <footer className={styles.footer}>
       <div className={styles.disclosure}>
-        <p>Robinhood Chain, Elysium and BNB Chain testnets. Leverage can lose your entire margin, and prices can move fast. Deposits and withdrawals are visible on the public chain.</p>
+        <p>{BASE_LIVE ? "Robinhood Chain, Elysium, BNB Chain and Base testnets." : "Robinhood Chain, Elysium and BNB Chain testnets."} Leverage can lose your entire margin, and prices can move fast. Deposits and withdrawals are visible on the public chain.</p>
         <p className={styles.runsOn}>Rooq is an independent protocol, not affiliated with the chains it runs on.</p>
       </div>
       <div className={styles.grid}>

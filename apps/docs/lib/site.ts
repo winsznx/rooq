@@ -1,4 +1,4 @@
-import { APP_URL, BNB_APP_URL, DOCS_URL, ELYSIUM_APP_URL, ROBINHOOD_APP_URL, SUPPORT_EMAIL } from "@rooq/config";
+import { APP_URL, BASE_APP_URL, BNB_APP_URL, DOCS_URL, ELYSIUM_APP_URL, ROBINHOOD_APP_URL, SUPPORT_EMAIL } from "@rooq/config";
 
 export { APP_URL, BLOG_URL, DOCS_URL, SUPPORT_EMAIL } from "@rooq/config";
 
@@ -15,6 +15,8 @@ export const CONTENT_VALUES: Readonly<Record<string, string>> = {
   elysium_host: host(ELYSIUM_APP_URL),
   bnb_url: BNB_APP_URL,
   bnb_host: host(BNB_APP_URL),
+  base_url: BASE_APP_URL,
+  base_host: host(BASE_APP_URL),
 };
 
 export const SITE_NAME = "Rooq Docs";

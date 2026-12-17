@@ -1,3 +1,4 @@
+import { BASE_LIVE } from "@rooq/config";
 import { DOCS_URL } from "./site";
 
 export const INTRODUCTION_SLUG = "introduction";
@@ -17,10 +18,18 @@ export const DOC_SECTIONS: readonly DocSection[] = [
   {
     title: "Start here",
     pages: [
-      { slug: INTRODUCTION_SLUG, title: "What is Rooq", description: "Private spot and matched-pair perps on Robinhood Chain testnet, and private crypto perps on Elysium and BNB Chain testnet." },
+      {
+        slug: INTRODUCTION_SLUG,
+        title: "What is Rooq",
+        description: BASE_LIVE
+          ? "Private spot and matched-pair perps on Robinhood Chain testnet, private crypto perps on Elysium and BNB Chain testnet, and crypto, stock and macro perps on Base Sepolia."
+          : "Private spot and matched-pair perps on Robinhood Chain testnet, and private crypto perps on Elysium and BNB Chain testnet.",
+      },
       { slug: "getting-started", title: "Getting started", description: "Connect a wallet, get test funds, and create your private account with one signature." },
       { slug: "elysium", title: "Rooq on Elysium", description: "Eleven private crypto perps on Elysium testnet, priced from Hyperliquid's oracle. Markets, setup and contracts." },
       { slug: "bnb", title: "Rooq on BNB Chain", description: "Eleven private crypto perps on BNB Chain testnet, priced from Hyperliquid's oracle. Markets, setup and contracts." },
+      // Unlisted, and so unrouted, until NEXT_PUBLIC_BASE_LIVE=1 marks the launch.
+      ...(BASE_LIVE ? [{ slug: "base", title: "Rooq on Base", description: "Twelve private perps on Base Sepolia: crypto, stocks, gold, oil and the S&P 500, priced from Hyperliquid's oracle. Markets, setup and contracts." }] : []),
     ],
   },
   {
