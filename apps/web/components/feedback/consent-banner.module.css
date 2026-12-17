@@ -1,28 +1,25 @@
+/* A slim bar at the bottom left, so it never sits over the order ticket on the right. */
 .banner {
   position: fixed;
-  right: 16px;
+  left: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 60;
   display: grid;
-  gap: 12px;
-  width: min(380px, calc(100vw - 32px));
-  padding: 18px 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: min(640px, calc(100vw - 32px));
+  padding: 12px 14px 12px 18px;
   border-radius: var(--rq-radius-panel);
   background: var(--rq-surface);
-  box-shadow: inset 0 0 0 1px var(--rq-line), 0 16px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 0 0 1px var(--rq-line), 0 12px 32px rgba(0, 0, 0, 0.16);
   color: var(--rq-ink);
-}
-
-.title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .body {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--rq-ink-secondary);
 }
 
@@ -31,16 +28,22 @@
 }
 
 .actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 8px;
 }
 
 @media (max-width: 767px) {
   .banner {
-    left: 16px;
-    right: 16px;
+    left: 12px;
+    right: 12px;
     width: auto;
-    bottom: calc(var(--rq-layout-bottom-tab-bar, 0px) + 12px + env(safe-area-inset-bottom));
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 12px 14px;
+    bottom: calc(var(--rq-layout-bottom-tab-bar, 0px) + 10px + env(safe-area-inset-bottom));
+  }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 }

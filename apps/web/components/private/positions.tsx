@@ -9,6 +9,8 @@ import { wallet } from "@/lib/private/client";
 import { fundingAccrued, liquidationPrice, pnl } from "@/lib/private/math";
 import type { ClaimView, MarketView, PositionView, PrivateView } from "@/lib/private/types";
 import { amountText, balanceOf, countdown, Line, MarketIcon, PV, px, qty, Stat, styles, TokenIcon, tokenOf, useView } from "./kit";
+import { ShareCardDialog, type ShareCardData } from "./share-card";
+import { CRYPTO_NETWORK } from "@/lib/network";
 
 const WAD = 10n ** 18n;
 
@@ -27,16 +29,23 @@ function sideWord(p: PositionView): string {
   return long ? "Long" : "Short";
 }
 
-/** Return on margin, the figure a trader compares across positions: " (+4.21%)". Empty when there is no margin. */
-function returnText(pnl: bigint, margin: bigint): string {
-  if (margin <= 0n) return "";
+/** Return on margin as "+4.21%". Null when there is no margin. */
+function returnPct(pnl: bigint, margin: bigint): string | null {
+  if (margin <= 0n) return null;
   const bps = (pnl * 10_000n) / margin;
   const abs = bps < 0n ? -bps : bps;
-  return ` (${pnl > 0n ? "+" : pnl < 0n ? "-" : ""}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}%)`;
+  return `${pnl > 0n ? "+" : pnl < 0n ? "-" : ""}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}%`;
+}
+
+/** Return on margin, the figure a trader compares across positions: " (+4.21%)". Empty when there is no margin. */
+function returnText(pnl: bigint, margin: bigint): string {
+  const pct = returnPct(pnl, margin);
+  return pct === null ? "" : ` (${pct})`;
 }
 
 export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => void }) {
   const view = useView();
+  const [sharing, setSharing] = useState(false);
   if (!view) return null;
   const m = marketOf(view, p);
   const token = tokenOf(view, p.asset);
@@ -49,6 +58,23 @@ export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => voi
   const acc = m ? fundingAccrued(p.isShort, p.size, p.fundingIndex, m.fundingIndex, m.scale) : 0n;
   const fundingCost = p.side === "taker" ? acc : -acc;
   const liq = m && p.status === "open" ? liquidationPrice(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, myMargin(p), m.mmrWad, m.scale) : null;
+  const pct = pnlValue === null ? null : returnPct(pnlValue, myMargin(p));
+  const shareData: ShareCardData | null =
+    pct !== null && pnlValue !== null && m
+      ? {
+          market: m.label,
+          side: sideWord(p) as "Long" | "Short",
+          leverage: myMargin(p) > 0n ? `${(Number((p.size * p.entry) / WAD / m.scale) / Number(myMargin(p))).toFixed(1)}x` : "",
+          returnPct: pct,
+          positive: pnlValue >= 0n,
+          entry: px(p.entry),
+          priceLabel: ended ? "Closed at" : "Mark",
+          price: ended ? (closeMark !== null ? px(closeMark) : "-") : m.mark ? px(m.mark) : "-",
+          size: `${qty(p.size)} ${m.label}`,
+          pnl: `${pnlValue > 0n ? "+" : ""}${formatFixed(pnlValue, token.decimals, 2)} ${token.symbol}`,
+          network: CRYPTO_NETWORK?.name ?? "Robinhood Chain",
+        }
+      : null;
   return (
     <div className={styles.card} data-testid="position-card" data-status={p.status}>
       <div className={styles.cardHead}>
@@ -59,8 +85,12 @@ export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => voi
           {p.exitMatureAt !== null ? <span className={styles.badge} data-tone="warn">Forced exit</span> : null}
           {p.status !== "open" ? <span className={styles.badge} data-tone={p.status === "liquidated" ? "bad" : undefined}>{p.status}</span> : null}
         </span>
-        {p.status === "open" ? <button type="button" className="btn btn-sm" onClick={onOpen}>Manage</button> : null}
+        <span className={styles.row}>
+          {shareData ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSharing(true)}>Share</button> : null}
+          {p.status === "open" ? <button type="button" className="btn btn-sm" onClick={onOpen}>Manage</button> : null}
+        </span>
       </div>
+      {shareData ? <ShareCardDialog data={shareData} open={sharing} onClose={() => setSharing(false)} /> : null}
       <div className={styles.posGrid}>
         <Stat label="Size"><PV>{qty(p.size)}</PV></Stat>
         <Stat label="Entry">{<PV>{px(p.entry)}</PV>}</Stat>
