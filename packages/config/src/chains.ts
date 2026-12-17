@@ -1,6 +1,6 @@
 import type { Address } from "./types";
 
-export type EnvironmentId = "local" | "local-fork" | "testnet" | "elysium-testnet" | "bnb-testnet";
+export type EnvironmentId = "local" | "local-fork" | "testnet" | "elysium-testnet" | "bnb-testnet" | "base-sepolia";
 
 export interface ChainConfig {
   readonly environment: EnvironmentId;
@@ -60,6 +60,22 @@ export const BNB_TESTNET: ChainConfig = {
   isTestnet: true,
 };
 
+/**
+ * Base Sepolia, Base's testnet: an OP Stack L2 that settles to Ethereum Sepolia and pays gas in ETH. Verified 2026-12-17:
+ * eth_chainId on the RPC below returned 84532, and Safe v1.4.1 and Multicall3 are deployed at their canonical addresses.
+ * The RPC is Base's own endpoint, which Rooq also sends through.
+ */
+export const BASE_SEPOLIA: ChainConfig = {
+  environment: "base-sepolia",
+  chainId: 84532,
+  name: "Base Sepolia",
+  rpcUrls: ["https://sepolia.base.org"],
+  explorerUrl: "https://sepolia.basescan.org",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  settlementLayer: "Ethereum Sepolia",
+  isTestnet: true,
+};
+
 /** Plain anvil with mock fixtures. Used by Foundry tests, E2E and offline development. */
 export const LOCAL_ANVIL: ChainConfig = {
   environment: "local",
@@ -92,6 +108,7 @@ export const CHAINS: Record<EnvironmentId, ChainConfig> = {
   testnet: ROBINHOOD_TESTNET,
   "elysium-testnet": ELYSIUM_TESTNET,
   "bnb-testnet": BNB_TESTNET,
+  "base-sepolia": BASE_SEPOLIA,
 };
 
 /** Mainnet is intentionally absent. It requires the audited release gate in docs/known-risks.md. */

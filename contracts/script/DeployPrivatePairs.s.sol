@@ -59,8 +59,8 @@ interface IDeployedRegistry {
 ///   local (31337):   deploys labelled test tokens. Without TIMELOCK it stands up an explicit local stand-in: a zero-delay
 ///                    timelock run by the deployer, which also plays both Safes. PRIVACY_HEARTBEAT overrides the one-hour
 ///                    feed heartbeat for runs that warp.
-///   testnet (46630, 99801, 97): PRIVACY_ASSET is the collateral and PRIVACY_SPOT_TOKENS the tokens with a pool against it
-///                    (optional; Elysium 99801 and BNB 97 open perps-only). PRIVACY_PERP_TOKENS, PRIVACY_PERP_SYMBOLS and
+///   testnet (46630, 99801, 97, 84532): PRIVACY_ASSET is the collateral and PRIVACY_SPOT_TOKENS the tokens with a pool against it
+///                    (optional; Elysium 99801, BNB 97 and Base Sepolia 84532 open perps-only). PRIVACY_PERP_TOKENS, PRIVACY_PERP_SYMBOLS and
 ///                    PRIVACY_PERP_PRICES_8 list one perps market each, on tier B of config/risk-testnet.json unless
 ///                    PRIVACY_PERP_TIERS names one tier per market. Each has its own single-operator TEST relay feed (blocker 2
 ///                    in IMPLEMENTATION_STATUS.md), handed to PRIVACY_RELAY_OPERATOR after its start price is written.
@@ -186,7 +186,7 @@ contract DeployPrivatePairs is Script {
 
     /// @dev Everything `run` creates before custody, in the same order, so `predictCustody` sees the same deployer nonce.
     function _prepare() internal {
-        require(block.chainid == 31337 || block.chainid == 46630 || block.chainid == 99801 || block.chainid == 97, "unsupported chain");
+        require(block.chainid == 31337 || block.chainid == 46630 || block.chainid == 99801 || block.chainid == 97 || block.chainid == 84532, "unsupported chain");
         local = block.chainid == 31337;
         deployer = vm.addr(vm.envUint("DEPLOYER_PRIVATE_KEY"));
         heartbeat = local ? uint32(vm.envOr("PRIVACY_HEARTBEAT", uint256(PERP_HEARTBEAT))) : PERP_HEARTBEAT;
@@ -391,7 +391,7 @@ contract DeployPrivatePairs is Script {
     }
 
     /// @dev One transaction per genesis key, between spot and markets (see _deployCustody). Inline, the four proofs put
-    ///      PrivateMarkets' creation over the 2^24 gas a transaction may use on BNB Chain.
+    ///      PrivateMarkets' creation over the 2^24 gas a transaction may use on BNB Chain and Base.
     function _proveGenesisKeys(uint256 deploymentId) internal {
         string memory dir = string.concat(vm.projectRoot(), "/", vm.envString("PRIVACY_POP_DIR"), "/");
         string[GENESIS_KEY_PROOFS] memory slots = ["coordinator", "risk_a", "risk_b", "fee"];

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Deploys Rooq's private perps to a testnet with no canonical stablecoin or market assets: Elysium (99801) or BNB Chain testnet
-# (97). Safe v1.4.1 where the chain lacks Safe's own deployment, the 48h timelock with the 2-of-3 and 1-of-3 Safes, test
+# Deploys Rooq's private perps to a testnet with no canonical stablecoin or market assets: Elysium (99801), BNB Chain testnet
+# (97) or Base Sepolia (84532). Safe v1.4.1 where the chain lacks Safe's own deployment, the 48h timelock with the 2-of-3 and 1-of-3 Safes, test
 # tokens, then the private pairs: one perps market per symbol below, priced at deploy time from Hyperliquid's validator oracle
 # (the price relay keeps reading it after). Each step writes a file under contracts/deployments and is skipped once its file
 # exists and the contract it names has code on chain, so a failed run resumes where it stopped. forge writes its output file
 # during simulation, before broadcasting, so a file alone never counts as done.
 # Keys come only from the macOS Keychain into this process's environment; the same items as scripts/deploy-private-testnet.sh.
 #
-#   scripts/deploy-private-chain.sh <elysium|bnb>               simulate the next step against the chain, no transactions
-#   scripts/deploy-private-chain.sh <elysium|bnb> --broadcast
+#   scripts/deploy-private-chain.sh <elysium|bnb|base>          simulate the next step against the chain, no transactions
+#   scripts/deploy-private-chain.sh <elysium|bnb|base> --broadcast
 #   CHAIN_RPC=http://127.0.0.1:8599 OUT_SUFFIX=.dryrun scripts/deploy-private-chain.sh bnb --broadcast    against a local fork
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,8 +27,17 @@ case "$NETWORK" in
     # the 2^24 gas a transaction may use there.
     CHAIN_ID=97; GAS=tBNB; GAS_MULTIPLIER=160; DEFAULT_RPC="https://bsc-testnet-rpc.publicnode.com"; RPC="${CHAIN_RPC:-$DEFAULT_RPC}"
     SYMBOLS="BNB,BTC,ETH,SOL,HYPE,PAXG,ZEC,AAVE,TAO,LTC,VVV"; TIERS="B,A,A,B,B,A,B,B,B,B,B" ;;
-  *) echo "usage: scripts/deploy-private-chain.sh <elysium|bnb> [--broadcast]"; exit 1 ;;
+  base)
+    # Base enforces the same 2^24 per-transaction cap (EIP-7825, Azul) and the MODEXP repricing (EIP-7883) the verifiers'
+    # field inversions pay for: one key_pop verify cost 3.31M against Base Sepolia (eth_call with the code overridden,
+    # Dec 17) and 2.21M in forge's cancun simulation. 170% covers that with room and keeps PrivatePairs (8.7M simulated)
+    # at 14.8M, under the cap. The official endpoint, not a public mirror: those can accept a send and drop it.
+    CHAIN_ID=84532; GAS=ETH; GAS_MULTIPLIER=170; DEFAULT_RPC="https://sepolia.base.org"; RPC="${CHAIN_RPC:-$DEFAULT_RPC}"
+    SYMBOLS="BTC,ETH,SOL,COIN,TSLA,NVDA,AAPL,HOOD,CRCL,GOLD,CL,SP500"; TIERS="A,A,B,B,B,B,B,B,B,A,B,A" ;;
+  *) echo "usage: scripts/deploy-private-chain.sh <elysium|bnb|base> [--broadcast]"; exit 1 ;;
 esac
+# Stocks, gold, oil and the S&P 500 are priced by Hyperliquid's xyz dex (xyz:TSLA and so on); everything else by its main dex.
+XYZ_SYMBOLS="COIN,TSLA,NVDA,AAPL,HOOD,CRCL,GOLD,CL,SP500"
 SUFFIX="${OUT_SUFFIX:-}"
 BROADCAST=()
 [ "${1:-}" = "--broadcast" ] && BROADCAST=(--broadcast --slow)
@@ -64,7 +73,7 @@ export PERP_SYMBOLS="$SYMBOLS"
 stop_if_simulating() { [ ${#BROADCAST[@]} -eq 0 ] && { echo "simulation only: stopped before $1, which needs the step above on chain. Pass --broadcast."; exit 0; }; return 0; }
 
 # 1. Safe v1.4.1 at its CREATE2 addresses, code hashes pinned in script/SafeV141.sol, unless the chain has Safe's own
-#    deployment (BNB testnet does). Governance checks the code hashes either way.
+#    deployment (BNB testnet and Base Sepolia do). Governance checks the code hashes either way.
 SAFE_L2=0x29fcB43b46531BcA003ddC8FCB67FFE91900C762
 if [ "$(cast codesize "$SAFE_L2" --rpc-url "$RPC")" = "0" ]; then
   run script/DeploySafeV141.s.sol 6
@@ -115,20 +124,24 @@ PRIVACY_ASSET="$(json "$TOKENS" collateral)"
 PRIVACY_PERP_TOKENS="$(for s in "${SYMBOL_LIST[@]}"; do json "$TOKENS" "$s"; done | paste -sd, -)"
 PRIVACY_PERP_SYMBOLS="$SYMBOLS"
 PRIVACY_PERP_TIERS="$TIERS"
-# Hyperliquid's mainnet validator oracle at deploy time, 8 decimals (testnet prices are not maintained). One fetch for every
-# symbol; a missing symbol, a zero price or an oracle more than 2% from mark stops the deployment rather than guessing.
-PRIVACY_PERP_PRICES_8="$(curl -fsS -m 10 https://api.hyperliquid.xyz/info -H 'content-type: application/json' -d '{"type":"metaAndAssetCtxs"}' |
-  python3 -I -c 'import json, sys
+# Hyperliquid's mainnet validator oracle at deploy time, 8 decimals (testnet prices are not maintained). One fetch per dex,
+# the main one and xyz, the same two the price relay reads; a missing symbol, a zero price or an oracle more than 2% from mark
+# stops the deployment rather than guessing.
+hyperliquid() { curl -fsS -m 10 https://api.hyperliquid.xyz/info -H 'content-type: application/json' -d "$1"; }
+PRIVACY_PERP_PRICES_8="$(python3 -I -c 'import json, sys
 from decimal import Decimal
-meta, ctxs = json.load(sys.stdin)
-idx = {a["name"]: i for i, a in enumerate(meta["universe"]) if not a.get("isDelisted")}
+xyz_symbols = set(sys.argv[2].split(","))
+ctx = {}
+for dump in sys.argv[3:]:
+    meta, ctxs = json.loads(dump)
+    ctx.update({a["name"]: ctxs[i] for i, a in enumerate(meta["universe"]) if not a.get("isDelisted")})
 out = []
 for s in sys.argv[1].split(","):
-    c = ctxs[idx[s]]
+    c = ctx["xyz:" + s if s in xyz_symbols else s]
     o, m = Decimal(c["oraclePx"]), Decimal(c["markPx"])
     assert o > 0 and abs(o - m) / o <= Decimal("0.02"), s
     out.append(str(int(o * 10**8)))
-print(",".join(out))' "$SYMBOLS")"
+print(",".join(out))' "$SYMBOLS" "$XYZ_SYMBOLS" "$(hyperliquid '{"type":"metaAndAssetCtxs"}')" "$(hyperliquid '{"type":"metaAndAssetCtxs","dex":"xyz"}')")"
 echo "start prices (8 decimals): $PRIVACY_PERP_PRICES_8"
 # Only the first two tiers of config/risk-testnet.json (A major crypto, B liquid smaller asset), so indices match 46630.
 # C and S (stock tokens) wait for the MC1 release.
@@ -149,7 +162,7 @@ has_all "$PRIVACY_OUT" pool spot markets registry || { echo "private pairs broad
 python3 -I - "$PRIVACY_OUT" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
-print("pool", d["pool"], "deploymentId", d["deploymentId"], "asset", d["asset"])
+print("pool", d["pool"], "spot", d["spot"], "deploymentId", d["deploymentId"], "asset", d["asset"])
 print("NEXT_PUBLIC_PRIVATE_MARKET_MAP=" + d["marketMap"])
 print("NEXT_PUBLIC_PRIVATE_POOL_MAP=" + d["poolMap"])
 PY
