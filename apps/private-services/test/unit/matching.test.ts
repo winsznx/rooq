@@ -23,7 +23,7 @@ interface Counters {
 }
 
 /** Takers with t4 === 0n can never fill, as an unreachable limit price would. */
-function matcher(counters: Counters, market: MarketInfo = MARKET): Matcher<MatchLock> {
+function matcher(counters: Counters, market: MarketInfo = MARKET, pairBlocked: Matcher<MatchLock>["pairBlocked"] = () => false): Matcher<MatchLock> {
   const inputs: MarketInputs = {
     closeOnly: false, funding: { index: 0n, lastEpoch: NOW, head: 0n, consumed: 0n, bondUsed: 0n }, pendingOpens: 0n, price: { price: 100n, updatedAt: NOW, fresh: true },
     state: { longOi: 0n, shortOi: 0n, insurance: 0n, badDebt: 0n, bondUsed: 0n, blind: 0n },
@@ -43,6 +43,7 @@ function matcher(counters: Counters, market: MarketInfo = MARKET): Matcher<Match
       return Promise.resolve({ matched: true, reason: null });
     },
     blocked: () => false,
+    pairBlocked,
     onProofRefused: () => undefined,
   };
 }
@@ -81,6 +82,17 @@ describe("coordinator matching (audit #14)", () => {
     expect(round.matched).toBe(0);
     expect(round.skips.LOCK_LIFETIME_TOO_LONG).toBe(1);
     expect(counters.inputs).toBe(0);
+  });
+
+  test("a benched maker is passed over without a plan or a proof, and the taker fills with the next one", async () => {
+    const counters: Counters = { inputs: 0, plans: 0, opens: 0 };
+    const taker = lock(5_000, ROLE_TAKER, { t4: 200n });
+    const makers = [lock(10_000, ROLE_MAKER, { t2: 5n }), lock(10_001, ROLE_MAKER, { t2: 10n })];
+    const round = await matchTakers([taker], makers, NOW, matcher(counters, MARKET, (_t, mk) => mk.leafIndex === 10_000), LIMITS);
+    expect(round.matched).toBe(1);
+    expect(counters.plans).toBe(1);
+    expect(counters.opens).toBe(1);
+    expect([...round.usedMakers]).toEqual([10_001]);
   });
 
   test("plan and proof caps bound one round", async () => {

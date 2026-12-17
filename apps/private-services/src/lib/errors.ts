@@ -89,7 +89,8 @@ export function revertFromName(name: string | null): RevertInfo {
 export function decodeRevert(error: unknown): RevertInfo | null {
   if (!(error instanceof BaseError)) return null;
   const revert = error.walk((e) => e instanceof ContractFunctionRevertedError);
-  if (revert instanceof ContractFunctionRevertedError) return revertFromName(revert.data?.errorName ?? null);
+  // An error the ABI doesn't know still carries its 4-byte selector, which names it well enough to look up.
+  if (revert instanceof ContractFunctionRevertedError) return revertFromName(revert.data?.errorName ?? revert.signature ?? null);
   return null;
 }
 

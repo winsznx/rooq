@@ -23,6 +23,9 @@ const MARKET_FUNDING_MAX_AGE = 3_600n;
 const AS_OF_MARGIN_SECONDS = 120n;
 const AS_OF_MIN_MARGIN_SECONDS = 30n;
 const MAX_REPROVE = 5;
+/** How long a pairing that failed every re-prove waits, and how many counterparties a lock may fail with before it waits too. */
+const REJECTED_PAIR_COOLDOWN_MS = 60 * 60_000;
+const REJECTED_COUNTERPARTIES_TO_BENCH = 2;
 const RETRYABLE: ReadonlySet<Reason> = new Set<Reason>(["UNKNOWN_ROOT", "INVALID_PROOF", "STALE_AS_OF", "RPC_UNAVAILABLE"]);
 
 interface Live extends HeldLock {
@@ -44,6 +47,8 @@ class Coordinator {
   private scanned = 0;
   private held: { record: LockRecord; leafIndex: number; commitment: bigint; keyIndex: number }[] = [];
   private blockedUntil = new Map<string, number>();
+  /** Counterparties each lock has failed every re-prove with, keyed by leaf index. */
+  private readonly rejectedWith = new Map<number, Set<number>>();
   private readonly marginBufferBps: bigint;
   private readonly releaseDelaySeconds: bigint;
   private readonly matchLimits: MatchLimits;
@@ -206,6 +211,28 @@ class Coordinator {
     this.blockedUntil.set(key, Date.now() + ms);
   }
 
+  /**
+   * A pairing the chain rejected on every re-prove fails the same way next tick, since nothing in it changes. It waits an
+   * hour, and a lock that fails with several counterparties is the common cause, so it waits too, instead of costing
+   * every other lock in its market a proof attempt each round.
+   */
+  private benchRejected(taker: Live, maker: Live): void {
+    this.retryAfter(`${taker.leafIndex}:${maker.leafIndex}`, REJECTED_PAIR_COOLDOWN_MS);
+    for (const [lock, other] of [[taker, maker], [maker, taker]] as const) {
+      const seen = this.rejectedWith.get(lock.leafIndex) ?? new Set<number>();
+      seen.add(other.leafIndex);
+      this.rejectedWith.set(lock.leafIndex, seen);
+      if (seen.size >= REJECTED_COUNTERPARTIES_TO_BENCH) {
+        this.ctx.log.warn("lock_benched", { leaf: lock.leafIndex, counterparties: seen.size });
+        this.retryAfter(`lock:${lock.leafIndex}`, REJECTED_PAIR_COOLDOWN_MS);
+      }
+    }
+  }
+
+  private isBlocked(key: string): boolean {
+    return (this.blockedUntil.get(key) ?? 0) > Date.now();
+  }
+
   /** Proves and submits, re-proving when the root, the price or the market head moved. */
   private async open(m: MarketInfo, taker: Live, maker: Live): Promise<{ matched: boolean; reason: string | null }> {
     const { chain, ledger, log } = this.ctx;
@@ -244,15 +271,17 @@ class Coordinator {
       if (outcome.status === "timeout") return { matched: false, reason: "TX_TIMEOUT" };
       if (RETRYABLE.has(outcome.revert.reason)) {
         this.ctx.bump("reproved");
-        log.info("open_reproving", { market: m.id, reason: outcome.revert.reason, status: outcome.status, attempt });
+        log.info("open_reproving", { market: m.id, reason: outcome.revert.reason, error: outcome.revert.name, status: outcome.status, attempt });
         continue;
       }
       if (outcome.revert.reason === "NULLIFIER_SPENT") {
         this.ctx.bump("lostRaces");
         return { matched: false, reason: "LOCK_CONSUMED" };
       }
+      log.warn("open_failed", { market: m.id, reason: outcome.revert.reason, error: outcome.revert.name, status: outcome.status, attempt });
       return { matched: false, reason: outcome.revert.reason };
     }
+    this.benchRejected(taker, maker);
     return { matched: false, reason: "REPROVE_LIMIT" };
   }
 
@@ -272,7 +301,8 @@ class Coordinator {
       inputs: (m) => this.marketInputs(m),
       plan: (m, t, mk, inputs) => this.plan(m, t, mk, inputs.price.price, now, inputs.funding, inputs.pendingOpens, inputs.state),
       open: (m, taker, maker) => this.open(m, taker, maker),
-      blocked: (taker) => (this.blockedUntil.get(`${taker.leafIndex}`) ?? 0) > Date.now(),
+      blocked: (taker) => this.isBlocked(`${taker.leafIndex}`) || this.isBlocked(`lock:${taker.leafIndex}`),
+      pairBlocked: (taker, maker) => this.isBlocked(`lock:${maker.leafIndex}`) || this.isBlocked(`${taker.leafIndex}:${maker.leafIndex}`),
       onProofRefused: (taker) => this.retryAfter(`${taker.leafIndex}`, 15_000),
     }, this.matchLimits);
     if (aboveCap > 0) skips.CLOSE_SPREAD_ABOVE_CAP = (skips.CLOSE_SPREAD_ABOVE_CAP ?? 0) + aboveCap;
