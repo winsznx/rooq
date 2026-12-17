@@ -107,11 +107,34 @@ export const BNB_MODULES: { readonly markets: Address; readonly oracle: Address 
   oracle: "0x01b9a474797A81201FE16125c3b7cF7814f3089d",
 };
 
+/**
+ * Base Sepolia (84532). Zero until the deploy: after the broadcast, copy pool, spot, asset (the Test USDC MockERC20) and
+ * deploymentId from contracts/deployments/privacy-84532.json. While this is zero the app says Rooq isn't deployed there yet
+ * and never reads a service, approves or shields. A new deployment, so no account predates derivation 4.
+ */
+export const BASE_PRIVATE_DEPLOYMENT: DeploymentPin = {
+  chainId: 84532,
+  pool: zeroAddress,
+  spot: zeroAddress,
+  asset: zeroAddress,
+  deploymentId: 0n,
+  accountDerivation: 4,
+  accountDomain: "base.rooq.trade",
+  recordVersion: 2,
+};
+
+/** The same deploy's other modules, from the same file, only so /inspect can name transactions sent to them. */
+export const BASE_MODULES: { readonly markets: Address; readonly oracle: Address } = {
+  markets: zeroAddress,
+  oracle: zeroAddress,
+};
+
 /** Which pin a build trusts. A local chain is redeployed on every start, so it has none. */
 export function pinFor(env: EnvironmentId): DeploymentPin | null {
   if (env === "testnet") return TESTNET_PINS[ACTIVE_TESTNET_PIN];
   if (env === "elysium-testnet") return ELYSIUM_PRIVATE_DEPLOYMENT;
   if (env === "bnb-testnet") return BNB_PRIVATE_DEPLOYMENT;
+  if (env === "base-sepolia") return BASE_PRIVATE_DEPLOYMENT;
   return null;
 }
 

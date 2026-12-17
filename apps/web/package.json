@@ -27,6 +27,7 @@
     "lightweight-charts": "5.2.1",
     "motion": "12.43.0",
     "next": "16.4.5",
+    "ox": "0.14.59",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "viem": "2.40.3",

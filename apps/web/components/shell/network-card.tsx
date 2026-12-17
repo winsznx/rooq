@@ -3,7 +3,7 @@
 import Image from "next/image";
 import * as Popover from "@radix-ui/react-popover";
 import { CHAIN_CONFIG } from "@/lib/env";
-import { NETWORK_ID, type NetworkId } from "@/lib/network";
+import { BASE_LISTED, NETWORK_ID, type NetworkId } from "@/lib/network";
 import styles from "./shell.module.css";
 
 interface NetworkInfo {
@@ -15,12 +15,18 @@ interface NetworkInfo {
   readonly logo: string | null;
 }
 
-/** Each network is its own site. The switcher keeps the page you're on, so BTC on BNB Chain opens BTC on Elysium. */
-export const NETWORKS: readonly NetworkInfo[] = [
+/**
+ * Each network is its own site. The switcher keeps the page you're on, so BTC on BNB Chain opens BTC on Elysium. Base is
+ * listed only where BASE_LISTED says the build may name it.
+ */
+const ALL_NETWORKS: readonly NetworkInfo[] = [
   { id: "robinhood", name: "Robinhood Chain", host: "https://rooq.trade", tint: "#ccff00", monogram: "R", logo: "/logos/robinhood-chain.png" },
   { id: "bnb", name: "BNB Chain", host: "https://bnb.rooq.trade", tint: "#f0b90b", monogram: "B", logo: "/logos/bnb.png" },
   { id: "elysium", name: "Elysium", host: "https://elysium.rooq.trade", tint: "#c6f432", monogram: "E", logo: "/logos/elysium.png" },
+  { id: "base", name: "Base", host: "https://base.rooq.trade", tint: "#0000ff", monogram: "B", logo: "/logos/base.png" },
 ];
+
+export const NETWORKS: readonly NetworkInfo[] = ALL_NETWORKS.filter((n) => n.id !== "base" || BASE_LISTED);
 
 export const CURRENT_NETWORK: NetworkInfo = NETWORKS.find((n) => n.id === NETWORK_ID) ?? NETWORKS[0]!;
 

@@ -1,3 +1,5 @@
+import { BASE_LIVE } from "@rooq/config";
+
 /**
  * Public stats: totals per network and combined, read from each network's analytics `/v1/stats`. Aggregates only;
  * nothing here is ever broken down by market, wallet or trader.
@@ -14,6 +16,7 @@ export const STATS_SOURCES: readonly StatsSource[] = [
   { network: "Robinhood Chain", label: "Robinhood Chain", url: process.env.STATS_API_ROBINHOOD ?? "https://api.rooq.trade" },
   { network: "BNB Chain", label: "BNB Chain", url: process.env.STATS_API_BNB ?? "https://bnb-api.rooq.trade" },
   { network: "Elysium", label: "Elysium", url: process.env.STATS_API_ELYSIUM ?? "https://elysium-api.rooq.trade" },
+  ...(BASE_LIVE ? [{ network: "Base", label: "Base", url: process.env.STATS_API_BASE ?? "https://base-api.rooq.trade" }] : []),
 ];
 
 export interface Windowed {

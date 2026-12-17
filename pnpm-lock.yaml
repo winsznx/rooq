@@ -335,6 +335,9 @@ importers:
       next:
         specifier: 16.4.5
         version: 16.4.5(@babel/core@7.29.13(supports-color@7.2.0))(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      ox:
+        specifier: 0.14.59
+        version: 0.14.59(typescript@5.9.3)(zod@3.25.76)
       react:
         specifier: 19.3.1
         version: 19.3.1
