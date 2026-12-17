@@ -89,7 +89,8 @@
   z-index: var(--rq-z-sticky);
   left: 0;
   right: 0;
-  bottom: calc(var(--rq-tabbar-h) + env(safe-area-inset-bottom));
+  /* Above the section bar and, while an operation is running, above the operations dock too. */
+  bottom: calc(var(--rq-tabbar-h) + var(--rq-dock-h, 0px));
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
