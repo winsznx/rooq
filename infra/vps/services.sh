@@ -83,6 +83,8 @@ case "$ROOQ_STACK" in
     ROOQ_CRYPTO_SOURCE=hyperliquid
     # Gas on Base Sepolia is about 0.006 gwei, so 12 markets updating every 30 minutes cost about 0.012 ETH a day.
     ROOQ_RISK_EPOCH_S=1800
+    # Base makes a block every 2 seconds. Polling faster than that only spends the public endpoint's rate limit.
+    ROOQ_POLL_MS=2000
     ROOQ_TOKEN_SLICE=0
     ROOQ_SLICE_CPU=200%
     ROOQ_SLICE_MEMORY=2G

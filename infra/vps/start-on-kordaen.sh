@@ -60,6 +60,8 @@ if ! ssh kordaen "sudo grep -q '^RPC_URL=.' $ETC/common.env"; then
   printf 'RPC_URL=%s\nROOQ_ALLOWED_ORIGINS=%s\nPROVER_THREADS=2\n' "$ROOQ_RPC_URL" "$ALLOWED_ORIGINS" |
     ssh kordaen "sudo tee -a $ETC/common.env >/dev/null"
 fi
+# A stack whose chain makes blocks slower than the 1-second default polls at its own pace.
+if [ -n "${ROOQ_POLL_MS:-}" ]; then put_public common POLL_MS "$ROOQ_POLL_MS"; fi
 # Base's Builder Code (ERC-8021) is public, set by hand from base.dev. Without it the Base services send unattributed.
 if [ "$ROOQ_CHAIN_ID" = 84532 ]; then
   if [ -n "${BASE_BUILDER_CODE:-}" ]; then
