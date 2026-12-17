@@ -7,7 +7,7 @@ import { AmountField } from "@/components/funds/amount-field";
 import type { ListedMarket } from "@/lib/private/market-list";
 import { useSlippageBps } from "@/lib/preferences";
 import { setTicketSide, useTicketSide } from "@/lib/ticket-side";
-import { fee as feeOf, liquidationPrice, margin as marginOf, slip } from "@/lib/private/math";
+import { ceilDiv, fee as feeOf, liquidationPrice, margin as marginOf, slip } from "@/lib/private/math";
 import { ensureAccount, usePrivate, wallet } from "@/lib/private/client";
 import type { LockView, MarketView, PrivateView } from "@/lib/private/types";
 import { amountText, balanceOf, countdown, ExpiryPicker, IconRow, Line, PrivateUnavailable, PV, px, qty, styles, tokenOf, useView, withAccount } from "./kit";
@@ -43,19 +43,28 @@ export function maxLeverageTenths(imrWad: bigint): number {
   return Math.max(10, Number((10n * WAD) / imrWad));
 }
 
+/** Margin kept back from sizing so a fill still clears initial margin after the mark drifts while the order waits. */
+const DRIFT_HEADROOM_BPS = 50n;
+
 /**
- * Position size for a margin and leverage at a price. Margin pays initial margin and the fee, so the size is trimmed
- * until initial margin plus the fee fits inside the margin.
+ * Position size for a margin and leverage at a price. The coordinator only fills a taker whose margin, after the fee,
+ * covers initial margin plus the loss from entering at the fill price instead of the mark. The fill can be anywhere up to
+ * the limit, so the size is trimmed until initial margin and the fee at the worse of mark and limit, plus the entry loss
+ * at the limit, fit inside the margin less a small drift headroom. Without the entry loss an order at the leverage cap
+ * can never match.
  */
 export function sizeFor(marginValue: bigint, leverageTenths: number, mark: bigint, limit: bigint, m: Pick<MarketView, "imrWad" | "takerFeeBps" | "scale">): bigint {
   if (mark <= 0n || marginValue <= 0n) return 0n;
-  const requiredFor = (s: bigint) => marginOf(s, mark, m.imrWad, m.scale) + feeOf(s, limit, m.takerFeeBps, m.scale);
+  const worse = limit > mark ? limit : mark;
+  const slipPerUnit = limit > mark ? limit - mark : mark - limit;
+  const budget = marginValue - (marginValue * DRIFT_HEADROOM_BPS) / BPS;
+  const requiredFor = (s: bigint) => marginOf(s, worse, m.imrWad, m.scale) + feeOf(s, limit, m.takerFeeBps, m.scale) + ceilDiv(s * slipPerUnit, WAD * m.scale);
   let size = (marginValue * BigInt(leverageTenths) * m.scale * WAD) / (10n * mark);
   // Rounding up in the requirement can leave it a unit over after one trim, so trim until it fits.
-  for (let i = 0; i < 4 && size > 0n; i++) {
+  for (let i = 0; i < 6 && size > 0n; i++) {
     const required = requiredFor(size);
-    if (required <= marginValue) break;
-    size = (size * marginValue) / required - 1n;
+    if (required <= budget) break;
+    size = (size * budget) / required - 1n;
   }
   return size > 0n ? size : 0n;
 }
