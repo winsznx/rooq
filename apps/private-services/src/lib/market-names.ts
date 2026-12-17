@@ -7,7 +7,7 @@ import { keccak256, toBytes, type Hex } from "viem";
 export const KNOWN_TICKERS = [
   "BTC", "ETH", "BNB", "SOL", "HYPE", "PAXG", "ZEC", "AAVE", "TAO", "LTC", "VVV", "XRP", "DOGE", "ADA", "AVAX", "LINK", "SUI",
   "TSLA", "AMZN", "PLTR", "NFLX", "AMD", "NVDA", "AAPL", "MSFT", "GOOGL", "META", "CRCL", "MU", "COIN", "HOOD", "MSTR", "SPY", "QQQ",
-  "SMAG7",
+  "GOLD", "CL", "SP500", "SMAG7",
 ] as const;
 
 const BY_FEED: ReadonlyMap<string, string> = new Map(KNOWN_TICKERS.map((t) => [keccak256(toBytes(`ROOQ:private-v1:${t}/USD`)).toLowerCase(), t]));

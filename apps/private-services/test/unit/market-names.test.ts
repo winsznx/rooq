@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { keccak256, toBytes } from "viem";
 import { tickerForFeed } from "../../src/lib/market-names";
 
 describe("market names from feed ids", () => {
@@ -14,6 +15,13 @@ describe("market names from feed ids", () => {
     // #when each is looked up
     // #then it maps to the ticker it was created for
     expect(feeds.map(tickerForFeed)).toEqual(["TSLA", "NVDA", "CRCL", "MU", "NFLX"]);
+  });
+
+  test("names gold, oil and the S&P 500 by their feed", () => {
+    // #given the feed ids deploy-private-chain.sh gives Base's xyz markets
+    const feeds = ["GOLD", "CL", "SP500"].map((t) => keccak256(toBytes(`ROOQ:private-v1:${t}/USD`)));
+    // #then each maps back to its ticker
+    expect(feeds.map(tickerForFeed)).toEqual(["GOLD", "CL", "SP500"]);
   });
 
   test("ignores case in the feed id", () => {

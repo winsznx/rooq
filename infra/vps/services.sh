@@ -67,8 +67,28 @@ case "$ROOQ_STACK" in
     ROOQ_SLICE_CPU=200%
     ROOQ_SLICE_MEMORY=2G
     ;;
+  base)
+    ROOQ_UNIT=rooq-base
+    ROOQ_DESCRIPTION="Rooq Base Sepolia private service"
+    ROOQ_ENV_ID=base-sepolia
+    ROOQ_CHAIN_ID=84532
+    # 9010 to 9018: clear of the other stacks (8710, 8810, 8910, each plus 0 to 8).
+    ROOQ_BASE_PORT=9010
+    ROOQ_API_HOST=base-api.rooq.trade
+    # Base's own endpoint: public mirrors can accept a send and drop it.
+    ROOQ_RPC_URL=https://sepolia.base.org
+    ROOQ_ALLOWED_ORIGINS_DEFAULT=https://rooq.trade,https://www.rooq.trade,https://base.rooq.trade,https://rooq.space,https://www.rooq.space,https://base.rooq.space
+    ROOQ_CRYPTO_PERPS=1
+    # Crypto, stocks, gold, oil and the S&P 500 all read Hyperliquid's validator oracle (main and xyz dexes).
+    ROOQ_CRYPTO_SOURCE=hyperliquid
+    # Gas on Base Sepolia is about 0.006 gwei, so 12 markets updating every 30 minutes cost about 0.012 ETH a day.
+    ROOQ_RISK_EPOCH_S=1800
+    ROOQ_TOKEN_SLICE=0
+    ROOQ_SLICE_CPU=200%
+    ROOQ_SLICE_MEMORY=2G
+    ;;
   *)
-    echo "unknown ROOQ_STACK=$ROOQ_STACK; use elysium or bnb, or leave it unset for the Robinhood Chain testnet stack" >&2
+    echo "unknown ROOQ_STACK=$ROOQ_STACK; use elysium, bnb or base, or leave it unset for the Robinhood Chain testnet stack" >&2
     return 1
     ;;
 esac

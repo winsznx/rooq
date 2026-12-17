@@ -22,6 +22,7 @@
   "dependencies": {
     "@rooq/config": "workspace:*",
     "@rooq/private-sdk": "workspace:*",
+    "ox": "0.14.59",
     "viem": "2.40.3",
     "wormhole-x402": "0.11.0"
   },

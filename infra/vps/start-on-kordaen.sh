@@ -5,6 +5,7 @@
 #
 #   infra/vps/start-on-kordaen.sh                       the Robinhood Chain testnet stack: /etc/rooq, rooq@*, api.rooq.trade
 #   ROOQ_STACK=elysium infra/vps/start-on-kordaen.sh    the Elysium stack: /etc/rooq-elysium, rooq-elysium@*, elysium-api.rooq.trade
+#   BASE_BUILDER_CODE=bc_... ROOQ_STACK=base infra/vps/start-on-kordaen.sh    the Base Sepolia stack, with Rooq's Builder Code
 #
 # Safe to run twice: env files are only filled if empty, and each Caddy route is only added once.
 set -euo pipefail
@@ -58,6 +59,14 @@ put_public() {
 if ! ssh kordaen "sudo grep -q '^RPC_URL=.' $ETC/common.env"; then
   printf 'RPC_URL=%s\nROOQ_ALLOWED_ORIGINS=%s\nPROVER_THREADS=2\n' "$ROOQ_RPC_URL" "$ALLOWED_ORIGINS" |
     ssh kordaen "sudo tee -a $ETC/common.env >/dev/null"
+fi
+# Base's Builder Code (ERC-8021) is public, set by hand from base.dev. Without it the Base services send unattributed.
+if [ "$ROOQ_CHAIN_ID" = 84532 ]; then
+  if [ -n "${BASE_BUILDER_CODE:-}" ]; then
+    put_public common BASE_BUILDER_CODE "$BASE_BUILDER_CODE"
+  else
+    echo "BASE_BUILDER_CODE is empty, so the Base services send without Rooq's Builder Code until it is set" >&2
+  fi
 fi
 put relayer RELAYER_TX_KEY rooq-private-gas-relayer
 put relayer RELAYER_FEE_SEED rooq-private-relayer-fee
