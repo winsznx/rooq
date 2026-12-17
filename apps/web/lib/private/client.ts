@@ -64,6 +64,11 @@ function getWorker(): Worker {
     else p.reject(new WalletError(data.reason ?? "ERROR", data.message ?? "Something went wrong."));
   };
   worker = w;
+  // The worker can't see the page's visibility, and a phone may hold its timers while the page is hidden.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    call<boolean>({ m: "pageShown" }).catch((error: unknown) => console.warn("rooq: proofs not checked after the page came back", error));
+  });
   return w;
 }
 

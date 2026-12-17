@@ -314,6 +314,7 @@ export type WorkerRequest =
   | { m: "walletTxFailed"; id: string; reason: string; message: string }
   | { m: "dismissOp"; id: string }
   | { m: "syncNow" }
+  | { m: "pageShown" }
   | { m: "scanCheck" }
   | { m: "tradeReceipt"; positionId: string; disclosure: Disclosure; competition: ReceiptCompetition | null };
 

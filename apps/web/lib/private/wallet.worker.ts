@@ -156,6 +156,7 @@ async function openAccount(address: string, seed: bigint, source: AccountSource)
   };
   const stored = (await loadEncryptedOrForget<unknown[]>(key, name)) ?? [];
   engine.ops = JSON.parse(JSON.stringify(stored), (_k, v: unknown) => (typeof v === "string" && /^n:-?\d+$/.test(v) ? BigInt(v.slice(2)) : v)) as Engine["ops"];
+  engine.restore();
   emit({ e: "ops", ops: engine.publicOps() });
   // The account is open now. Its first read of the chain can take a minute on a slow connection, so it runs behind the
   // open sheet instead of holding it, and anything that needs the account's data waits for it in `synced`.
@@ -320,6 +321,9 @@ async function handle(r: WorkerRequest): Promise<unknown> {
       const fast = run(true);
       return { match: full.key === fast.key, fullMs: full.ms, fastMs: fast.ms, addresses: full.d.nextAddress, notes: full.d.notes.length, positions: full.d.positions.length, claims: full.d.claims.length, locks: full.d.locks.length };
     }
+    case "pageShown":
+      engine?.pageShown();
+      return true;
     case "syncNow":
       if (!engine) return false;
       void engine.syncOnce();

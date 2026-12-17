@@ -60,17 +60,39 @@ export class ProofFailed extends Error {
   }
 }
 
+/** A stuck prover may never answer `destroy`, so it is dropped without waiting for it. */
+function drop(prover: Prover): void {
+  void prover.destroy().catch((error: unknown) => console.warn("rooq: a stuck prover didn't shut down", error));
+}
+
+/** The engine stopped waiting for a proof: later proofs don't queue behind it, and none reuse a prover it may have hung. */
+export function abandonProofs(): void {
+  const held = [...provers.values()];
+  provers.clear();
+  held.forEach(drop);
+  chain = Promise.resolve();
+}
+
 /** One proof at a time. A constraint failure names the rule the input broke, before anything is sent. */
 export function prove(circuit: WalletCircuit, inputs: Inputs): Promise<Proof> {
   const run = chain.then(async () => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let used: Prover | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new ProofFailed("PROOF_TIMEOUT", "The proof didn't finish in 5 minutes on this device.")), PROOF_TIMEOUT_MS);
     });
     try {
-      return await Promise.race([(await get(circuit)).prove(inputs), timeout]);
+      // Loading the circuit and its proving setup counts toward the limit too, or a download that never finishes would
+      // hold this proof, and every proof queued behind it, forever.
+      return await Promise.race([get(circuit).then((prover) => (used = prover).prove(inputs)), timeout]);
     } catch (error) {
-      if (error instanceof ProofFailed) throw error;
+      if (error instanceof ProofFailed) {
+        if (used && provers.get(circuit) === used) {
+          provers.delete(circuit);
+          drop(used);
+        }
+        throw error;
+      }
       const message = error instanceof Error ? error.message : String(error);
       if (/Circuit execution failed|Cannot satisfy constraint|assert/i.test(message)) throw new ProofFailed("PROOF_CONSTRAINT", message);
       throw error;

@@ -10,7 +10,8 @@ import { DepositReservations, reserveUnused, type DepositReservation, type Recei
 import { PRIVATE_CHAIN_ID } from "./config";
 import { Named } from "./named";
 import { decodeAddress } from "./address";
-import { prove, ProofFailed, type WalletCircuit } from "./prover";
+import { ProofStalled, ProofWatchdog } from "./proof-watchdog";
+import { abandonProofs, prove, ProofFailed, type WalletCircuit } from "./prover";
 import { buildPublicView } from "./public-view";
 import { buildView, DEPOSIT_GAP, largestPair, Scanner, selectNotes, type Decoded, type HeldNote, type HeldPosition } from "./scanner";
 import type { Intent, OpIcon, PrivateOp, PrivateView, ReceiptCompetition, StartOp } from "./types";
@@ -46,6 +47,14 @@ const NOT_IN_TREE_WAIT_MS = 180_000;
  */
 const FOLDED_RATIOS_EVERY_MS = 15_000;
 const ACTIVE: ReadonlySet<OperationStage> = new Set(["checking", "awaiting_signature", "preparing_proof", "queued", "submitted", "included", "waiting", "rechecking"]);
+/** Stages an operation reaches only once its proof was built. */
+const PROVED: ReadonlySet<OperationStage> = new Set(["queued", "submitted", "included", "waiting", "rechecking"]);
+/**
+ * How long one proof may run before Rooq stops waiting for it. Above the prover's own five minute limit, so a slow
+ * phone that is still working reports that instead; this catches the proof a suspended or killed worker never settles.
+ */
+export const PROOF_STALL_MS = 7 * 60_000;
+const STALLED_COPY = "This proof didn't finish on this device, so Rooq stopped waiting for it. Nothing was sent. Resume to prove it again at current prices.";
 
 const REASON_COPY: Record<string, string> = {
   NULLIFIER_SPENT: "Those funds were already used by another operation.",
@@ -111,6 +120,7 @@ export class Engine {
   decoded: Decoded | null = null;
   ops: OpRecord[] = [];
   private readonly running = new Set<string>();
+  private readonly watchdog = new ProofWatchdog(PROOF_STALL_MS, abandonProofs);
   private deposits = new DepositReservations(DEPOSIT_GAP);
   private lastSyncError: string | null = null;
   private foldedRatiosDue = 0;
@@ -298,7 +308,10 @@ export class Engine {
   retry(id: string): void {
     const op = this.ops.find((o) => o.id === id);
     if (!op || this.running.has(id)) return;
-    this.update(id, { stage: "preparing_proof", message: null, reason: null, canRetry: false, canCancel: true, steps: stepsFor(op.intent), walletCall: null, offerDirect: false });
+    // An interrupted proof sent nothing, so no lock holds its old expiry. A Resume hours later gets a full lifetime from now.
+    const { expiryAt: _stale, ...kept } = op.data;
+    const data = op.reason === "INTERRUPTED" ? kept : op.data;
+    this.update(id, { stage: "preparing_proof", message: null, reason: null, canRetry: false, canCancel: true, steps: stepsFor(op.intent), walletCall: null, offerDirect: false, data });
     void this.drive(id);
   }
 
@@ -313,13 +326,13 @@ export class Engine {
     if (op) this.update(id, { dismissed: true });
   }
 
-  /** On unlock: anything with a submitted proof continues; a proof that died with the page needs a click, since time has passed. */
-  resume(): void {
+  /**
+   * On unlock, before the stored records show: a proof or wallet prompt doesn't outlive the page that ran it, so nothing
+   * shows as running when it isn't. A proof that died with the page needs a click, since time has passed.
+   */
+  restore(): void {
     for (const op of this.ops) {
-      if (op.stage === "waiting" || op.stage === "included" || op.stage === "submitted" || op.stage === "queued" || op.stage === "rechecking") {
-        if (op.parts.length > 0) void this.drive(op.id);
-        else this.interrupted(op.id);
-      } else if (op.stage === "preparing_proof" || op.stage === "checking") {
+      if (op.stage === "preparing_proof" || op.stage === "checking" || (PROVED.has(op.stage) && op.parts.length === 0)) {
         this.interrupted(op.id);
       } else if (op.stage === "awaiting_signature") {
         this.update(op.id, { stage: "failed", canRetry: true, canCancel: false, reason: "WALLET_INTERRUPTED", walletCall: null, message: "The page closed before your wallet answered. Check your wallet's history, then try again." });
@@ -327,13 +340,23 @@ export class Engine {
     }
   }
 
+  /** After the first read of the chain: anything with a submitted proof continues. */
+  resume(): void {
+    for (const op of this.ops) if (PROVED.has(op.stage) && op.parts.length > 0) void this.drive(op.id);
+  }
+
+  /** The page is visible again, after a phone may have held this worker's timers while it was hidden. */
+  pageShown(): void {
+    this.watchdog.check();
+  }
+
   /** The emergency exit is offered only for a plain withdrawal the relayer couldn't take. */
   private mayGoDirect(op: OpRecord, reason: string): boolean {
     return op.intent.t === "unshield" && !op.intent.direct && RELAYER_DOWN.has(reason);
   }
 
-  private interrupted(id: string): void {
-    this.update(id, { stage: "recovery_required", reason: "INTERRUPTED", canRetry: true, canCancel: true, message: "The page closed while this proof was being built. Nothing was sent. Resume to prove it again at current prices." });
+  private interrupted(id: string, message = "The page closed while this proof was being built. Nothing was sent. Resume to prove it again at current prices."): void {
+    this.update(id, { stage: "recovery_required", reason: "INTERRUPTED", canRetry: true, canCancel: true, message });
   }
 
   private async drive(id: string): Promise<void> {
@@ -360,6 +383,8 @@ export class Engine {
       this.update(id, sent
         ? { stage: "rechecking", reason, message: "The service can't be reached. Rooq will keep checking this submitted proof." }
         : { stage: "failed", reason, canRetry: true, canCancel: false, message: `${error.service === "relayer" ? "The relayer" : error.service === "read" ? "The private read service" : "The network"} can't be reached, so this was not sent. Nothing fell back to a public path.`, offerDirect: this.mayGoDirect(op, reason) });
+    } else if (error instanceof ProofStalled) {
+      if (!sent && op.stage !== "cancelled") this.interrupted(id, STALLED_COPY);
     } else if (error instanceof ProofFailed) {
       this.update(id, { stage: "failed", reason: error.reason, canRetry: true, canCancel: false, message: error.reason === "PROOF_TIMEOUT" ? error.message : `The proof refused these inputs: ${error.message.replace(/^.*?:/, "").trim().slice(0, 160)}` });
     } else {
@@ -702,7 +727,7 @@ export class Engine {
     const op = this.ops.find((o) => o.id === id)!;
     const t0 = performance.now();
     this.update(id, { message: op.intent.t === "lpAdd" ? `Proving lock ${index + 1} of 2 on this device. Your keys stay here.` : "Proving on this device. Your keys stay here." });
-    const p: Proof = await prove(circuit, inputs);
+    const p: Proof = await this.watchdog.watch(prove(circuit, inputs));
     console.info(`rooq: ${circuit} proved in ${Math.round(performance.now() - t0)} ms`);
     return { action, jobId: null, done: false, tx: null, body: JSON.stringify({ proof: bytesToHex(p.proof), publicInputs }, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v)) };
   }
