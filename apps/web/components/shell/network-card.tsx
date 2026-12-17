@@ -17,9 +17,9 @@ interface NetworkInfo {
 
 /** Each network is its own site. The switcher keeps the page you're on, so BTC on BNB Chain opens BTC on Elysium. */
 export const NETWORKS: readonly NetworkInfo[] = [
-  { id: "robinhood", name: "Robinhood Chain", host: "https://rooq.trade", tint: "#00c805", monogram: "R", logo: null },
+  { id: "robinhood", name: "Robinhood Chain", host: "https://rooq.trade", tint: "#ccff00", monogram: "R", logo: "/logos/robinhood-chain.png" },
   { id: "bnb", name: "BNB Chain", host: "https://bnb.rooq.trade", tint: "#f0b90b", monogram: "B", logo: "/logos/bnb.png" },
-  { id: "elysium", name: "Elysium", host: "https://elysium.rooq.trade", tint: "#8f7cf7", monogram: "E", logo: null },
+  { id: "elysium", name: "Elysium", host: "https://elysium.rooq.trade", tint: "#c6f432", monogram: "E", logo: "/logos/elysium.png" },
 ];
 
 export const CURRENT_NETWORK: NetworkInfo = NETWORKS.find((n) => n.id === NETWORK_ID) ?? NETWORKS[0]!;
