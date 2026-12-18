@@ -1,7 +1,7 @@
 import { TESTNET_STOCK_TOKENS, type VerifiedAsset } from "@rooq/config";
 import { ENV } from "@/lib/env";
 import { CRYPTO_NETWORK } from "@/lib/network";
-import { CRYPTO_PERPS, PARTNER_PERPS, PRIVATE_MARKET_BY_KEY, PRIVATE_POOL_BY_KEY, STOCK_PERPS } from "./markets";
+import { CRYPTO_PERPS, MACRO_PERPS, PARTNER_PERPS, PRIVATE_MARKET_BY_KEY, PRIVATE_POOL_BY_KEY, STOCK_PERPS } from "./markets";
 import type { MarketView, PoolView, PrivateView } from "./types";
 
 /** One listed market: its private perps market, its private pool, and the identity every screen shows for it. */
@@ -23,11 +23,12 @@ function identity(key: string, label: string): Pick<ListedMarket, "symbol" | "na
   const asset = STOCK_TOKENS.find((a) => a.symbol === key);
   const crypto = CRYPTO_PERPS[key];
   const stock = CRYPTO_NETWORK ? STOCK_PERPS[key] : undefined;
+  const macro = CRYPTO_NETWORK ? MACRO_PERPS[key] : undefined;
   const partner = CRYPTO_NETWORK ? undefined : PARTNER_PERPS[key];
   const isTestFixture = ENV !== "testnet" && !CRYPTO_NETWORK;
-  const name = asset?.name ?? crypto?.name ?? stock?.name ?? partner?.name ?? label;
-  const logoUrl = asset?.logo?.url ?? crypto?.logoUrl ?? stock?.logoUrl ?? partner?.logoUrl ?? null;
-  return { symbol: asset?.symbol ?? (crypto ? key : partner?.symbol ?? label), name, logoUrl, assetClass: isTestFixture ? "test-fixture" : (asset?.assetClass ?? (stock ? "stock" : "crypto")), isTestFixture };
+  const name = asset?.name ?? crypto?.name ?? stock?.name ?? macro?.name ?? partner?.name ?? label;
+  const logoUrl = asset?.logo?.url ?? crypto?.logoUrl ?? stock?.logoUrl ?? macro?.logoUrl ?? partner?.logoUrl ?? null;
+  return { symbol: asset?.symbol ?? (crypto ? key : partner?.symbol ?? label), name, logoUrl, assetClass: isTestFixture ? "test-fixture" : (asset?.assetClass ?? (stock ? "stock" : macro?.assetClass ?? "crypto")), isTestFixture };
 }
 
 /** Every key this build lists, perps or spot, in config order. */

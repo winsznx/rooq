@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
+import { builderDataSuffix } from "./lib/builder-code";
+import { CHAIN_CONFIG } from "./lib/env";
 import { connectSources } from "./lib/csp";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -20,6 +22,9 @@ const buildId = isDev ? null : process.env.NEXT_PUBLIC_BUILD_ID ?? process.env.V
  * with /api/version to know a newer deployment is live.
  */
 const deployId = isDev ? null : process.env.VERCEL_DEPLOYMENT_ID ?? `${Date.now().toString(36)}`;
+
+// Throws on a malformed Builder Code, so the build stops rather than shipping a site whose sends would fail.
+builderDataSuffix(CHAIN_CONFIG.chainId, process.env.NEXT_PUBLIC_BASE_BUILDER_CODE);
 
 const connect = connectSources(isDev).join(" ");
 

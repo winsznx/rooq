@@ -4,7 +4,8 @@ pragma solidity 0.8.28;
 import {Script, console2} from "forge-std/Script.sol";
 import {MockERC20} from "../src/tokens/MockERC20.sol";
 
-/// Test tokens for a testnet with no canonical stablecoin or wrapped market assets to use: Elysium (99801) and BNB Chain (97).
+/// Test tokens for a testnet with no canonical stablecoin or wrapped market assets to use: Elysium (99801), BNB Chain (97)
+/// and Base Sepolia (84532).
 ///   collateral: Test USDC, 6 decimals, public faucet of up to 10,000 per hour per address. The deployer can mint, for the
 ///               maker's backing.
 ///   markers:    one zero-supply reference token per perps market in PERP_SYMBOLS. A market's oracle feed names a
@@ -16,7 +17,7 @@ contract DeployTestTokens is Script {
     uint256 internal constant USDC_FAUCET_LIMIT = 10_000e6;
 
     function run() external returns (address usdc, address[] memory markers) {
-        require(block.chainid == 99801 || block.chainid == 97, "unsupported chain");
+        require(block.chainid == 99801 || block.chainid == 97 || block.chainid == 84532, "unsupported chain");
         string[] memory symbols = vm.envString("PERP_SYMBOLS", ",");
         require(symbols.length != 0, "PERP_SYMBOLS is empty");
         markers = new address[](symbols.length);

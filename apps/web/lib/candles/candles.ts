@@ -1,11 +1,12 @@
 /**
  * Candles for every listed market, from Hyperliquid's public market data. Crypto markets use Hyperliquid's own perp of
- * the same name; US stocks use its xyz stock perps. Trades, funding and liquidation still use Rooq's oracle, which the
- * chart draws as a line on top, so the candles show the market and the line shows what Rooq settles at.
+ * the same name; US stocks, gold (GOLD), WTI oil (CL) and the S&P 500 (SP500) use its xyz perps. Trades, funding and
+ * liquidation still use Rooq's oracle, which the chart draws as a line on top, so the candles show the market and the line
+ * shows what Rooq settles at.
  */
 
 const HYPERLIQUID_CRYPTO = new Set(["BTC", "ETH", "SOL", "BNB", "HYPE", "PAXG", "ZEC", "AAVE", "TAO", "LTC", "VVV"]);
-const HYPERLIQUID_STOCKS = new Set(["TSLA", "AMZN", "PLTR", "NFLX", "AMD", "NVDA", "CRCL", "MU"]);
+const HYPERLIQUID_STOCKS = new Set(["TSLA", "AMZN", "PLTR", "NFLX", "AMD", "NVDA", "CRCL", "MU", "COIN", "AAPL", "HOOD", "GOLD", "CL", "SP500"]);
 
 export const CANDLE_RESOLUTIONS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"] as const;
 export type CandleResolution = (typeof CANDLE_RESOLUTIONS)[number];

@@ -14,8 +14,11 @@ export const HYPERLIQUID_RELAY_SOURCE = "TEST relay of Hyperliquid's validator o
 export const CRYPTO_SYMBOLS = ["BTC", "ETH", "HYPE", "SOL", "PAXG", "ZEC", "BNB", "AAVE", "TAO", "LTC", "VVV"] as const;
 export type CryptoSymbol = (typeof CRYPTO_SYMBOLS)[number];
 
-/** Stocks Hyperliquid's `xyz` perp dex prices around the clock. Only the hyperliquid source has them; Coinbase doesn't. */
-export const STOCK_SYMBOLS = ["TSLA", "NVDA", "CRCL", "MU", "NFLX"] as const;
+/**
+ * Stocks, gold (GOLD), WTI oil (CL) and the S&P 500 (SP500), which Hyperliquid's `xyz` perp dex prices around the clock.
+ * Only the hyperliquid source has them; Coinbase doesn't.
+ */
+export const STOCK_SYMBOLS = ["TSLA", "NVDA", "CRCL", "MU", "NFLX", "COIN", "AAPL", "HOOD", "GOLD", "CL", "SP500"] as const;
 export type StockSymbol = (typeof STOCK_SYMBOLS)[number];
 const STOCK_DEX = "xyz";
 
@@ -26,7 +29,7 @@ export interface CryptoFeed {
   readonly symbol: RelayedSymbol;
 }
 
-const ENTRY = /^(0x[0-9a-fA-F]{64}):([A-Z]{2,8})$/;
+const ENTRY = /^(0x[0-9a-fA-F]{64}):([A-Z][A-Z0-9]{1,7})$/;
 
 const isStockSymbol = (s: string): s is StockSymbol => (STOCK_SYMBOLS as readonly string[]).includes(s);
 const isRelayedSymbol = (s: string): s is RelayedSymbol => isStockSymbol(s) || (CRYPTO_SYMBOLS as readonly string[]).includes(s);

@@ -3,7 +3,7 @@ import { CHAINS, explorerAddressUrl, explorerTxUrl, getDeployment, type ChainCon
 
 function readEnv(): EnvironmentId {
   const value = process.env.NEXT_PUBLIC_ROOQ_ENV;
-  return value === "testnet" || value === "local-fork" || value === "elysium-testnet" || value === "bnb-testnet" ? value : "local";
+  return value === "testnet" || value === "local-fork" || value === "elysium-testnet" || value === "bnb-testnet" || value === "base-sepolia" ? value : "local";
 }
 
 export const ENV: EnvironmentId = readEnv();
@@ -31,6 +31,7 @@ export const ENV_LABEL: Record<EnvironmentId, string> = {
   testnet: "Robinhood Chain testnet",
   "elysium-testnet": "Elysium testnet",
   "bnb-testnet": "BNB Chain testnet",
+  "base-sepolia": "Base Sepolia",
 };
 
 export function txUrl(hash: string): string | null {

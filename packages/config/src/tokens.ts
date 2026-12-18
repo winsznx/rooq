@@ -7,8 +7,11 @@ import type { Address } from "./types";
  * chain (the explorer lists dozens of copycat "TSLA" and "USDG" contracts), so identity is the address
  * plus the provenance below, never the symbol.
  */
-/** "stock" is a share price a perp tracks with no token behind it; "stock-token" is a verified token. */
-export type AssetClass = "stock-token" | "stock" | "stablecoin" | "crypto" | "test-fixture";
+/**
+ * "stock" is a share price a perp tracks with no token behind it; "stock-token" is a verified token. "commodity" (gold, oil)
+ * and "index" (the S&P 500) are prices a perp tracks the same way.
+ */
+export type AssetClass = "stock-token" | "stock" | "commodity" | "index" | "stablecoin" | "crypto" | "test-fixture";
 
 export interface VerifiedAsset {
   readonly chainId: number;

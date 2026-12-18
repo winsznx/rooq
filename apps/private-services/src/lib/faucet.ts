@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { createWalletClient, getAddress, http, isAddress, parseAbi, type Address, type Chain, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { builderDataSuffix } from "./builder-code";
 import type { Env } from "./config";
 import { ServiceError } from "./errors";
 import type { FaucetStore } from "./faucet-store";
@@ -69,6 +70,7 @@ const RECEIPT_TIMEOUT_MS = 90_000;
 export function viemFaucetChain(client: PublicClient, chain: Chain, rpcUrl: string, config: FaucetConfig): FaucetChain {
   const account = privateKeyToAccount(config.privateKey);
   const wallet = createWalletClient({ account, chain, transport: http(rpcUrl, { timeout: 15_000, retryCount: 1 }) });
+  const dataSuffix = builderDataSuffix(chain.id);
   const mined = async (hash: Hex): Promise<Hex> => {
     const receipt = await client.waitForTransactionReceipt({ hash, timeout: RECEIPT_TIMEOUT_MS });
     if (receipt.status !== "success") throw new ServiceError(502, "REVERTED_UNKNOWN", "The faucet transfer reverted.", true);
@@ -79,8 +81,8 @@ export function viemFaucetChain(client: PublicClient, chain: Chain, rpcUrl: stri
     hasCode: async (address) => ((await client.getCode({ address })) ?? "0x") !== "0x",
     ethBalance: (address) => client.getBalance({ address }),
     tokenBalance: (owner) => client.readContract({ address: config.token, abi: ERC20, functionName: "balanceOf", args: [owner] }),
-    sendEth: async (to, value) => mined(await wallet.sendTransaction({ to, value })),
-    sendToken: async (to, amount) => mined(await wallet.writeContract({ address: config.token, abi: ERC20, functionName: "transfer", args: [to, amount] })),
+    sendEth: async (to, value) => mined(await wallet.sendTransaction({ to, value, data: dataSuffix })),
+    sendToken: async (to, amount) => mined(await wallet.writeContract({ address: config.token, abi: ERC20, functionName: "transfer", args: [to, amount], dataSuffix })),
   };
 }
 

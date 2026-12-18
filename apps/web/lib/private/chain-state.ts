@@ -24,7 +24,7 @@ const POOL_READS_V2 = parseAbi([
   "function market(uint256 id) view returns (Market)",
   "function usedInner(bytes32 inner) view returns (bool)",
 ]);
-/** Multicall3 at its standard address, deployed on Robinhood Chain, BNB Chain and Elysium testnets. */
+/** Multicall3 at its standard address, deployed on Robinhood Chain, BNB Chain, Elysium and Base Sepolia testnets. */
 const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
 /** Calldata per multicall request; 256 folded reads fit in one. */
 const MULTICALL_BYTES = 32_768;

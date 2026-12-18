@@ -5,6 +5,7 @@
  *   LIVE_KEY=0x... BACKING_USDG=600 FILL_USD=300 node apps/web/scripts/post-backing.mjs
  *   REC_CHAIN=elysium SHIELD=12000 ... backs the Elysium markets, shielding test USDC first when SHIELD is set.
  *   REC_CHAIN=bnb ...                   the same on BNB Chain testnet.
+ *   REC_CHAIN=base ...                  the same on Base Sepolia.
  */
 import { SITE, startRecorder } from "./walkthrough/recorder.mjs";
 
@@ -14,6 +15,7 @@ const ONLY = new Set((process.env.ONLY ?? "").split(",").filter(Boolean));
 const CRYPTO_MARKETS = {
   elysium: ["BTC", "ETH", "PAXG", "HYPE", "SOL", "ZEC", "BNB", "AAVE", "TAO", "LTC", "VVV"],
   bnb: ["BNB", "BTC", "ETH", "SOL", "HYPE", "PAXG", "ZEC", "AAVE", "TAO", "LTC", "VVV"],
+  base: ["BTC", "ETH", "SOL", "COIN", "TSLA", "NVDA", "AAPL", "HOOD", "CRCL", "GOLD", "CL", "SP500"],
 };
 const crypto = CRYPTO_MARKETS[process.env.REC_CHAIN ?? ""];
 const MARKETS = crypto ? crypto.map((symbol, i) => ({ id: i + 1, symbol })) : [

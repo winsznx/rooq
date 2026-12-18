@@ -194,7 +194,7 @@ export function AssetEmblem({
         <path d="M10 16h12M16 10v12" stroke="var(--rq-ink-tertiary)" strokeWidth="1.75" strokeLinecap="round" />
       ) : assetClass === "crypto" ? (
         <path d="M16 9l6 7-6 7-6-7 6-7z" fill="none" stroke="var(--rq-ink-tertiary)" strokeWidth="1.75" strokeLinejoin="round" />
-      ) : assetClass === "stock-token" || assetClass === "stock" ? (
+      ) : assetClass === "stock-token" || assetClass === "stock" || assetClass === "commodity" || assetClass === "index" ? (
         <path d="M10.5 21V13M16 21V10M21.5 21v-5" stroke="var(--rq-ink-tertiary)" strokeWidth="1.75" strokeLinecap="round" />
       ) : (
         <rect x="11" y="11" width="10" height="10" rx="1" fill="none" stroke="var(--rq-ink-tertiary)" strokeWidth="1.75" strokeDasharray="2.5 2" />

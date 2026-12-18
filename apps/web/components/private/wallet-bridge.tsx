@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useWalletClient } from "wagmi";
 import { parseAbi, type Abi, type Hex } from "viem";
+import { BUILDER_DATA_SUFFIX } from "@/lib/builder-code";
 import { CHAIN } from "@/lib/env";
 import { usePrivate, wallet } from "@/lib/private/client";
 
@@ -30,7 +31,7 @@ export function WalletTxBridge() {
     const p = call.publicInputs as SpendInputs;
     void (async () => {
       try {
-        const hash: Hex = await client.writeContract({ address: view.pool, abi: SPEND_ABI, functionName: "spend", args: [call.proof, { ...p, withdrawAmount: BigInt(p.withdrawAmount), relayerFee: BigInt(p.relayerFee) }], chain: CHAIN });
+        const hash: Hex = await client.writeContract({ address: view.pool, abi: SPEND_ABI, functionName: "spend", args: [call.proof, { ...p, withdrawAmount: BigInt(p.withdrawAmount), relayerFee: BigInt(p.relayerFee) }], chain: CHAIN, dataSuffix: BUILDER_DATA_SUFFIX });
         await wallet.walletTxSent(pending.id, hash);
       } catch (error) {
         const rejected = error instanceof Error && error.name === "UserRejectedRequestError";
