@@ -66,21 +66,21 @@ All contracts are verified on [Sourcify](https://sourcify.dev). Check them on [B
 
 | Contract | Address |
 | --- | --- |
-| PrivatePairs | `TO_FILL_AT_DEPLOY:pool` |
-| PrivateSpot | `TO_FILL_AT_DEPLOY:spot` |
-| PrivateMarkets | `TO_FILL_AT_DEPLOY:markets` |
-| KeyPossession | `TO_FILL_AT_DEPLOY:keyPossession` |
-| OracleAdapter | `TO_FILL_AT_DEPLOY:oracle` |
-| Module registry | `TO_FILL_AT_DEPLOY:registry` |
-| tUSDC (collateral) | `TO_FILL_AT_DEPLOY:asset` |
+| PrivatePairs | `0x442a16288D583cA5242b8b7e3Cf145846d27BC57` |
+| PrivateSpot | `0xe26E800017072a0B856b7Ed66eb16941Ac05455C` |
+| PrivateMarkets | `0x9a31CeBb2bcbD9D2c091C70F2532C72396cB9dc6` |
+| KeyPossession | `0x6E92DED7654661360aA2Ecc469949a20800E1f79` |
+| OracleAdapter | `0xE64Bd4587B7a8e8b406542943281bA7F3a1c9e3C` |
+| Module registry | `0x9e09E03873E2c194E3a3d98c7C5693Fcb6d8420D` |
+| tUSDC (collateral) | `0xcbC6BE549f982d22e9EDe1484b5A3d43372452Da` |
 
 Governance:
 
 | Role | Address |
 | --- | --- |
-| Timelock (48 hours) | `TO_FILL_AT_DEPLOY:timelock` |
-| Operations Safe (2 of 3) | `TO_FILL_AT_DEPLOY:safe` |
-| Veto Safe (1 of 3) | `TO_FILL_AT_DEPLOY:vetoSafe` |
+| Timelock (48 hours) | `0x665736d2b8be0AD287534244c49Fa36a5dFaA5Da` |
+| Operations Safe (2 of 3) | `0xDbE4F5e860F4CCafcb72C144B6806Cd152c7D445` |
+| Veto Safe (1 of 3) | `0x17E4A3de5195327367FEa265f8054a8017F560Be` |
 | Price relay operator | `0x109204c94872210cC9D666A284Ba4069c6DE2E55` |
 
 Every change goes through the timelock, and the veto Safe can cancel it during the wait. New modules wait 14 days in the registry before they can be used.

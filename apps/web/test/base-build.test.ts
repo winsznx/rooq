@@ -85,10 +85,10 @@ describe("Base Sepolia build", () => {
     expect(keys.map(candleCoinFor)).toEqual(["BTC", "ETH", "SOL", "xyz:COIN", "xyz:TSLA", "xyz:NVDA", "xyz:AAPL", "xyz:HOOD", "xyz:CRCL", "xyz:GOLD", "xyz:CL", "xyz:SP500"]);
   });
 
-  it("selects the Base pin, which stays a placeholder until the deploy fills it, so the app reads and sends nothing", async () => {
-    expect([pinFor("base-sepolia"), isPlaceholderPin(BASE_PRIVATE_DEPLOYMENT), BASE_PRIVATE_DEPLOYMENT.accountDomain]).toEqual([BASE_PRIVATE_DEPLOYMENT, true, "base.rooq.trade"]);
+  it("selects the Base pin, which names the Base Sepolia deployment", async () => {
+    expect([pinFor("base-sepolia"), isPlaceholderPin(BASE_PRIVATE_DEPLOYMENT), BASE_PRIVATE_DEPLOYMENT.accountDomain]).toEqual([BASE_PRIVATE_DEPLOYMENT, false, "base.rooq.trade"]);
     const config = await build(BASE, () => import("../lib/private/config"));
-    expect(config.PRIVATE_NOT_DEPLOYED).toBe(true);
+    expect(config.PRIVATE_NOT_DEPLOYED).toBe(false);
   });
 });
 
