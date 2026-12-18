@@ -526,6 +526,11 @@
 /* The rail is its own panel from 768 px: white, rounded, set off from the grey page so it reads as navigation. On the
    white panel the current page is a filled grey pill in stronger ink. */
 @media (min-width: 768px) {
+  /* The panel's 12 px left margin comes out of the compact column, so the column grows to keep a 44 px link centred
+     between the panel's 8 px paddings. */
+  .shell {
+    --rq-layout-compact-rail: 72px;
+  }
   .rail {
     margin: 4px 0 12px 12px;
     height: calc(100dvh - var(--rq-header-h) - var(--rq-statusbar-h) - 16px);
