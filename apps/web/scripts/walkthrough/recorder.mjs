@@ -8,14 +8,15 @@ import { chromium } from "/Users/mac/rooq/e2e/node_modules/@playwright/test/inde
 import { createPublicClient, createWalletClient, defineChain, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-// REC_CHAIN=elysium or bnb drives that network's site; unset, the Robinhood Chain testnet site as before.
+// REC_CHAIN=elysium, bnb or base drives that network's site; unset, the Robinhood Chain testnet site as before.
 const SITES = {
   robinhood: { rpc: "https://rpc.testnet.chain.robinhood.com", chainId: 46630, name: "Robinhood Chain testnet", gas: "ETH", base: "https://rooq.trade", api: "https://api.rooq.trade", crypto: false },
   elysium: { rpc: "https://testnet-rpc.elysium.kinetiq.xyz", chainId: 99801, name: "Elysium testnet", gas: "HYPE", base: "https://elysium.rooq.trade", api: "https://elysium-api.rooq.trade", crypto: true },
   bnb: { rpc: "https://bsc-testnet-rpc.publicnode.com", chainId: 97, name: "BNB Chain testnet", gas: "tBNB", base: "https://bnb.rooq.trade", api: "https://bnb-api.rooq.trade", crypto: true },
+  base: { rpc: "https://sepolia.base.org", chainId: 84532, name: "Base Sepolia", gas: "ETH", base: "https://base.rooq.trade", api: "https://base-api.rooq.trade", crypto: true },
 };
 export const SITE = SITES[process.env.REC_CHAIN || "robinhood"];
-if (!SITE) throw new Error(`REC_CHAIN must be elysium, bnb or unset, not ${process.env.REC_CHAIN}`);
+if (!SITE) throw new Error(`REC_CHAIN must be elysium, bnb, base or unset, not ${process.env.REC_CHAIN}`);
 const RPC = SITE.rpc;
 const CHAIN_ID = SITE.chainId;
 /** REC_BASE points the recorder at another build of the same network's site, e.g. a local production build. */
@@ -31,7 +32,8 @@ export async function startRecorder(out, key) {
   const client = createPublicClient({ chain, transport: http(RPC) });
   const wallet = createWalletClient({ account, chain, transport: http(RPC) });
   const browser = await chromium.launch({ headless: true, channel: process.env.PW_CHANNEL || undefined, args: ["--force-device-scale-factor=2"] });
-  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
+  // REC_MOBILE=1 records as a touch phone (Pixel 7 size), for checking mobile layouts with a real account.
+  const ctx = await browser.newContext(process.env.REC_MOBILE ? { viewport: { width: 412, height: 839 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
   // Like a real wallet, accounts stay hidden until the page asks for access, so a fresh visit starts disconnected.
   let granted = false;
   await ctx.exposeFunction("__rooqWallet", async (method, params) => {

@@ -9,6 +9,9 @@ import { wallet } from "@/lib/private/client";
 import { fundingAccrued, liquidationPrice, pnl } from "@/lib/private/math";
 import type { ClaimView, MarketView, PositionView, PrivateView } from "@/lib/private/types";
 import { amountText, balanceOf, countdown, Line, MarketIcon, PV, px, qty, Stat, styles, TokenIcon, tokenOf, useView } from "./kit";
+import { ShareCardDialog, type ShareCardData } from "./share-card";
+import { CRYPTO_NETWORK } from "@/lib/network";
+import { marketArtwork } from "@/lib/private/assets";
 
 const WAD = 10n ** 18n;
 
@@ -27,15 +30,53 @@ function sideWord(p: PositionView): string {
   return long ? "Long" : "Short";
 }
 
+/** Return on margin as "+4.21%". Null when there is no margin. */
+function returnPct(pnl: bigint, margin: bigint): string | null {
+  if (margin <= 0n) return null;
+  const bps = (pnl * 10_000n) / margin;
+  const abs = bps < 0n ? -bps : bps;
+  return `${pnl > 0n ? "+" : pnl < 0n ? "-" : ""}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}%`;
+}
+
+/** Return on margin, the figure a trader compares across positions: " (+4.21%)". Empty when there is no margin. */
+function returnText(pnl: bigint, margin: bigint): string {
+  const pct = returnPct(pnl, margin);
+  return pct === null ? "" : ` (${pct})`;
+}
+
 export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => void }) {
   const view = useView();
+  const [sharing, setSharing] = useState(false);
   if (!view) return null;
   const m = marketOf(view, p);
   const token = tokenOf(view, p.asset);
-  const pnlValue = m?.mark ? pnl(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, m.mark, m.scale) : null;
+  const ended = p.status !== "open";
+  // An ended position is valued at its close, never at today's mark: what came back minus the margin, fees and funding included.
+  const closeMark = ended ? (p.outcome?.mark ?? null) : null;
+  const pnlValue = ended
+    ? p.outcome?.payout != null ? p.outcome.payout - myMargin(p) : closeMark !== null && m ? pnl(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, closeMark, m.scale) : null
+    : m?.mark ? pnl(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, m.mark, m.scale) : null;
   const acc = m ? fundingAccrued(p.isShort, p.size, p.fundingIndex, m.fundingIndex, m.scale) : 0n;
   const fundingCost = p.side === "taker" ? acc : -acc;
   const liq = m && p.status === "open" ? liquidationPrice(p.side === "taker" ? p.isShort : !p.isShort, p.size, p.entry, myMargin(p), m.mmrWad, m.scale) : null;
+  const pct = pnlValue === null ? null : returnPct(pnlValue, myMargin(p));
+  const shareData: ShareCardData | null =
+    pct !== null && pnlValue !== null && m
+      ? {
+          market: m.label,
+          logoUrl: marketArtwork(p.market).logoUrl,
+          side: sideWord(p) as "Long" | "Short",
+          leverage: myMargin(p) > 0n ? `${(Number((p.size * p.entry) / WAD / m.scale) / Number(myMargin(p))).toFixed(1)}x` : "",
+          returnPct: pct,
+          positive: pnlValue >= 0n,
+          entry: px(p.entry),
+          priceLabel: ended ? "Closed at" : "Mark",
+          price: ended ? (closeMark !== null ? px(closeMark) : "-") : m.mark ? px(m.mark) : "-",
+          size: `${qty(p.size)} ${m.label}`,
+          pnl: `${pnlValue > 0n ? "+" : ""}${formatFixed(pnlValue, token.decimals, 2)} ${token.symbol}`,
+          network: CRYPTO_NETWORK?.name ?? "Robinhood Chain",
+        }
+      : null;
   return (
     <div className={styles.card} data-testid="position-card" data-status={p.status}>
       <div className={styles.cardHead}>
@@ -46,14 +87,18 @@ export function PositionCard({ p, onOpen }: { p: PositionView; onOpen: () => voi
           {p.exitMatureAt !== null ? <span className={styles.badge} data-tone="warn">Forced exit</span> : null}
           {p.status !== "open" ? <span className={styles.badge} data-tone={p.status === "liquidated" ? "bad" : undefined}>{p.status}</span> : null}
         </span>
-        {p.status === "open" ? <button type="button" className="btn btn-sm" onClick={onOpen}>Manage</button> : null}
+        <span className={styles.row}>
+          {shareData ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSharing(true)}>Share</button> : null}
+          {p.status === "open" ? <button type="button" className="btn btn-sm" onClick={onOpen}>Manage</button> : null}
+        </span>
       </div>
+      {shareData ? <ShareCardDialog data={shareData} open={sharing} onClose={() => setSharing(false)} /> : null}
       <div className={styles.posGrid}>
         <Stat label="Size"><PV>{qty(p.size)}</PV></Stat>
         <Stat label="Entry">{<PV>{px(p.entry)}</PV>}</Stat>
-        <Stat label="Mark">{m?.mark ? px(m.mark) : "Stale"}</Stat>
+        {ended ? <Stat label="Closed at">{closeMark !== null ? <PV>{px(closeMark)}</PV> : "Unavailable"}</Stat> : <Stat label="Mark">{m?.mark ? px(m.mark) : "Stale"}</Stat>}
         <Stat label="Your margin"><PV>{amountText(view, p.asset, myMargin(p), 2)}</PV></Stat>
-        <Stat label="PnL"><PV>{pnlValue === null ? "Unavailable" : `${pnlValue > 0n ? "+" : ""}${formatFixed(pnlValue, token.decimals, 2)} ${token.symbol}`}</PV></Stat>
+        <Stat label={ended ? "Result" : "PnL"}><PV>{pnlValue === null ? "Unavailable" : `${pnlValue > 0n ? "+" : ""}${formatFixed(pnlValue, token.decimals, 2)} ${token.symbol}${returnText(pnlValue, myMargin(p))}`}</PV></Stat>
         {liq !== null ? <Stat label="Liquidation, est."><PV>{liq.toFixed(2)}</PV></Stat> : null}
       </div>
       {p.status === "open" && fundingCost !== 0n ? <p className={styles.note}><PV>{`${fundingCost > 0n ? "Owed" : "Earned"}: ${formatFixed(fundingCost < 0n ? -fundingCost : fundingCost, token.decimals, 4)} ${token.symbol}`}</PV> funding since the last settlement.</p> : null}
@@ -113,6 +158,9 @@ export function PositionDialog({ id, onClose }: { id: string | null; onClose: ()
   const reduceWad = parseDecimal(reduce, 18);
   const isTaker = p.side === "taker";
   const marginBlock = changeBlock(view, p, mode, mode === "add" ? parsed : null);
+  const bal = view.balances.find((b) => b.asset.toLowerCase() === p.asset.toLowerCase());
+  // A top-up spends exactly one note, so the largest single note is the most it can add right now.
+  const addFragmented = mode === "add" && parsed !== null && parsed > 0n && bal !== undefined && parsed <= bal.free && parsed > bal.largestNote;
   const reduceBlock = changeBlock(view, p, "reduce", null);
   const start = (t: Parameters<typeof wallet.start>[0], label: string) => {
     void wallet.start(t, label, "/app/portfolio");
@@ -134,7 +182,13 @@ export function PositionDialog({ id, onClose }: { id: string | null; onClose: ()
             <AmountField label={mode === "add" ? "Add margin" : "Remove margin"} value={amount} onChange={setAmount} decimals={token.decimals} unit={token.symbol} balanceLabel={mode === "add" ? "Private balance" : "Your margin"} balance={mode === "add" ? balanceOf(view, p.asset) : myMargin(p)} />
             <p className={styles.note}>{mode === "remove" ? "You must stay above initial margin at a fresh price, counting gains only up to what your counterparty has posted." : "Added from your private balance, using one note."} A position can change once every 10 minutes, except for a top-up that brings it back to initial margin.</p>
             {marginBlock ? <p className="notice" role="status">{marginBlock}</p> : null}
-            <button type="button" className="btn btn-primary btn-block" disabled={parsed === null || parsed <= 0n || marginBlock !== null} onClick={() => parsed !== null && start({ t: "update", position: p.id, add: mode === "add" ? parsed : 0n, remove: mode === "remove" ? parsed : 0n, reduce: 0n }, `${mode === "add" ? "Add" : "Remove"} margin on ${title}`)}>
+            {addFragmented ? (
+              <div className="notice" data-tone="warning" role="alert">
+                <p>{`Up to ${amountText(view, p.asset, bal.largestNote, 2)} can be added in one step right now. The rest of your balance is in separate pieces from earlier trades. Combine merges them, a step at a time.`}</p>
+                <button type="button" className="btn btn-sm" onClick={() => start({ t: "combine", asset: p.asset }, `Combine ${token.symbol} notes`)}>Combine my balance</button>
+              </div>
+            ) : null}
+            <button type="button" className="btn btn-primary btn-block" disabled={parsed === null || parsed <= 0n || marginBlock !== null || addFragmented} onClick={() => parsed !== null && start({ t: "update", position: p.id, add: mode === "add" ? parsed : 0n, remove: mode === "remove" ? parsed : 0n, reduce: 0n }, `${mode === "add" ? "Add" : "Remove"} margin on ${title}`)}>
               {mode === "add" ? "Add margin" : "Remove margin"}
             </button>
           </div>

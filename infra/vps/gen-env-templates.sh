@@ -23,14 +23,23 @@ put() {
   echo "wrote $file"
 }
 
-put common \
-  '# Shared non-key settings. RPC_URL may carry a provider API key.' \
-  "# Public endpoint: $ROOQ_RPC_URL" \
-  'RPC_URL=' \
-  '# Exact web app origins, comma separated. No wildcards.' \
-  'ROOQ_ALLOWED_ORIGINS=' \
-  '# Proving threads per service; 4 if blank.' \
+common_lines=(
+  '# Shared non-key settings. RPC_URL may carry a provider API key.'
+  "# Public endpoint: $ROOQ_RPC_URL"
+  'RPC_URL='
+  '# Exact web app origins, comma separated. No wildcards.'
+  'ROOQ_ALLOWED_ORIGINS='
+  '# Proving threads per service; 4 if blank.'
   'PROVER_THREADS='
+)
+if [ "$ROOQ_CHAIN_ID" = 84532 ]; then
+  common_lines+=(
+    "# Rooq's Base Builder Code from base.dev (bc_...), added to every transaction the services send. Public, not secret."
+    '# Blank sends without it.'
+    'BASE_BUILDER_CODE='
+  )
+fi
+put common "${common_lines[@]}"
 
 put read-api '# Holds no keys. Nothing to fill here.'
 

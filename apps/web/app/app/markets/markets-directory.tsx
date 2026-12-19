@@ -134,7 +134,7 @@ export function MarketsDirectory() {
                       <div className={styles.marketText}>
                         <span className="row" style={{ "--gap": "6px" } as React.CSSProperties}>
                           <strong>{m.symbol}</strong>
-                          {m.isTestFixture ? <TestTag>Test fixture</TestTag> : m.assetClass === "stock-token" ? <span className="tag" data-tone="verified">Stock Token</span> : m.assetClass === "stock" ? <span className="tag">Stock</span> : null}
+                          {m.isTestFixture ? <TestTag>Test fixture</TestTag> : m.assetClass === "stock-token" ? <span className="tag" data-tone="verified">Stock Token</span> : m.assetClass === "stock" ? <span className="tag">Stock</span> : m.assetClass === "commodity" ? <span className="tag">Commodity</span> : m.assetClass === "index" ? <span className="tag">Index</span> : null}
                         </span>
                         <span className="t-small muted">{m.name}</span>
                       </div>

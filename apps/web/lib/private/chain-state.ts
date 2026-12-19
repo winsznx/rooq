@@ -4,6 +4,9 @@ import { PRIVATE_CHAIN_ID, PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED, PRIVATE
 import { DEPLOYMENT_MISMATCH, deploymentMismatch, NOT_DEPLOYED } from "./deployment-pin";
 import { FoldedRatios, type FoldedReader } from "./folded-ratios";
 import { checkRows, highestPending, rootOnChain } from "./anchor";
+import { pageEach, type PageReader } from "./paging";
+import { CHAIN_CACHE_SCHEMA, cacheKey, dropSnapshot, loadSnapshot, progressMark, saveSnapshot, uniqueByLeaf, type ChainSnapshot } from "./chain-cache";
+import { oneAtATime } from "./serial";
 import { MARKETS_ABI } from "./chain-state-abi";
 import { FIXTURE_DISPLAY, keyForMarket } from "./markets";
 import type { CreateInfo, MarketView, PoolView, PricePoint, TokenInfo } from "./types";
@@ -22,6 +25,10 @@ const POOL_READS_V2 = parseAbi([
   "function market(uint256 id) view returns (Market)",
   "function usedInner(bytes32 inner) view returns (bool)",
 ]);
+/** Multicall3 at its standard address, deployed on Robinhood Chain, BNB Chain, Elysium and Base Sepolia testnets. */
+const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
+/** Calldata per multicall request; 256 folded reads fit in one. */
+const MULTICALL_BYTES = 32_768;
 const FOLDED_ABI = parseAbi(["function foldedRatioPlusOne(bytes32) view returns (uint256)", "function oiDelta(uint256 id, uint256 i) view returns (bytes32)"]);
 const POOL_READS = parseAbi([
   "function marketsModule() view returns (address)",
@@ -159,33 +166,80 @@ export interface OperatorKeys {
 }
 
 async function fetchJson<T>(service: "read" | "relayer", url: string, init?: RequestInit, timeoutMs = 8_000): Promise<T> {
-  let res: Response;
+  // The timeout covers the body too: a slow download fails here as the service being down, never as a broken wallet.
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
+    if (!res.ok) throw new ServiceDown(service, `${res.status} ${(await res.text()).slice(0, 200)}`);
+    return (await res.json()) as T;
   } catch (error) {
+    if (error instanceof ServiceDown) throw error;
     throw new ServiceDown(service, error instanceof Error ? error.message : "unreachable");
   }
-  if (!res.ok) throw new ServiceDown(service, `${res.status} ${(await res.text()).slice(0, 200)}`);
-  return (await res.json()) as T;
 }
 
-const readJson = <T>(path: string): Promise<T> => fetchJson<T>("read", `${PRIVATE_READ_URL}${path}`);
+const readJson = <T>(path: string, timeoutMs?: number): Promise<T> => fetchJson<T>("read", `${PRIVATE_READ_URL}${path}`, undefined, timeoutMs);
+
+/** The first snapshot carries every log since deployment, so a phone on a slow connection needs far longer than a routine poll. */
+const FIRST_SNAPSHOT_TIMEOUT_MS = 30_000;
 
 /** A zero pin can't check what the read API names, so no service is asked anything until the pin is filled. */
 function assertDeployed(): void {
   if (PRIVATE_NOT_DEPLOYED) throw new ServiceDown("read", NOT_DEPLOYED);
 }
 
-async function pageAll<T>(path: string, from: number): Promise<{ items: T[]; next: number }> {
-  const items: T[] = [];
-  let cursor = from;
-  for (;;) {
-    const page = await readJson<{ items: T[]; nextFrom: number | null }>(`${path}?from=${cursor}&limit=256`);
-    items.push(...page.items);
-    if (page.nextFrom === null) return { items, next: items.length > 0 ? cursor + items.length : cursor };
-    cursor = page.nextFrom;
-  }
+/**
+ * Pages cover only the newest records now (finished history comes in shared blocks), at most one block's worth. A record
+ * is about 1.7 KB, so 256 is about 430 KB before compression and roughly half that on the wire.
+ */
+const PAGE_LIMIT = 256;
+const PAGE_TIMEOUT_MS = 20_000;
+
+/** How often the chain data on this device is rewritten at most, while it keeps moving. */
+const SAVE_EVERY_MS = 15_000;
+
+/** Funding epochs per request. Asked for compact (about 150 bytes each, no ciphertext), so 256 is about 40 KB. */
+const FUNDING_PAGE = 256;
+/** Markets read at once, so a first load doesn't ask a slow connection for every market's history in parallel. */
+const FUNDING_PARALLEL = 4;
+
+async function inBatches<T>(items: readonly T[], size: number, run: (item: T) => Promise<void>): Promise<void> {
+  for (let i = 0; i < items.length; i += size) await Promise.all(items.slice(i, i + size).map(run));
 }
+
+/** Must match CHUNK_SIZE in the read API (apps/private-services/src/lib/history-chunks.ts). */
+const HISTORY_CHUNK = 1024;
+const HISTORY_PARALLEL = 4;
+const HISTORY_TIMEOUT_MS = 30_000;
+
+/** Served through the site's own path when it has one, so blocks come from the CDN near the visitor; else from the read API. */
+function historyUrl(kind: string, chunk: number, reorgs: number): string {
+  const site = typeof self !== "undefined" && "location" in self && /^https?:/.test(self.location.origin) ? self.location.origin : null;
+  return site ? `${site}/_history/${kind}/${chunk}?r=${reorgs}` : `${PRIVATE_READ_URL}/v1/history/${kind}/${chunk}?r=${reorgs}`;
+}
+
+/** Fetches blocks [from's block, full) a few at a time and returns the unbroken run from the start; stops at the first gap. */
+async function fetchChunks<T>(kind: string, from: number, full: number, reorgs: number): Promise<{ chunk: number; body: T }[]> {
+  const out: { chunk: number; body: T }[] = [];
+  for (let c = Math.floor(from / HISTORY_CHUNK); c < full; c += HISTORY_PARALLEL) {
+    const batch = Array.from({ length: Math.min(HISTORY_PARALLEL, full - c) }, (_, i) => c + i);
+    const got = await Promise.all(batch.map(async (chunk) => {
+      try {
+        const res = await fetch(historyUrl(kind, chunk, reorgs), { signal: AbortSignal.timeout(HISTORY_TIMEOUT_MS) });
+        return res.ok ? { chunk, body: (await res.json()) as T } : null;
+      } catch (error) {
+        console.warn("rooq: history block not loaded, paging instead", kind, chunk, error);
+        return null;
+      }
+    }));
+    for (const g of got) {
+      if (!g) return out;
+      out.push(g);
+    }
+  }
+  return out;
+}
+
+const readPage = <T>(path: string): PageReader<T> => (from) => readJson<{ items: T[]; nextFrom: number | null }>(`${path}?from=${from}&limit=${PAGE_LIMIT}`, PAGE_TIMEOUT_MS);
 
 /**
  * Public chain data as this wallet sees it. Every lookup is a paged read of everything, so neither the read API nor the
@@ -262,6 +316,17 @@ export class ChainState {
   private createLoadedAt = 0;
   /** What anchor() has already tied to the chain. */
   private anchoredRoot: Hex | null = null;
+  /** The stored data is read once, right after the deployment is confirmed and before anything is downloaded. */
+  private restoreTried = false;
+  /** Tree layers from storage, rebuilt into the tree when the first account sync needs it. */
+  private pendingLayers: readonly (readonly bigint[])[] | null = null;
+  /** False once the read API answered /v1/funding with 404 (an older release), so funding is read market by market. */
+  private allFundingRoute = true;
+  /** Leaf blocks fetched ahead of the tree build, consumed by syncTree. */
+  private leafChunks: { from: number; leaves: Hex[] }[] = [];
+  private savedMark = "";
+  private savedAt = 0;
+  private saving: Promise<void> | null = null;
   private recordsChecked = 0;
   private depositsChecked = 0;
   private queueSeen = 0;
@@ -270,7 +335,7 @@ export class ChainState {
   private async loadPublic(): Promise<boolean> {
     let p: PublicSnapshot;
     try {
-      p = await readJson<PublicSnapshot>(`/v1/public?from=${this.logsFrom ?? 0n}&pricesSince=${this.pricesSince}`);
+      p = await readJson<PublicSnapshot>(`/v1/public?from=${this.logsFrom ?? 0n}&pricesSince=${this.pricesSince}`, this.logsFrom === null ? FIRST_SNAPSHOT_TIMEOUT_MS : undefined);
     } catch (error) {
       if (!(error instanceof ServiceDown)) throw error;
       this.publicLoaded = false;
@@ -306,6 +371,10 @@ export class ChainState {
   }
 
   private reset(): void {
+    this.leafChunks = [];
+    if (this.deployment) void dropSnapshot(this.cacheKeyNow());
+    this.pendingLayers = null;
+    this.savedMark = "";
     this.records = [];
     this.deposits = [];
     this.treeState = null;
@@ -386,6 +455,91 @@ export class ChainState {
       feeTo: { auth: BigInt(d.feeTo.auth), pk: point(d.feeTo.pk) }, exitBond: BigInt(d.exitBond), startBlock: BigInt(d.startBlock),
     };
     await this.loadTokens([d.asset, ...d.spotTokens]);
+    if (!this.restoreTried) {
+      this.restoreTried = true;
+      await this.restore();
+    }
+  }
+
+  /**
+   * Finished history comes in shared blocks of HISTORY_CHUNK leaf indices, fetched a few at a time, so a first visit asks
+   * for a handful of files instead of a hundred small pages. Every wallet fetches the same blocks. Each kind stops at its
+   * first block that isn't served (not final yet, a reorg, an old read API) and pages the rest as before; everything
+   * applied here is checked against the tree root on chain by the anchor check, like any other read.
+   */
+  private async loadHistory(reorgs: number, processed: number): Promise<void> {
+    const full = Math.floor(processed / HISTORY_CHUNK);
+    const treeSize = this.treeState?.size ?? this.pendingLayers?.[0]?.length ?? 0;
+    const [records, deposits, leaves] = await Promise.all([
+      fetchChunks<{ items: { leafIndex: number; kind: number; commitment: Hex; ciphertext: Hex[]; block: string }[] }>("records", this.recordsFrom, full, reorgs),
+      fetchChunks<{ items: { leafIndex: number; asset: Hex; amount: string; inner: Hex; block: string }[] }>("deposits", this.depositsFrom, full, reorgs),
+      fetchChunks<{ from: number; leaves: Hex[] }>("leaves", treeSize, full, reorgs),
+    ]);
+    for (const { chunk, body } of records) {
+      for (const r of body.items) if (r.leafIndex >= this.recordsFrom) this.records.push({ leafIndex: r.leafIndex, kind: r.kind, commitment: BigInt(r.commitment), ciphertext: r.ciphertext.map(BigInt), block: BigInt(r.block) });
+      this.recordsFrom = Math.max(this.recordsFrom, (chunk + 1) * HISTORY_CHUNK);
+    }
+    for (const { chunk, body } of deposits) {
+      for (const d of body.items) if (d.leafIndex >= this.depositsFrom) this.deposits.push({ leafIndex: d.leafIndex, asset: BigInt(d.asset), amount: BigInt(d.amount), inner: BigInt(d.inner), block: BigInt(d.block) });
+      this.depositsFrom = Math.max(this.depositsFrom, (chunk + 1) * HISTORY_CHUNK);
+    }
+    this.leafChunks = leaves.map((l) => ({ from: l.body.from, leaves: l.body.leaves }));
+  }
+
+  private cacheKeyNow(): string {
+    return cacheKey(PRIVATE_CHAIN_ID, this.deployment!.id, PRIVATE_RECORD_VERSION);
+  }
+
+  /**
+   * Picks up where an earlier visit stopped. Nothing restored is trusted yet: the anchor check that follows every sync
+   * re-checks the tree root on chain and every record and deposit against its leaf, the same as for a fresh download.
+   */
+  private async restore(): Promise<void> {
+    if (this.records.length > 0 || this.logsFrom !== null || this.funding.size > 0) return;
+    const s = await loadSnapshot(this.cacheKeyNow());
+    if (!s) return;
+    this.records = uniqueByLeaf(s.records);
+    this.recordsFrom = s.recordsFrom;
+    this.deposits = uniqueByLeaf(s.deposits);
+    this.depositsFrom = s.depositsFrom;
+    this.pendingLayers = s.treeLayers;
+    this.logsFrom = s.logsFrom;
+    this.spent = new Map(s.spent);
+    this.exits = new Map(s.exits);
+    this.ends = new Map(s.ends);
+    this.unshields = [...s.unshields];
+    this.funding = new Map([...s.funding].map(([market, epochs]) => [market, [...epochs]]));
+    this.folded.importState(s.folded);
+    this.reorgsSeen = s.reorgs;
+    this.anchoredRoot = null;
+    this.recordsChecked = 0;
+    this.depositsChecked = 0;
+    this.savedMark = this.progress();
+  }
+
+  private progress(): string {
+    let epochs = 0;
+    for (const e of this.funding.values()) epochs += e.length;
+    return progressMark([this.recordsFrom, this.depositsFrom, this.treeState?.size ?? this.pendingLayers?.[0]?.length ?? null, this.logsFrom, epochs, this.folded.exportState().ratios.size]);
+  }
+
+  /** Stores the data after a sync that passed its checks, at most every SAVE_EVERY_MS and only when it has moved on. */
+  private persist(): void {
+    if (!this.deployment || this.saving) return;
+    const mark = this.progress();
+    if (mark === this.savedMark || Date.now() - this.savedAt < SAVE_EVERY_MS) return;
+    const snapshot: ChainSnapshot = {
+      schema: CHAIN_CACHE_SCHEMA, key: this.cacheKeyNow(), reorgs: this.reorgsSeen,
+      records: this.records, recordsFrom: this.recordsFrom, deposits: this.deposits, depositsFrom: this.depositsFrom,
+      treeLayers: this.treeState ? this.treeState.exportLayers() : this.pendingLayers,
+      logsFrom: this.logsFrom, spent: this.spent, exits: this.exits, ends: this.ends, unshields: this.unshields, funding: this.funding,
+      folded: this.folded.exportState(),
+    };
+    this.saving = saveSnapshot(snapshot).finally(() => {
+      this.saving = null;
+      this.savedMark = mark;
+      this.savedAt = Date.now();
+    });
   }
 
   /** Operator keys rotate on chain, so every proof reads them here and nothing keeps a copy (D-24). */
@@ -500,12 +654,10 @@ export class ChainState {
       markAgeSeconds: now !== null ? Math.max(0, Number(now - BigInt(m.markUpdatedAt))) : null, imrWad: BigInt(m.imrWad), mmrWad: BigInt(m.mmrWad), penaltyBps: BigInt(m.penaltyBps), scale: BigInt(m.scale), takerFeeBps: BigInt(m.takerFeeBps),
       maxPairSize: BigInt(m.maxPairSize), maxCloseSpreadBps: caps[i] ?? null, maxOiUsdWad: BigInt(m.maxOiUsdWad), maxFundingPerHourWad: BigInt(m.maxFundingPerHourWad), fundingIndex: BigInt(m.funding.index), fundingLastEpoch: BigInt(m.funding.lastEpoch), fundingEpochs: m.funding.epochs,
     }));
-    const stale = markets.filter((m) => (this.funding.get(BigInt(m.market))?.length ?? 0) < m.funding.epochs);
-    const [histories, pools] = await Promise.all([
-      Promise.all(stale.map((m) => readJson<{ items: { index: string; mark: string; block: string; asOf: string; dt: string }[] }>(`/v1/markets/${m.market}/funding?from=0&limit=512`))),
+    const [, pools] = await Promise.all([
+      this.syncFunding(markets.map((m) => ({ id: BigInt(m.market), epochs: m.funding.epochs }))),
       readJson<{ spot: Address | null; pools: { id: string; token0: Hex; token1: Hex; feeBps: string; seeded: boolean }[] }>("/v1/spot/pools"),
     ]);
-    stale.forEach((m, i) => this.funding.set(BigInt(m.market), histories[i]!.items.map((e) => ({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) }))));
     for (const [id, view] of this.createdViews) if (!this.markets.some((m) => m.id === id)) this.markets.push(view);
     this.createdRun ??= this.loadCreatedMarkets()
       .catch((error: unknown) => console.warn("rooq: created markets not read from chain yet", error))
@@ -552,7 +704,11 @@ export class ChainState {
     const client = this.client;
     try {
       const head = this.head ?? (await client.getBlockNumber({ cacheTime: 0 }));
-      this.marketsFrom = await scanLogs(this.marketsFrom ?? d.startBlock, head, async (fromBlock, toBlock) => {
+      // The read API lists every market created up to its synced block (the services add them as they index), so the chain
+      // scan only covers what it hasn't reached yet. Scanning from deployment instead read millions of blocks per visit.
+      // A read API that left one out would only hide it from the list; it never touches funds.
+      const scanFrom = this.marketsFrom ?? (this.syncedBlock !== null && this.syncedBlock > d.startBlock ? this.syncedBlock : d.startBlock);
+      this.marketsFrom = await scanLogs(scanFrom, head, async (fromBlock, toBlock) => {
         const logs = await client.getLogs({ address: registry, event: CREATED_EVENT, fromBlock, toBlock });
         for (const l of logs) this.createdMarkets.push({ id: l.args.market!, feedId: l.args.feedId! });
       });
@@ -638,11 +794,26 @@ export class ChainState {
   private async syncTree(): Promise<void> {
     if (!this.treeState) {
       const { MerkleTree } = await import("@rooq/private-sdk");
-      this.treeState = new MerkleTree();
+      let tree: MerkleTree | null = null;
+      if (this.pendingLayers) {
+        try {
+          tree = MerkleTree.fromLayers(this.pendingLayers);
+        } catch (error) {
+          console.warn("rooq: stored note tree unusable, rebuilding it", error);
+        }
+        this.pendingLayers = null;
+      }
+      this.treeState = tree ?? new MerkleTree();
     }
+    // Finished blocks fetched by loadHistory, inserted in order while they continue the tree exactly where it stands.
+    for (const c of this.leafChunks) {
+      if (c.from > this.tree.size) break;
+      this.tree.insertMany(c.leaves.slice(this.tree.size - c.from).map(BigInt));
+    }
+    this.leafChunks = [];
     for (;;) {
       const page = await readJson<{ leaves: Hex[]; processed: number; root: Hex }>(`/v1/tree/leaves?from=${this.tree.size}&limit=512`);
-      for (const leaf of page.leaves) this.tree.insert(BigInt(leaf));
+      this.tree.insertMany(page.leaves.map(BigInt));
       this.processed = page.processed;
       if (page.leaves.length === 0 || this.tree.size >= page.processed) {
         this.root = page.root;
@@ -680,6 +851,7 @@ export class ChainState {
   /** What anyone can see with no account: market prices, pools and the current head. Pages no private data. */
   async syncPublic(): Promise<void> {
     assertDeployed();
+    if (!this.restoreTried) await this.loadDeployment();
     const [s, fromApi] = await Promise.all([readJson<{ syncedBlock: string | null; processed: number; queueLength: number; root: Hex }>("/v1/sync"), this.loadPublic()]);
     this.syncedBlock = s.syncedBlock === null ? null : BigInt(s.syncedBlock);
     this.queueLength = s.queueLength;
@@ -695,10 +867,18 @@ export class ChainState {
       }
     }
     await Promise.all([this.loadMarkets(), this.loadRelayerStatus()]);
+    this.persist();
   }
 
-  async sync(): Promise<void> {
+  /**
+   * The refresh timer and an order about to be proved both sync. Overlapping runs would read the same page from the same
+   * position and add its rows twice, so each waits for the one before it.
+   */
+  readonly sync = oneAtATime(() => this.syncNow());
+
+  private async syncNow(): Promise<void> {
     assertDeployed();
+    if (!this.restoreTried) await this.loadDeployment();
     const s = await readJson<{ syncedBlock: string | null; head: string; processed: number; queueLength: number; root: Hex; reorgs: number }>("/v1/sync");
     if (this.reorgsSeen !== null && s.reorgs !== this.reorgsSeen) this.reset();
     this.reorgsSeen = s.reorgs;
@@ -706,12 +886,15 @@ export class ChainState {
     this.queueLength = s.queueLength;
     if (this.tokens.size === 0) await this.loadPublic();
     await this.loadDeployment();
-    const records = await pageAll<{ leafIndex: number; kind: number; commitment: Hex; ciphertext: Hex[]; block: string }>("/v1/records", this.recordsFrom);
-    for (const r of records.items) this.records.push({ leafIndex: r.leafIndex, kind: r.kind, commitment: BigInt(r.commitment), ciphertext: r.ciphertext.map(BigInt), block: BigInt(r.block) });
-    if (records.items.length > 0) this.recordsFrom = records.items.at(-1)!.leafIndex + 1;
-    const deposits = await pageAll<{ leafIndex: number; asset: Hex; amount: string; inner: Hex; block: string }>("/v1/deposits", this.depositsFrom);
-    for (const d of deposits.items) this.deposits.push({ leafIndex: d.leafIndex, asset: BigInt(d.asset), amount: BigInt(d.amount), inner: BigInt(d.inner), block: BigInt(d.block) });
-    if (deposits.items.length > 0) this.depositsFrom = deposits.items.at(-1)!.leafIndex + 1;
+    await this.loadHistory(s.reorgs, s.processed);
+    await pageEach(readPage<{ leafIndex: number; kind: number; commitment: Hex; ciphertext: Hex[]; block: string }>("/v1/records"), this.recordsFrom, (items) => {
+      for (const r of items) this.records.push({ leafIndex: r.leafIndex, kind: r.kind, commitment: BigInt(r.commitment), ciphertext: r.ciphertext.map(BigInt), block: BigInt(r.block) });
+      this.recordsFrom = items.at(-1)!.leafIndex + 1;
+    });
+    await pageEach(readPage<{ leafIndex: number; asset: Hex; amount: string; inner: Hex; block: string }>("/v1/deposits"), this.depositsFrom, (items) => {
+      for (const d of items) this.deposits.push({ leafIndex: d.leafIndex, asset: BigInt(d.asset), amount: BigInt(d.amount), inner: BigInt(d.inner), block: BigInt(d.block) });
+      this.depositsFrom = items.at(-1)!.leafIndex + 1;
+    });
     await this.syncTree();
     if (`0x${this.tree.root().toString(16).padStart(64, "0")}` !== this.root) {
       this.reset();
@@ -725,6 +908,56 @@ export class ChainState {
       throw new ServiceDown(RPC_SOURCE, error instanceof Error ? error.message : "log read failed");
     }
     await Promise.all([this.loadMarkets(), this.loadRelayerStatus()]);
+    this.persist();
+  }
+
+  /**
+   * Brings every market's funding epochs up to the count the market reports. One request reads new epochs of all markets
+   * at once (the wallet's position is how many it holds); each market is then checked against its own count, and any that
+   * doesn't match, or a read API without the combined route, is read market by market as before.
+   */
+  private async syncFunding(markets: readonly { id: bigint; epochs: number }[]): Promise<void> {
+    const behind = () => markets.filter((m) => (this.funding.get(m.id)?.length ?? 0) < m.epochs);
+    if (behind().length === 0) return;
+    if (this.allFundingRoute) {
+      try {
+        let from = 0;
+        for (const e of this.funding.values()) from += e.length;
+        for (;;) {
+          const page = await readJson<{ items: { market: string; index: string; mark: string; block: string; asOf: string; dt: string }[]; nextFrom: number | null }>(`/v1/funding?from=${from}`, PAGE_TIMEOUT_MS);
+          for (const e of page.items) {
+            const id = BigInt(e.market);
+            const have = this.funding.get(id) ?? [];
+            // A position that ran ahead of a market can repeat an epoch it holds: keep each market strictly in time order.
+            if (have.length > 0 && Number(e.asOf) <= have.at(-1)!.asOf) continue;
+            have.push({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) });
+            this.funding.set(id, have);
+          }
+          from += page.items.length;
+          if (page.nextFrom === null || page.items.length === 0) break;
+        }
+      } catch (error) {
+        if (!(error instanceof ServiceDown)) throw error;
+        if (error.detail.startsWith("404")) this.allFundingRoute = false;
+        else console.warn("rooq: combined funding read failed, reading by market", error);
+      }
+    }
+    for (const m of markets) if ((this.funding.get(m.id)?.length ?? 0) > m.epochs) this.funding.delete(m.id);
+    await inBatches(behind(), FUNDING_PARALLEL, (m) => this.loadFunding(m.id, m.epochs));
+  }
+
+  /**
+   * Appends the funding epochs this wallet doesn't have yet, for one market. Epochs never change once written, so a market
+   * reads only its new ones, and an epoch read before a timeout stays read. Every market is read, never only the ones held.
+   */
+  private async loadFunding(market: bigint, epochs: number): Promise<void> {
+    const have = this.funding.get(market) ?? [];
+    while (have.length < epochs) {
+      const page = await readJson<{ items: { index: string; mark: string; block: string; asOf: string; dt: string }[] }>(`/v1/markets/${market}/funding?from=${have.length}&limit=${FUNDING_PAGE}&fields=compact`, PAGE_TIMEOUT_MS);
+      if (page.items.length === 0) break;
+      for (const e of page.items) have.push({ index: BigInt(e.index), mark: BigInt(e.mark), block: BigInt(e.block), asOf: Number(e.asOf), dt: BigInt(e.dt) });
+      this.funding.set(market, have);
+    }
   }
 
   /** A dead relayer must not stop a wallet reading its own balances: that's when it needs the direct exit most. */
@@ -747,8 +980,9 @@ export class ChainState {
     const client = this.batchClient;
     const reader: FoldedReader = {
       consumed: async (market) => (await client.readContract({ address: pool, abi: POOL_READS, functionName: "funding", args: [market] })).consumed,
-      oiDeltas: (market, indices) => Promise.all(indices.map((i) => client.readContract({ address: pool, abi: FOLDED_ABI, functionName: "oiDelta", args: [market, i] }))),
-      ratiosPlusOne: (deltas) => Promise.all(deltas.map((d) => client.readContract({ address: pool, abi: FOLDED_ABI, functionName: "foldedRatioPlusOne", args: [d] }))),
+      // One Multicall3 request per chunk instead of one eth_call per delta. Every visitor still reads every delta.
+      oiDeltas: (market, indices) => client.multicall({ multicallAddress: MULTICALL3, allowFailure: false, batchSize: MULTICALL_BYTES, contracts: indices.map((i) => ({ address: pool, abi: FOLDED_ABI, functionName: "oiDelta", args: [market, i] }) as const) }),
+      ratiosPlusOne: (deltas) => client.multicall({ multicallAddress: MULTICALL3, allowFailure: false, batchSize: MULTICALL_BYTES, contracts: deltas.map((d) => ({ address: pool, abi: FOLDED_ABI, functionName: "foldedRatioPlusOne", args: [d] }) as const) }),
     };
     try {
       await this.folded.refresh(this.markets.map((m) => ({ id: m.id, stamp: `${m.fundingLastEpoch}:${m.fundingEpochs}` })), reader);

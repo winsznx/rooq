@@ -47,6 +47,8 @@ export interface Matcher<L extends MatchLock> {
   plan(m: MarketInfo, taker: LockRecord, maker: LockRecord, inputs: ReadyInputs): MatchPlan;
   open(m: MarketInfo, taker: L, maker: L): Promise<MatchResult>;
   blocked(taker: L): boolean;
+  /** A pairing whose proofs the chain keeps rejecting, so it doesn't spend this round's proof budget again. */
+  pairBlocked(taker: L, maker: L): boolean;
   onProofRefused(taker: L): void;
 }
 
@@ -105,6 +107,7 @@ export async function matchTakers<L extends MatchLock>(takers: readonly L[], mak
     let result: MatchResult = { matched: false, reason: "NO_MAKER" };
     for (const maker of makers) {
       if (usedMakers.has(maker.leafIndex) || maker.record.market !== taker.record.market || maker.record.asset !== taker.record.asset) continue;
+      if (matcher.pairBlocked(taker, maker)) continue;
       if (plans >= limits.maxPlans || opens >= limits.maxOpens) {
         result = { matched: false, reason: "ROUND_WORK_CAP" };
         break;

@@ -16,6 +16,7 @@ const DEFAULT_MARKET_MAP: Readonly<Record<typeof NETWORK_ID, string>> = {
   robinhood: "TSLA:1,AMZN:2",
   elysium: "BTC:1,ETH:2,PAXG:3,HYPE:4,SOL:5,ZEC:6,BNB:7,AAVE:8,TAO:9,LTC:10,VVV:11",
   bnb: "BNB:1,BTC:2,ETH:3,SOL:4,HYPE:5,PAXG:6,ZEC:7,AAVE:8,TAO:9,LTC:10,VVV:11",
+  base: "BTC:1,ETH:2,SOL:3,COIN:4,TSLA:5,NVDA:6,AAPL:7,HOOD:8,CRCL:9,GOLD:10,CL:11,SP500:12",
 };
 export const PRIVATE_MARKET_BY_KEY = parse(process.env.NEXT_PUBLIC_PRIVATE_MARKET_MAP, DEFAULT_MARKET_MAP[NETWORK_ID]);
 export const PRIVATE_POOL_BY_KEY = parse(process.env.NEXT_PUBLIC_PRIVATE_POOL_MAP, NETWORK_ID === "robinhood" ? "TSLA:1" : "");
@@ -50,6 +51,16 @@ export const STOCK_PERPS: Readonly<Record<string, { readonly name: string; reado
   CRCL: { name: "Circle", logoUrl: "/logos/crcl.png" },
   MU: { name: "Micron", logoUrl: "/logos/mu.png" },
   NFLX: { name: "Netflix", logoUrl: "/logos/nflx.png" },
+  COIN: { name: "Coinbase", logoUrl: "/logos/coin.png" },
+  AAPL: { name: "Apple", logoUrl: "/logos/aapl.png" },
+  HOOD: { name: "Robinhood", logoUrl: "/logos/hood.png" },
+};
+
+/** Gold, oil and the S&P 500, priced by Hyperliquid's xyz dex like the stock perps, under their own class. */
+export const MACRO_PERPS: Readonly<Record<string, { readonly name: string; readonly logoUrl: string; readonly assetClass: "commodity" | "index" }>> = {
+  GOLD: { name: "Gold", logoUrl: "/logos/gold.png", assetClass: "commodity" },
+  CL: { name: "WTI crude oil", logoUrl: "/logos/cl.png", assetClass: "commodity" },
+  SP500: { name: "S&P 500", logoUrl: "/logos/sp500.png", assetClass: "index" },
 };
 
 /**

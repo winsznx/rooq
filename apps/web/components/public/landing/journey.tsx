@@ -8,7 +8,7 @@ import styles from "./landing.module.css";
 
 const STEPS = [
   { title: "Deposit", body: "Move USDG into your private balance. The deposit itself shows on the public chain. On testnet, the faucet gives you some for free.", rows: [["Deposited", "+500.00 USDG"]] },
-  { title: "Pick a market", body: "Choose a stock token. Buy it, or trade its price. Private either way.", rows: [["Market", "TSLA, 2x long"]] },
+  { title: "Pick a market", body: "Choose a stock, a crypto or another market. Buy it, or trade its price. Private either way.", rows: [["Market", "TSLA, 2x long"]] },
   { title: "See your price", body: "You get one exact price and what it costs, good for a few seconds. Nothing is hidden.", rows: [["Your price", "374.57"], ["Fee", "0.11 USDG"]] },
   { title: "Trade", body: "Confirm in your wallet. Your trade settles without being published. You can leave the page while it finishes.", rows: [["Position", "0.50 TSLA"], ["Money put up", "90.00 USDG"]] },
   { title: "Get a receipt", body: "Close when you want. The receipt shows what changed, what it cost and what settled, and it is yours to keep or share.", rows: [["Closed at", "382.81"], ["Profit", "+4.12 USDG"]] },

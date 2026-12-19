@@ -121,6 +121,17 @@ export interface Decoded {
  * Finds this wallet's records in public chain data (REC-02). Results are cached by commitment and address, so a rescan
  * only costs work for new records or newly used one-time addresses. A ciphertext counts only if it rebuilds its commitment.
  */
+export const SCAN_CACHE_VERSION = 1;
+
+export interface ScanCache {
+  readonly v: number;
+  readonly notes: readonly [string, OwnedNote | null][];
+  readonly locks: readonly [string, LockRecord | null][];
+  readonly pairs: readonly [string, PairRecord | null][];
+  readonly claims: readonly [string, ClaimRecord | null][];
+  readonly lps: readonly [string, LpRecord | null][];
+}
+
 export class Scanner {
   readonly main: WalletKeys;
   private readonly addresses = new Map<number, WalletKeys>();
@@ -131,6 +142,41 @@ export class Scanner {
   private readonly lpCache = new Map<string, LpRecord | null>();
 
   private readonly reader: RecordReader;
+
+  /**
+   * What this device has already decrypted, for storing between visits. A commitment fixes its record's contents, so a
+   * result read for a commitment never changes; most entries are "not this wallet's".
+   */
+  exportCache(): ScanCache {
+    const plain = <K, V>(m: Map<K, V | null>) => [...m].map(([k, v]) => [String(k), v] as [string, V | null]);
+    return { v: SCAN_CACHE_VERSION, notes: plain(this.noteCache), locks: plain(this.lockCache), pairs: plain(this.pairCache), claims: plain(this.claimCache), lps: plain(this.lpCache) };
+  }
+
+  /** Restores exportCache() output. Anything of the wrong shape is skipped and simply decrypted again. */
+  importCache(c: unknown): void {
+    if (typeof c !== "object" || c === null || (c as ScanCache).v !== SCAN_CACHE_VERSION) return;
+    const s = c as ScanCache;
+    const fill = <K, V>(target: Map<K, V | null>, rows: unknown, key: (k: string) => K) => {
+      if (!Array.isArray(rows)) return;
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== "string" || (row[1] !== null && typeof row[1] !== "object")) continue;
+        target.set(key(row[0]), row[1] as V | null);
+      }
+    };
+    fill(this.noteCache, s.notes, (k) => k);
+    fill(this.lockCache, s.locks, (k) => BigInt(k));
+    fill(this.pairCache, s.pairs, (k) => k);
+    fill(this.claimCache, s.claims, (k) => k);
+    fill(this.lpCache, s.lps, (k) => k);
+  }
+
+  /** Changes whenever something new was decrypted, so an unchanged sync doesn't rewrite storage. */
+  cacheSize(): number {
+    return this.noteCache.size + this.lockCache.size + this.pairCache.size + this.claimCache.size + this.lpCache.size;
+  }
+
+  /** Off only for the on-device check that it finds exactly what a scan of every record finds. */
+  scanFromFirstUse = false;
 
   constructor(readonly seed: bigint, private readonly recordVersion: RecordVersion = 2) {
     this.main = deriveKeys(seed);
@@ -180,6 +226,18 @@ export class Scanner {
       }
     }
     const byOwner = new Map(usedAddresses.map((a) => [a.keys.pk.x, a]));
+    // A one-time address is first written into one of this wallet's own locks. Nothing can be sent to it before that lock
+    // is on chain, so its records start after it. Scanning only from there keeps each address's cost to the records since
+    // it was used, instead of every record ever, which grew with every trade a wallet made.
+    const firstUse = new Map<bigint, number>();
+    for (const { row, record } of ownLocks) {
+      const at = firstUse.get(record.ownerX);
+      if (at === undefined || row.leafIndex < at) firstUse.set(record.ownerX, row.leafIndex);
+    }
+    const since = (keys: WalletKeys, rows: readonly RecordRow[]): readonly RecordRow[] => {
+      const from = this.scanFromFirstUse ? firstUse.get(keys.pk.x) : undefined;
+      return from === undefined ? rows : rows.filter((r) => r.leafIndex > from);
+    };
 
     const locks: HeldLock[] = ownLocks.flatMap(({ row, record }) => {
       const a = byOwner.get(record.ownerX);
@@ -207,7 +265,7 @@ export class Scanner {
     const free = chain.records.filter((r) => r.kind === RECORD_FREE);
     const keysList = [{ index: -1, keys: this.main }, ...usedAddresses];
     for (const { index, keys } of keysList) {
-      for (const r of free) {
+      for (const r of index === -1 ? free : since(keys, free)) {
         const key = `${keys.pk.x}:${r.commitment}`;
         let n = this.noteCache.get(key);
         if (n === undefined) {
@@ -233,7 +291,7 @@ export class Scanner {
       if (payoutLock.role === ROLE_TAKER || payoutLock.role === ROLE_MAKER) {
         const slot = side === "taker" ? PAIR_CT_TAKER : PAIR_CT_MAKER;
         const versions: PairVersion[] = [];
-        for (const r of pairRows) {
+        for (const r of since(a.keys, pairRows)) {
           const key = `${a.keys.pk.x}:${r.commitment}`;
           let p = this.pairCache.get(key);
           if (p === undefined) {
@@ -243,7 +301,7 @@ export class Scanner {
           if (p) versions.push({ pair: p, leafIndex: r.leafIndex, commitment: r.commitment, nullifier: recNullifier(r.commitment, p.recNonce), block: r.block });
         }
         if (versions.length > 0) positions.push({ id: `p:${a.index}`, keyIndex: a.index, keys: a.keys, side, versions });
-        for (const r of claimRows) {
+        for (const r of since(a.keys, claimRows)) {
           const key = `${a.keys.pk.x}:${r.commitment}`;
           let c = this.claimCache.get(key);
           if (c === undefined) {
@@ -254,7 +312,7 @@ export class Scanner {
         }
       }
       if (payoutLock.role === ROLE_LP) {
-        for (const r of lpRows) {
+        for (const r of since(a.keys, lpRows)) {
           const key = `${a.keys.pk.x}:${r.commitment}`;
           let l = this.lpCache.get(key);
           if (l === undefined) {
@@ -326,7 +384,7 @@ export function buildView(chain: ChainState, d: Decoded, address: string, sync: 
     const inTree = held.filter((n) => n.leafIndex < chain.processed);
     return {
       asset: hex20(asset), free: inTree.reduce((s, n) => s + n.value, 0n), arriving: held.filter((n) => n.leafIndex >= chain.processed).reduce((s, n) => s + n.value, 0n),
-      largestSpendable: largestPair(inTree).reduce((s, n) => s + n.value, 0n), noteCount: inTree.length,
+      largestSpendable: largestPair(inTree).reduce((s, n) => s + n.value, 0n), largestNote: inTree.reduce((m, n) => (n.value > m ? n.value : m), 0n), noteCount: inTree.length,
     };
   });
 
@@ -353,7 +411,7 @@ export function buildView(chain: ChainState, d: Decoded, address: string, sync: 
     const liveAfter = !isSpent(last.nullifier);
     const status = liveAfter ? "open" : end?.kind === "liquidated" ? "liquidated" : end?.mode === CLOSE_MATURED ? "forced" : "closed";
     const payoutNote = !liveAfter && end ? d.allNotesByRho.get(outputRho(last.nullifier, 0n, h.side === "taker" ? 0 : 1)) : undefined;
-    const outcome = status === "open" ? null : { payout: payoutNote?.value ?? 0n, mark: end?.mark ?? null, mode: end?.mode ?? null, block: end?.block ?? null };
+    const outcome = status === "open" ? null : { payout: payoutNote?.value ?? 0n, mark: end?.mark ?? null, mode: end?.mode ?? null, block: end?.block ?? null, tx: end?.tx ?? null };
     const exitMatureAt = chain.exits.get(nf) ?? null;
     const market = chain.markets.find((m) => m.id === p.market);
     const gate = market ? changeGate({ pair: p, side: h.side, market, now, exitMatureAt, legacy: d.legacy }) : null;
@@ -468,7 +526,7 @@ function buildActivity(chain: ChainState, d: Decoded, positions: ReadonlyMap<num
     const size = formatFixed(first.pair.size, 18, 4);
     const role = h.side === "maker" ? "Backed" : "Opened";
     out.push({
-      icons: [{ market: first.pair.market }], id: `open:${h.id}`, kind: "open", title: `${role} ${sideWord} ${size} ${label}`, detail: `Filled at ${px(first.pair.entry)}.`, block: first.block, tx: null,
+      icons: [{ market: first.pair.market }], id: `open:${h.id}`, kind: "open", role: h.side === "maker" ? "maker" : "taker", title: `${role} ${sideWord} ${size} ${label}`, detail: `Filled at ${px(first.pair.entry)}.`, block: first.block, tx: null,
       fields: [{ label: "Size", value: `${size} ${label}` }, { label: "Entry", value: px(first.pair.entry) }, { label: "Your margin", value: amt(first.pair.asset, h.side === "taker" ? first.pair.takerMargin : first.pair.makerMargin) }], receipts: [],
     });
     for (let i = 1; i < h.versions.length; i++) {

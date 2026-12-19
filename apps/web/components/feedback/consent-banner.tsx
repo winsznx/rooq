@@ -14,9 +14,8 @@ export function ConsentBanner() {
   if (!pending) return null;
   return (
     <aside aria-label="Cookies and storage" className={styles.banner}>
-      <p className={styles.title}>Cookies and storage</p>
       <p className={styles.body}>
-        Rooq keeps your encrypted account, settings and wallet connection in this browser so the app works. With your OK, we also count visits as anonymous hourly totals. We set no ad or tracking cookies. <a href={docsUrl("/privacy-policy#cookies-and-storage")}>Privacy policy</a>
+        Rooq keeps your encrypted account and settings in this browser. With your OK, we also count anonymous visits. No ad or tracking cookies. <a href={docsUrl("/privacy-policy#cookies-and-storage")}>Privacy policy</a>
       </p>
       <div className={styles.actions}>
         <button className="btn btn-sm" onClick={() => saveConsent(false)} type="button">

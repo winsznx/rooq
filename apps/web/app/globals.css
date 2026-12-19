@@ -1535,3 +1535,28 @@ html[data-keyboard="open"] .dialog-foot {
   font-weight: 400;
   letter-spacing: -0.02em;
 }
+
+/* A newer deployment is live: a quiet bar above the bottom navigation, never a modal. */
+.update-notice {
+  position: fixed;
+  z-index: var(--rq-z-toast);
+  left: var(--rq-gutter);
+  right: var(--rq-gutter);
+  bottom: calc(var(--rq-tabbar-h) + var(--rq-dock-h) + env(safe-area-inset-bottom) + 12px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--rq-line);
+  border-radius: var(--rq-radius-panel);
+  background: var(--rq-surface-raised);
+  color: var(--rq-ink);
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+@media (min-width: 1024px) {
+  .update-notice { bottom: calc(var(--rq-statusbar-h) + 16px); }
+}

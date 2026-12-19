@@ -90,6 +90,8 @@ export interface BalanceView {
   readonly arriving: bigint;
   /** Largest amount one proof can move (two notes of one address). */
   readonly largestSpendable: bigint;
+  /** Largest single note in the tree: what a margin top-up, which spends one note, can add. */
+  readonly largestNote: bigint;
   readonly noteCount: number;
 }
 
@@ -146,7 +148,7 @@ export interface PositionView {
   readonly exitMatureAt: bigint | null;
   /** What the owner may change now. Null when the market isn't listed. */
   readonly gate: ChangeGate | null;
-  readonly outcome: { readonly payout: bigint | null; readonly mark: bigint | null; readonly mode: bigint | null; readonly block: bigint | null } | null;
+  readonly outcome: { readonly payout: bigint | null; readonly mark: bigint | null; readonly mode: bigint | null; readonly block: bigint | null; readonly tx: Hex | null } | null;
 }
 
 export type ClaimStatus = "waiting" | "redeemable" | "redeemed" | "none";
@@ -179,6 +181,8 @@ export interface ActivityEntry {
   readonly id: string;
   readonly icons: readonly OpIcon[];
   readonly kind: ActivityKind;
+  /** On an opened position: whether this account took the trade or backed it as the maker. */
+  readonly role?: "taker" | "maker";
   readonly title: string;
   readonly detail: string;
   readonly block: bigint | null;
@@ -310,6 +314,8 @@ export type WorkerRequest =
   | { m: "walletTxFailed"; id: string; reason: string; message: string }
   | { m: "dismissOp"; id: string }
   | { m: "syncNow" }
+  | { m: "pageShown" }
+  | { m: "scanCheck" }
   | { m: "tradeReceipt"; positionId: string; disclosure: Disclosure; competition: ReceiptCompetition | null };
 
 /** A competition a trade receipt is made for: the proof is bound to its id and the entrant's handle, and to its window. */
@@ -324,4 +330,6 @@ export type WorkerEvent =
   | { e: "status"; status: VaultStatus; remembered: RememberedInfo | null; source: AccountSource | null; verified: boolean }
   | { e: "view"; view: PrivateView }
   | { e: "ops"; ops: readonly PrivateOp[] }
-  | { e: "offline"; code: string };
+  | { e: "offline"; code: string }
+  /** While an open account reads the chain for the first time: entries read so far, of the total. */
+  | { e: "progress"; loaded: number; total: number };

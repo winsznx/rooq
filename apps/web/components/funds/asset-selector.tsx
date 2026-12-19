@@ -30,7 +30,7 @@ export function AssetSelector({ markets, value, onChange, label = "Token" }: { m
       <Dialog open={open} onOpenChange={setOpen} title="Choose a token" width={520}>
         <label className="input-wrap" style={{ marginBottom: 8 }}>
           <Search size={18} />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Symbol, name or contract address" aria-label="Search tokens" style={{ fontFamily: "var(--rq-font-ui-stack)", fontSize: 15 }} />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Symbol, name or contract address" aria-label="Search tokens" style={{ fontFamily: "var(--rq-font-ui-stack)", fontSize: 16 }} />
         </label>
         <ul className={styles.list} role="list">
           {rows.map((m) => (

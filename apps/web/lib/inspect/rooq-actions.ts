@@ -1,6 +1,6 @@
 import type { Address } from "viem";
 import { NETWORK_ID } from "@/lib/network";
-import { BNB_MODULES, BNB_PRIVATE_DEPLOYMENT, ELYSIUM_MODULES, ELYSIUM_PRIVATE_DEPLOYMENT, type DeploymentPin } from "@/lib/private/deployment-pin";
+import { BASE_MODULES, BASE_PRIVATE_DEPLOYMENT, BNB_MODULES, BNB_PRIVATE_DEPLOYMENT, ELYSIUM_MODULES, ELYSIUM_PRIVATE_DEPLOYMENT, type DeploymentPin } from "@/lib/private/deployment-pin";
 
 type ContractList = Readonly<Record<string, { readonly name: string; readonly address: Address }>>;
 
@@ -36,6 +36,7 @@ const CONTRACTS_BY_NETWORK: Readonly<Record<typeof NETWORK_ID, () => ContractLis
   robinhood: () => ROBINHOOD_CONTRACTS,
   elysium: () => pinnedContracts(ELYSIUM_PRIVATE_DEPLOYMENT, ELYSIUM_MODULES),
   bnb: () => pinnedContracts(BNB_PRIVATE_DEPLOYMENT, BNB_MODULES),
+  base: () => pinnedContracts(BASE_PRIVATE_DEPLOYMENT, BASE_MODULES),
 };
 
 export const ROOQ_CONTRACTS: ContractList = CONTRACTS_BY_NETWORK[NETWORK_ID]();

@@ -194,6 +194,7 @@ export const PV_ROUTES: Record<PvSite, readonly string[]> = {
     "/tokenomics",
     "/docs",
     "/status",
+    "/stats",
     "/inspect",
     "/app",
     "/app/spot",

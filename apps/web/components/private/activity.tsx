@@ -1,12 +1,13 @@
 "use client";
 
-
+import { useState } from "react";
 import { APP_URL } from "@rooq/config";
-import { StateBlock } from "@/components/primitives";
+import { StateBlock, Tabs, tabId, tabPanelId } from "@/components/primitives";
 import { txUrl } from "@/lib/env";
 import type { ActivityEntry } from "@/lib/private/types";
 import { ensureAccount } from "@/lib/private/client";
-import { IconRow, Line, Offline, PageHead, PV, ServiceNotice, styles, SyncBadge, useView } from "./kit";
+import { ACTIVITY_FILTER_LABELS, ACTIVITY_FILTERS, matchesFilter, type ActivityFilter } from "@/lib/private/activity-filter";
+import { useAccountLoadingText, IconRow, Line, Offline, PageHead, PV, ServiceNotice, styles, SyncBadge, useAccountLoading, useView } from "./kit";
 import { ShareTradeResult } from "./trade-receipt";
 
 const INSPECT_LABEL = `${new URL(APP_URL).host}/inspect`;
@@ -29,19 +30,28 @@ function saveReceipt(entry: ActivityEntry) {
 
 function Body() {
   const view = useView();
+  const loading = useAccountLoading();
+  const loadingText = useAccountLoadingText();
+  const [filter, setFilter] = useState<ActivityFilter>("all");
   const head = { title: "Private activity", sub: "Rebuilt on this device from chain data with your keys. Nobody else can read these details." };
   if (!view) return <Offline {...head} shape="list" />;
   return (
     <div className={styles.page}>
       <PageHead {...head} actions={<SyncBadge />} />
       <ServiceNotice />
-      {!view.unlocked ? (
+      {loading ? (
+        <StateBlock kind="loading" title="Loading your activity" body={loadingText} />
+      ) : !view.unlocked ? (
         <StateBlock kind="locked" title="Your activity is private" body="Open your account to rebuild it on this device." actions={<button type="button" className="btn btn-sm" onClick={() => void ensureAccount()}>Open account</button>} />
       ) : view.activity.length === 0 ? (
         <StateBlock kind="empty" title="No activity yet" body="Shield funds to start." />
       ) : (
+        <>
+        <Tabs group="act" label="Filter activity" className="seg-wrap" value={filter} onChange={setFilter} tabs={ACTIVITY_FILTERS.map((f) => ({ value: f, label: `${ACTIVITY_FILTER_LABELS[f]} (${view.activity.filter((e) => matchesFilter(e, f)).length})` }))} />
+        <div role="tabpanel" id={tabPanelId("act", filter)} aria-labelledby={tabId("act", filter)}>
+        {!view.activity.some((e) => matchesFilter(e, filter)) ? <StateBlock kind="empty" title={`Nothing under ${ACTIVITY_FILTER_LABELS[filter]} yet`} /> : null}
         <ol className={styles.ledger} data-testid="activity-list">
-          {view.activity.map((e) => (
+          {view.activity.filter((e) => matchesFilter(e, filter)).map((e) => (
             <li key={e.id}>
               <details>
                 <summary>
@@ -60,6 +70,8 @@ function Body() {
             </li>
           ))}
         </ol>
+        </div>
+        </>
       )}
       <p className={styles.note}>Private receipts are decrypted locally. Saving one writes a single file, for you to share by hand. Whoever you send it to can check the amounts at {INSPECT_LABEL}.</p>
     </div>

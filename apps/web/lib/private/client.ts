@@ -23,9 +23,11 @@ interface Snapshot {
   /** Set when the private services can't be reached and there's no market data yet. */
   readonly offline: string | null;
   readonly sheetOpen: boolean;
+  /** First-read progress of an open account, null once it has loaded. */
+  readonly progress: { readonly loaded: number; readonly total: number } | null;
 }
 
-const INITIAL: Snapshot = { status: "checking", view: null, ops: [], remembered: null, source: null, verified: false, offline: null, sheetOpen: false };
+const INITIAL: Snapshot = { status: "checking", view: null, ops: [], remembered: null, source: null, verified: false, offline: null, sheetOpen: false, progress: null };
 let snapshot: Snapshot = INITIAL;
 const listeners = new Set<() => void>();
 let worker: Worker | null = null;
@@ -47,7 +49,8 @@ function getWorker(): Worker {
         publish({ status: data.status, remembered: data.remembered, source: data.source, verified: data.verified, ...(data.status === "unlocked" ? {} : { ops: [] }) });
         if (data.status === "unlocked") resolveEnsure(true);
       } else if (data.e === "offline") publish({ offline: data.code });
-      else if (data.e === "view") publish({ view: data.view, offline: null });
+      else if (data.e === "view") publish({ view: data.view, offline: null, ...(data.view.unlocked ? { progress: null } : {}) });
+      else if (data.e === "progress") publish({ progress: { loaded: data.loaded, total: data.total } });
       else if (data.e === "ops") {
         publish({ ops: data.ops });
         setPrivateOperations(data.ops);
@@ -61,6 +64,11 @@ function getWorker(): Worker {
     else p.reject(new WalletError(data.reason ?? "ERROR", data.message ?? "Something went wrong."));
   };
   worker = w;
+  // The worker can't see the page's visibility, and a phone may hold its timers while the page is hidden.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    call<boolean>({ m: "pageShown" }).catch((error: unknown) => console.warn("rooq: proofs not checked after the page came back", error));
+  });
   return w;
 }
 
@@ -100,6 +108,27 @@ export function usePrivate(): Snapshot {
   return useSyncExternalStore(subscribe, () => snapshot, () => INITIAL);
 }
 
+const TAB_UNLOCKED = "rooq:tab-unlocked";
+
+function tabStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch (error) {
+    console.warn("rooq: this tab can't keep its session across a reload", error);
+    return null;
+  }
+}
+
+/**
+ * Which wallet's account this tab opened and hasn't locked since. Holds an address, never a key. Session storage is
+ * per tab and gone when the tab closes, so a reload reopens the account and a new tab still asks.
+ */
+export const tabSession = {
+  has: (address: string): boolean => tabStorage()?.getItem(TAB_UNLOCKED) === address.toLowerCase(),
+  mark: (address: string): void => tabStorage()?.setItem(TAB_UNLOCKED, address.toLowerCase()),
+  clear: (): void => tabStorage()?.removeItem(TAB_UNLOCKED),
+};
+
 /** Worker commands. Nothing here returns a key or seed to the page. */
 export const wallet = {
   setWallet: (address: string | null) => call<boolean>({ m: "wallet", address }),
@@ -111,6 +140,7 @@ export const wallet = {
   rememberDevice: () => call<boolean>({ m: "rememberDevice" }),
   forgetRemembered: () => call<boolean>({ m: "forgetRemembered" }),
   lock: () => {
+    tabSession.clear();
     setPrivateOperations([]);
     return call<boolean>({ m: "lock" });
   },
@@ -130,4 +160,5 @@ export const wallet = {
   walletTxSent: (id: string, hash: Hex) => call<boolean>({ m: "walletTxSent", id, hash }),
   walletTxFailed: (id: string, reason: string, message: string) => call<boolean>({ m: "walletTxFailed", id, reason, message }),
   syncNow: () => call<boolean>({ m: "syncNow" }),
+  scanCheck: () => call<{ match: boolean; fullMs: number; fastMs: number; addresses: number; notes: number; positions: number; claims: number; locks: number }>({ m: "scanCheck" }),
 };

@@ -10,7 +10,9 @@ import { DepositReservations, reserveUnused, type DepositReservation, type Recei
 import { PRIVATE_CHAIN_ID } from "./config";
 import { Named } from "./named";
 import { decodeAddress } from "./address";
-import { prove, ProofFailed, type WalletCircuit } from "./prover";
+import { ProofStalled, ProofWatchdog } from "./proof-watchdog";
+import { abandonProofs, prove, ProofFailed, type WalletCircuit } from "./prover";
+import { buildPublicView } from "./public-view";
 import { buildView, DEPOSIT_GAP, largestPair, Scanner, selectNotes, type Decoded, type HeldNote, type HeldPosition } from "./scanner";
 import type { Intent, OpIcon, PrivateOp, PrivateView, ReceiptCompetition, StartOp } from "./types";
 import type { OperationKind, OperationStage, OperationStep } from "@/lib/operations";
@@ -35,6 +37,8 @@ interface OpRecord extends PrivateOp {
 
 const RETRY_REASONS = new Set(["INVALID_PROOF", "UNKNOWN_ROOT", "STALE_AS_OF", "NULLIFIER_SPENT", "NULLIFIER_IN_FLIGHT"]);
 const MAX_ATTEMPTS = 3;
+/** Combines started one after another for one balance before stopping; each merges two notes into one. */
+const MAX_COMBINE_STEPS = 12;
 const RELAYER_DOWN: ReadonlySet<string> = new Set(["RELAYER_UNAVAILABLE", "QUEUE_FULL", "INSUFFICIENT_GAS", "RPC_UNAVAILABLE", "NOT_READY", "TX_TIMEOUT"]);
 const NOT_IN_TREE_WAIT_MS = 180_000;
 /**
@@ -43,6 +47,14 @@ const NOT_IN_TREE_WAIT_MS = 180_000;
  */
 const FOLDED_RATIOS_EVERY_MS = 15_000;
 const ACTIVE: ReadonlySet<OperationStage> = new Set(["checking", "awaiting_signature", "preparing_proof", "queued", "submitted", "included", "waiting", "rechecking"]);
+/** Stages an operation reaches only once its proof was built. */
+const PROVED: ReadonlySet<OperationStage> = new Set(["queued", "submitted", "included", "waiting", "rechecking"]);
+/**
+ * How long one proof may run before Rooq stops waiting for it. Above the prover's own five minute limit, so a slow
+ * phone that is still working reports that instead; this catches the proof a suspended or killed worker never settles.
+ */
+export const PROOF_STALL_MS = 7 * 60_000;
+const STALLED_COPY = "This proof didn't finish on this device, so Rooq stopped waiting for it. Nothing was sent. Resume to prove it again at current prices.";
 
 const REASON_COPY: Record<string, string> = {
   NULLIFIER_SPENT: "Those funds were already used by another operation.",
@@ -108,9 +120,12 @@ export class Engine {
   decoded: Decoded | null = null;
   ops: OpRecord[] = [];
   private readonly running = new Set<string>();
+  private readonly watchdog = new ProofWatchdog(PROOF_STALL_MS, abandonProofs);
   private deposits = new DepositReservations(DEPOSIT_GAP);
   private lastSyncError: string | null = null;
   private foldedRatiosDue = 0;
+  /** An asset whose balance is being merged into one note, one combine at a time, and how many combines that has taken. */
+  private combining: { asset: Hex; steps: number } | null = null;
   view: PrivateView | null = null;
   private stopped = false;
 
@@ -172,12 +187,18 @@ export class Engine {
       if (await this.deposits.settle(this.decoded.nextDeposit, (hash) => this.shieldReceipt(hash))) await this.persistDeposits(this.deposits.list());
       this.lastSyncError = null;
       this.view = buildView(this.chain, this.decoded, this.address, { error: null });
+      this.settleWaiting();
+      this.continueCombine();
+      // Balances and positions show now. Claim ratios come from extra chain reads and only decide when a claim turns
+      // redeemable, so they land with the next publish instead of holding the whole account back.
+      this.publish();
       await this.syncFoldedRatios();
       this.refreshClaims();
-      this.settleWaiting();
     } catch (error) {
       this.lastSyncError = error instanceof ServiceDown ? error.service === "rpc" ? "NETWORK_UNREACHABLE" : error.detail === "ROOT_MISMATCH" || error.detail === DEPLOYMENT_MISMATCH || error.detail === CHAIN_MISMATCH || error.detail === NOT_DEPLOYED ? error.detail : `${error.service.toUpperCase()}_UNAVAILABLE` : "SYNC_FAILED";
       console.warn("rooq: sync failed", error);
+      // A first read that fails would otherwise leave the page saying "Loading" forever: show the public view with the reason.
+      if (!this.view && this.chain.deployment) this.view = buildPublicView(this.chain, this.lastSyncError);
       if (this.view) {
         this.view = { ...this.view, sync: { ...this.view.sync, error: this.lastSyncError }, health: { readApi: this.lastSyncError !== "READ_UNAVAILABLE", relayer: this.lastSyncError !== "RELAYER_UNAVAILABLE", rpc: this.lastSyncError !== "NETWORK_UNREACHABLE" } };
       }
@@ -287,7 +308,10 @@ export class Engine {
   retry(id: string): void {
     const op = this.ops.find((o) => o.id === id);
     if (!op || this.running.has(id)) return;
-    this.update(id, { stage: "preparing_proof", message: null, reason: null, canRetry: false, canCancel: true, steps: stepsFor(op.intent), walletCall: null, offerDirect: false });
+    // An interrupted proof sent nothing, so no lock holds its old expiry. A Resume hours later gets a full lifetime from now.
+    const { expiryAt: _stale, ...kept } = op.data;
+    const data = op.reason === "INTERRUPTED" ? kept : op.data;
+    this.update(id, { stage: "preparing_proof", message: null, reason: null, canRetry: false, canCancel: true, steps: stepsFor(op.intent), walletCall: null, offerDirect: false, data });
     void this.drive(id);
   }
 
@@ -302,13 +326,13 @@ export class Engine {
     if (op) this.update(id, { dismissed: true });
   }
 
-  /** On unlock: anything with a submitted proof continues; a proof that died with the page needs a click, since time has passed. */
-  resume(): void {
+  /**
+   * On unlock, before the stored records show: a proof or wallet prompt doesn't outlive the page that ran it, so nothing
+   * shows as running when it isn't. A proof that died with the page needs a click, since time has passed.
+   */
+  restore(): void {
     for (const op of this.ops) {
-      if (op.stage === "waiting" || op.stage === "included" || op.stage === "submitted" || op.stage === "queued" || op.stage === "rechecking") {
-        if (op.parts.length > 0) void this.drive(op.id);
-        else this.interrupted(op.id);
-      } else if (op.stage === "preparing_proof" || op.stage === "checking") {
+      if (op.stage === "preparing_proof" || op.stage === "checking" || (PROVED.has(op.stage) && op.parts.length === 0)) {
         this.interrupted(op.id);
       } else if (op.stage === "awaiting_signature") {
         this.update(op.id, { stage: "failed", canRetry: true, canCancel: false, reason: "WALLET_INTERRUPTED", walletCall: null, message: "The page closed before your wallet answered. Check your wallet's history, then try again." });
@@ -316,13 +340,23 @@ export class Engine {
     }
   }
 
+  /** After the first read of the chain: anything with a submitted proof continues. */
+  resume(): void {
+    for (const op of this.ops) if (PROVED.has(op.stage) && op.parts.length > 0) void this.drive(op.id);
+  }
+
+  /** The page is visible again, after a phone may have held this worker's timers while it was hidden. */
+  pageShown(): void {
+    this.watchdog.check();
+  }
+
   /** The emergency exit is offered only for a plain withdrawal the relayer couldn't take. */
   private mayGoDirect(op: OpRecord, reason: string): boolean {
     return op.intent.t === "unshield" && !op.intent.direct && RELAYER_DOWN.has(reason);
   }
 
-  private interrupted(id: string): void {
-    this.update(id, { stage: "recovery_required", reason: "INTERRUPTED", canRetry: true, canCancel: true, message: "The page closed while this proof was being built. Nothing was sent. Resume to prove it again at current prices." });
+  private interrupted(id: string, message = "The page closed while this proof was being built. Nothing was sent. Resume to prove it again at current prices."): void {
+    this.update(id, { stage: "recovery_required", reason: "INTERRUPTED", canRetry: true, canCancel: true, message });
   }
 
   private async drive(id: string): Promise<void> {
@@ -349,11 +383,13 @@ export class Engine {
       this.update(id, sent
         ? { stage: "rechecking", reason, message: "The service can't be reached. Rooq will keep checking this submitted proof." }
         : { stage: "failed", reason, canRetry: true, canCancel: false, message: `${error.service === "relayer" ? "The relayer" : error.service === "read" ? "The private read service" : "The network"} can't be reached, so this was not sent. Nothing fell back to a public path.`, offerDirect: this.mayGoDirect(op, reason) });
+    } else if (error instanceof ProofStalled) {
+      if (!sent && op.stage !== "cancelled") this.interrupted(id, STALLED_COPY);
     } else if (error instanceof ProofFailed) {
       this.update(id, { stage: "failed", reason: error.reason, canRetry: true, canCancel: false, message: error.reason === "PROOF_TIMEOUT" ? error.message : `The proof refused these inputs: ${error.message.replace(/^.*?:/, "").trim().slice(0, 160)}` });
     } else {
       console.error("rooq: operation failed", error);
-      this.update(id, { stage: "failed", reason: "INTERNAL", canRetry: true, canCancel: false, message: "Rooq hit an unexpected error preparing this. Nothing was sent." });
+      this.update(id, { stage: "failed", reason: "INTERNAL", canRetry: true, canCancel: false, message: `Rooq hit an unexpected error preparing this. Nothing was sent. (${errorDetail(error)})` });
     }
   }
 
@@ -529,8 +565,29 @@ export class Engine {
     this.update(id, { stage: "recovery_required", reason: "NO_RECEIPT", canRetry: false, message: "No receipt after ten minutes. Check your wallet's history before retrying." });
   }
 
+  /**
+   * One proof spends at most two notes from one address, and every payout lands at its own address, so a balance that has
+   * seen a few trades needs several combines before it is one note. After each one lands, start the next, until the
+   * balance is a single note in the tree. Never more than MAX_COMBINE_STEPS in a row, and never two at once.
+   */
+  private continueCombine(): void {
+    const c = this.combining;
+    if (!c || !this.decoded || this.stopped) return;
+    if (this.ops.some((o) => o.intent.t === "combine" && ACTIVE.has(o.stage))) return;
+    const mine = this.decoded.notes.filter((n) => n.asset === BigInt(c.asset));
+    // Wait for the last combine's note to enter the tree, or the next one would work from an incomplete picture.
+    if (mine.some((n) => n.leafIndex >= this.chain.processed)) return;
+    if (mine.length <= 1 || c.steps >= MAX_COMBINE_STEPS) {
+      this.combining = null;
+      return;
+    }
+    this.combining = { asset: c.asset, steps: c.steps + 1 };
+    void this.start({ intent: { t: "combine", asset: c.asset }, title: `Combine notes, step ${c.steps + 1}`, href: "/app/portfolio" });
+  }
+
   private async settle(id: string): Promise<void> {
     const op = this.ops.find((o) => o.id === id)!;
+    if (op.intent.t === "combine" && (!this.combining || this.combining.asset !== op.intent.asset)) this.combining = { asset: op.intent.asset, steps: 1 };
     if (!this.needsWait(op)) {
       this.update(id, { stage: "confirmed", message: null, reason: null });
       await this.syncOnce();
@@ -612,7 +669,7 @@ export class Engine {
     const free = this.decoded!.notes.filter((n) => n.asset === BigInt(asset) && n.leafIndex < this.chain.processed).reduce((s, n) => s + n.value, 0n);
     const arriving = this.decoded!.notes.filter((n) => n.asset === BigInt(asset) && n.leafIndex >= this.chain.processed).reduce((s, n) => s + n.value, 0n);
     if (free < amount && free + arriving >= amount) throw new Named("NOT_IN_TREE", "Waiting for your funds to enter the private tree.");
-    if (free >= amount) throw new Named("FRAGMENTED", "Your balance is split across too many notes for one proof. Combine them in Funds, then try again.", false);
+    if (free >= amount) throw new Named("FRAGMENTED", "Your balance is in separate pieces from earlier trades, and one order can use only part of it. Press Combine in Portfolio once: it merges them step by step. Then try again.", false);
     throw new Named("INSUFFICIENT_PRIVATE_BALANCE", "Your private balance doesn't cover this.", false);
   }
 
@@ -670,7 +727,7 @@ export class Engine {
     const op = this.ops.find((o) => o.id === id)!;
     const t0 = performance.now();
     this.update(id, { message: op.intent.t === "lpAdd" ? `Proving lock ${index + 1} of 2 on this device. Your keys stay here.` : "Proving on this device. Your keys stay here." });
-    const p: Proof = await prove(circuit, inputs);
+    const p: Proof = await this.watchdog.watch(prove(circuit, inputs));
     console.info(`rooq: ${circuit} proved in ${Math.round(performance.now() - t0)} ms`);
     return { action, jobId: null, done: false, tx: null, body: JSON.stringify({ proof: bytesToHex(p.proof), publicInputs }, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v)) };
   }
@@ -895,3 +952,8 @@ function bytesToHex(b: Uint8Array): Hex {
   return s as Hex;
 }
 
+/** A short, non-secret description of an unexpected error, so a tester's screenshot names what actually broke. */
+function errorDetail(error: unknown): string {
+  if (error instanceof Error) return `${error.name}: ${error.message}`.split("\n")[0]!.slice(0, 160);
+  return typeof error === "string" ? error.slice(0, 160) : "unknown error";
+}

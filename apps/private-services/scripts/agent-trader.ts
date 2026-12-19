@@ -28,6 +28,7 @@ import { runAgent, fixedDecision, type Decide } from "../src/lib/agent-run";
 import { hybridDecision, HYBRID_DECIDE_MODEL, HYBRID_READ_MODEL, offrouterDecision, readModelDecision, toTradeDecision, OFFROUTER_DEFAULT_MODEL, type DecisionLimits, type OffRouterCall } from "../src/lib/offrouter-decision";
 import { AgentWallet, readPoolKeys } from "../src/lib/agent-wallet";
 import { Provers } from "../src/lib/provers";
+import { tickerForFeed } from "../src/lib/market-names";
 
 interface NetworkProfile {
   readonly env: EnvironmentId;
@@ -111,6 +112,17 @@ if (!dryRun && gas === 0n) {
 }
 
 const symbols = new Map(deployment.perpMarketIds.map((id, i) => [BigInt(id), deployment.perpSymbols?.[i] ?? `market ${id}`]));
+// Markets created after deployment (BNB's stock perps, Robinhood's BTC/ETH/sMAG7) aren't in the deployment file. Their
+// feed id names the ticker, so the models see "TSLA" rather than "market 100".
+try {
+  const listed = (await (await fetch(`${profile.api}/v1/markets`, { signal: AbortSignal.timeout(15_000) })).json()) as { markets: { market: string; feedId: string }[] };
+  for (const m of listed.markets) {
+    const ticker = tickerForFeed(m.feedId);
+    if (!symbols.has(BigInt(m.market)) && ticker) symbols.set(BigInt(m.market), ticker);
+  }
+} catch (error) {
+  console.log(`  market names not read (${error instanceof Error ? error.message : String(error)}); created markets show by id`);
+}
 const market = option("market") !== undefined ? BigInt(option("market")!) : profile.defaultMarket;
 if (market === null && !flag("close") && !["offrouter", "hybrid"].includes(option("decide") ?? "")) throw new Error(`--market is required on ${networkName}`);
 
@@ -156,6 +168,7 @@ function chooseDecide(): Decide {
         for (const line of r.summary.split("\n").filter(Boolean)) log(`    ${line}`);
         for (const id of r.receiptIds) log(`  receipt ${id}  check it at https://offrouter.org/proof or GET https://offrouter.org/v1/private/receipts/${id}`);
       },
+      onGuard: (g) => log(`  read guard (Agent Wormhole): ${g.decision}, ${g.charsScanned} chars scanned${g.findings.length ? `, findings ${g.findings.map((f) => `${f.code}/${f.severity}`).join(" ")}` : ", no findings"}`),
     });
   }
   if (how !== "offrouter") throw new Error(`--decide must be fixed, offrouter or hybrid, not ${how}`);

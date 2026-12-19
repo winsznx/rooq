@@ -2,10 +2,11 @@
 
 import { FAUCETS } from "@rooq/config";
 import { formatFixed } from "@rooq/sdk";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { parseAbi, type Abi } from "viem";
 import { useAccount } from "wagmi";
-import { CHAIN_CONFIG } from "@/lib/env";
+import { CHAIN_CONFIG, ENV, txUrl } from "@/lib/env";
+import { claimTestUsdg } from "@/lib/faucet";
 import { CRYPTO_NETWORK } from "@/lib/network";
 import { PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
 import { privatePublicClient } from "@/lib/private/public-client";
@@ -37,13 +38,13 @@ export function FaucetNote({ lead }: { lead: "shield" | "guide" }) {
   }
   return lead === "shield" ? (
     <>
-      Need test funds? Test ETH and Stock Tokens come from the <a href={FAUCETS.robinhood} target="_blank" rel="noreferrer">Robinhood Chain faucet</a>, USDG from the{" "}
+      Need test funds? Get test USDG from the button below. Stock Tokens come from the <a href={FAUCETS.robinhood} target="_blank" rel="noreferrer">Robinhood Chain faucet</a>, and USDG also from the{" "}
       <a href={FAUCETS.paxos} target="_blank" rel="noreferrer">Paxos faucet</a>.
     </>
   ) : (
     <>
-      Get free test ETH and Stock Tokens from the <a href={FAUCETS.robinhood} target="_blank" rel="noreferrer">Robinhood Chain faucet</a> and USDG from the{" "}
-      <a href={FAUCETS.paxos} target="_blank" rel="noreferrer">Paxos faucet</a>, then shield them.
+      Tap Get test USDG in the Shield dialog, then shield it. Stock Tokens come from the{" "}
+      <a href={FAUCETS.robinhood} target="_blank" rel="noreferrer">Robinhood Chain faucet</a>.
     </>
   );
 }
@@ -53,8 +54,37 @@ export function FaucetNote({ lead }: { lead: "shield" | "guide" }) {
  * with a public, rate-limited faucet. Hidden until the deployment pin names the token, so it never calls a zero address.
  */
 export function GetTestUsdc() {
-  if (!CRYPTO_NETWORK || PRIVATE_NOT_DEPLOYED || !PRIVATE_DEPLOYMENT_PIN) return null;
-  return <FaucetButton token={PRIVATE_DEPLOYMENT_PIN.asset} />;
+  if (PRIVATE_NOT_DEPLOYED || !PRIVATE_DEPLOYMENT_PIN) return null;
+  if (CRYPTO_NETWORK) return <FaucetButton token={PRIVATE_DEPLOYMENT_PIN.asset} />;
+  return ENV === "testnet" ? <RooqFaucetButton /> : null;
+}
+
+/** Robinhood Chain's USDG is Paxos's token, so it can't be minted here: Rooq's faucet service sends it from a funded wallet. */
+function RooqFaucetButton() {
+  const { address } = useAccount();
+  const queries = useQueryClient();
+  const claim = useMutation({
+    mutationFn: (to: string) => claimTestUsdg(to),
+    onSuccess: () => void queries.invalidateQueries({ predicate: (q) => ["balance", "readContract", "readContracts"].includes(String(q.queryKey[0])) }),
+  });
+  if (!address) return null;
+  const done = claim.data;
+  const link = done ? txUrl(done.tx) : null;
+  return (
+    <div className="stack" style={{ "--gap": "8px" } as React.CSSProperties}>
+      <button type="button" className="btn btn-block" disabled={claim.isPending || done !== undefined} onClick={() => claim.mutate(address)}>
+        {claim.isPending ? "Sending test USDG" : "Get test USDG"}
+      </button>
+      {done ? (
+        <p className="t-small faint" style={{ margin: 0 }}>
+          Sent {formatFixed(BigInt(done.amount), 6, 0)} USDG{done.gasTx ? " and a little ETH for gas" : ""} to your wallet.{" "}
+          {link ? <a href={link} target="_blank" rel="noreferrer">View transaction</a> : null} Next: Shield it to trade privately.
+        </p>
+      ) : (
+        <p className="t-small faint" style={{ margin: 0 }}>{claim.error ? claim.error.message : "Sends test USDG to your wallet, once a day."}</p>
+      )}
+    </div>
+  );
 }
 
 function minutes(seconds: number): string {

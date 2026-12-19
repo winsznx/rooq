@@ -126,6 +126,23 @@ describe("stocks on Hyperliquid's xyz dex", () => {
     expect([all.map((q) => q.status === "ok" && q.answer8), asked.length]).toEqual([[6_005_100_000_000n, 40_648_000_000n, 13_404_000_000n, 6_005_100_000_000n], 2]);
   });
 
+  test("RELAY_CRYPTO_FEEDS takes Base's gold, oil and S&P 500 feeds, digits included", () => {
+    // #given the xyz symbols Base Sepolia deploys beside its stocks
+    const feeds = parseCryptoFeeds(`${"0x" + "21".repeat(32)}:GOLD,${"0x" + "22".repeat(32)}:CL,${"0x" + "23".repeat(32)}:SP500`);
+    // #then each parses to its own symbol
+    expect([...feeds.values()].map((f) => f.symbol)).toEqual(["GOLD", "CL", "SP500"]);
+  });
+
+  test("the S&P 500 reads xyz:SP500", async () => {
+    const asked: unknown[] = [];
+    const src = new HyperliquidPriceSource(2_000, async (_url, body) => {
+      asked.push(body);
+      return [{ universe: [{ name: "xyz:SP500" }] }, [{ oraclePx: "7059.9", markPx: "7060.1" }]];
+    }, () => 1_000_000);
+    const q = await src.quote("SP500");
+    expect([q.status === "ok" && q.answer8, asked]).toEqual([705_990_000_000n, [{ type: "metaAndAssetCtxs", dex: "xyz" }]]);
+  });
+
   test("RELAY_CRYPTO_FEEDS takes a stock, and Coinbase refuses to price one", async () => {
     expect(parseCryptoFeeds(`${TSLA_FEED}:TSLA`).get(TSLA_FEED)).toEqual({ feedId: TSLA_FEED, symbol: "TSLA" });
     const urls: string[] = [];

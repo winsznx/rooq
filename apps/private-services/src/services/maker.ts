@@ -2,7 +2,7 @@
  * Keeps maker locks posted with configured terms, funded from a shielded wallet. Locks go out through the relayer, so the
  * maker's own funding address never links its fills together on chain (D-01). All state is the wallet rebuilt from chain.
  */
-import { lockAddressKeys, lockWitness, addressOf, lockCommitment, MAX_MAKER_LIFETIME, recNullifier, releaseWitness, ROLE_MAKER, makerTerms, type HeldLock } from "@rooq/private-sdk";
+import { lockAddressKeys, lockWitness, addressOf, lockCommitment, MAX_MAKER_LIFETIME, recNullifier, releaseWitness, ROLE_MAKER, makerTerms, toHex32, type HeldLock } from "@rooq/private-sdk";
 import { sleep } from "../lib/chain";
 import { intEnv, PORTS, requireEnv, takeScalar } from "../lib/config";
 import { Provers } from "../lib/provers";
@@ -46,6 +46,8 @@ class MakerService {
   private nextIndexFloor = 0;
   private failures = 0;
   private retryAt = 0;
+  /** First tick only: phase timings are logged once, to see what a cold start costs. */
+  private timed = false;
 
   constructor(
     private readonly ctx: ServiceContext,
@@ -88,13 +90,16 @@ class MakerService {
     if (Date.now() < this.retryAt) return;
     const records = ledger.records;
     const now = await chain.blockTime();
+    const t0 = performance.now();
     const own = this.wallet.ownLocks(records).filter((l) => l.record.role === ROLE_MAKER);
+    if (!this.timed) log.info("tick_phase", { phase: "own_locks", ms: Math.round(performance.now() - t0), records: records.length, own: own.length });
     const unspent = own.filter((l) => !ledger.isSpent(recNullifier(lockCommitment(chain.deploymentId, l.record), l.record.recNonce)));
     const usable = unspent.filter((l) => l.record.expiry > now + this.cfg.renewBeforeSeconds);
     const liveByMarket = (market: bigint): number => usable.filter((l) => l.record.market === market).length;
 
     // Expired locks hold idle collateral. Releasing returns them to the wallet for the next replenish.
     const expired = unspent.filter((l) => l.record.expiry <= now && l.leafIndex < ledger.processed);
+    if (!this.timed) log.info("tick_phase", { phase: "expired", count: expired.length, unspent: unspent.length });
     for (const l of expired) {
       const held: HeldLock = { record: l.record, leafIndex: l.leafIndex };
       const w = releaseWitness({ held, deployment: chain.deploymentId, tree: ledger.tree, asOf: now });
@@ -108,6 +113,9 @@ class MakerService {
       await ledger.sync();
     }
 
+    // Where each nullifier was consumed, so the wallet checks a one-time address only in the transactions that could pay it.
+    const spentTx = (nf: bigint): string | null => ledger.consumption(toHex32(nf))?.tx ?? null;
+
     let blocked: string | null = null;
     let target = 0;
     for (const t of this.cfg.terms) {
@@ -120,7 +128,12 @@ class MakerService {
         continue;
       }
       for (let have = liveByMarket(t.market); have < t.locks; have++) {
-        const notes = this.wallet.notes(ledger.records, ledger.deposits, ledger.processed, (nf) => ledger.isSpent(nf));
+        const tn = performance.now();
+        const notes = this.wallet.notes(ledger.records, ledger.deposits, ledger.processed, (nf) => ledger.isSpent(nf), spentTx);
+        if (!this.timed) {
+          this.timed = true;
+          log.info("tick_phase", { phase: "first_notes", ms: Math.round(performance.now() - tn), notes: notes.length, ...this.wallet.scanStats() });
+        }
         const inputs = this.fundingNotes(notes, t.amount);
         if (!inputs) {
           blocked = "INSUFFICIENT_SHIELDED_BALANCE";

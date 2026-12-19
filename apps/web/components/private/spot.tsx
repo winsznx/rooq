@@ -11,7 +11,7 @@ import { usePrivate, wallet } from "@/lib/private/client";
 import { PRIVATE_READ_URL } from "@/lib/private/config";
 import type { PoolView, PrivateView } from "@/lib/private/types";
 import type { ListedMarket } from "@/lib/private/market-list";
-import { amountText, balanceOf, ExpiryPicker, Line, Offline, PageHead, PrivateUnavailable, ServiceNotice, styles, SyncBadge, TokenLabel, tokenOf, useView, withAccount } from "./kit";
+import { LockedNote, amountText, balanceOf, ExpiryPicker, Line, Offline, PageHead, PrivateUnavailable, ServiceNotice, styles, SyncBadge, TokenLabel, tokenOf, useView, withAccount } from "./kit";
 import { LockRow } from "./trade";
 
 interface Route {
@@ -143,7 +143,7 @@ function SwapBody() {
         <section className={styles.card} aria-label="Swap"><SwapForm view={view} /></section>
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>Open intents</h2>
-          {!view.unlocked ? <p className={styles.note}>Your intents are private. Open your account to see them.</p> : pending.length === 0 ? <p className={styles.note}>Nothing waiting. Unfilled swaps return to your private balance at expiry.</p> : pending.map((l) => <LockRow key={l.id} l={l} view={view} />)}
+          {!view.unlocked ? <LockedNote>Your intents are private. Open your account to see them.</LockedNote> : pending.length === 0 ? <p className={styles.note}>Nothing waiting. Unfilled swaps return to your private balance at expiry.</p> : pending.map((l) => <LockRow key={l.id} l={l} view={view} />)}
         </section>
       </div>
     </div>

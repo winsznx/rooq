@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SUPPORT_EMAIL, X_HANDLE, X_URL } from "@rooq/config";
+import { SUPPORT_EMAIL, TELEGRAM_URL, X_HANDLE, X_URL } from "@rooq/config";
 import { copy } from "@rooq/ui";
 import { PublicNav } from "./public-nav";
 import styles from "./public.module.css";
@@ -22,10 +22,14 @@ export function PublicFooter({ surface }: { surface?: "light" } = {}) {
             <Link href="/" className={styles.wordmark} aria-label="Rooq home">
               <BrandMark variant="wordmark" surface={surface} />
             </Link>
-            <p>Buy stock tokens or trade their price with leverage. Your balances and positions stay out of public view.</p>
+            <p>Private markets for everything on-chain. Trade stocks, crypto and more, on spot or with leverage, while your balances and positions stay out of public view.</p>
             <a href={X_URL} className={styles.social} target="_blank" rel="noreferrer me">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
               <span>Follow {X_HANDLE}</span>
+            </a>
+            <a href={TELEGRAM_URL} className={styles.social} target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21.94 4.3a1 1 0 0 0-1.36-1.07L2.73 10.1a1 1 0 0 0 .05 1.88l4.33 1.43 1.67 5.36a1 1 0 0 0 1.66.4l2.42-2.35 4.37 3.2a1 1 0 0 0 1.57-.6zM9.6 13.9l7.6-6.67-5.9 7.62-.25 2.62z" /></svg>
+              <span>Join our Telegram</span>
             </a>
             <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.social}>
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M3 6h18v12H3zM3 7l9 6 9-6" /></svg>
@@ -50,6 +54,7 @@ export function PublicFooter({ surface }: { surface?: "light" } = {}) {
             <h2>More</h2>
             <Link href="/app/makers">{copy.nav.makers}</Link>
             <Link href="/app/create">{copy.nav.create}</Link>
+            <Link href="/stats">Stats</Link>
             <Link href="/status">{copy.system.status}</Link>
             <Link href="/docs#terms">{copy.system.terms}</Link>
             <Link href="/docs#privacy">{copy.system.privacy}</Link>

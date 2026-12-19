@@ -20,9 +20,15 @@ export const BLOG_URL: string = trimSlash(process.env.NEXT_PUBLIC_BLOG_URL ?? (i
 export const ROBINHOOD_APP_URL: string = siteUrl("");
 export const ELYSIUM_APP_URL: string = siteUrl("elysium");
 export const BNB_APP_URL: string = siteUrl("bnb");
+export const BASE_APP_URL: string = siteUrl("base");
+/**
+ * Base Sepolia stays out of every other site's lists until it launches: set NEXT_PUBLIC_BASE_LIVE=1 on a build to name it.
+ * The Base build itself always names Base.
+ */
+export const BASE_LIVE: boolean = process.env.NEXT_PUBLIC_BASE_LIVE === "1";
 
 /** Every host the public sites answer on, for telling our own pages apart from referrers. */
-export const SITE_HOSTS: readonly string[] = [...new Set(["", "www", "elysium", "bnb", "docs", "blog"].flatMap((sub) => [SITE_DOMAIN, "rooq.trade"].map((domain) => (sub ? `${sub}.${domain}` : domain))))];
+export const SITE_HOSTS: readonly string[] = [...new Set(["", "www", "elysium", "bnb", "base", "docs", "blog"].flatMap((sub) => [SITE_DOMAIN, "rooq.trade"].map((domain) => (sub ? `${sub}.${domain}` : domain))))];
 
 /** Registrable domains every public site answers on. rooq.trade is the main one; rooq.space serves the same sites. */
 export const SITE_DOMAINS: readonly string[] = ["rooq.trade", "rooq.space"];
@@ -58,7 +64,10 @@ function trimSlash(url: string): string {
   return url.replace(/\/+$/, "");
 }
 
-/** Public testnet faucets: test ETH, Stock Tokens and USDG on Robinhood Chain; HYPE on Elysium; tBNB on BNB Chain. */
+/**
+ * Public testnet faucets: test ETH, Stock Tokens and USDG on Robinhood Chain; HYPE on Elysium; tBNB on BNB Chain; ETH on
+ * Base Sepolia.
+ */
 export const FAUCETS = {
   robinhood: "https://faucet.testnet.chain.robinhood.com",
   paxos: "https://faucet.paxos.com",
@@ -66,8 +75,13 @@ export const FAUCETS = {
   elysium: "https://elysium.kinetiq.xyz/testnet-faucet",
   /** BNB Chain's faucet for tBNB, the gas token on BNB Chain testnet. */
   bnb: "https://www.bnbchain.org/en/testnet-faucet",
+  /** Base's own list of Base Sepolia ETH faucets. */
+  base: "https://docs.base.org/base-chain/network-information/network-faucets",
 } as const;
 
 /** Rooq's account on X. */
 export const X_URL = "https://x.com/rooqtrade";
 export const X_HANDLE = "@rooqtrade";
+
+/** Rooq's Telegram group. */
+export const TELEGRAM_URL = "https://t.me/rooq_trade";

@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { ReferencePriceSource, TESTNET_STOCK_TOKENS, TEST_RELAY_OPERATOR, TEST_RELAY_SOURCE, toFeedUnits } from "@rooq/config";
 import { createWalletClient, parseAbi, type Account, type Address, type Chain, type Hex, type Transport, type WalletClient } from "viem";
+import { builderDataSuffix } from "../lib/builder-code";
 import { rpcTransport } from "../lib/transport";
 import { privateKeyToAccount } from "viem/accounts";
 import { intEnv, PORTS, takePrivateKey } from "../lib/config";
@@ -75,6 +76,8 @@ class PriceRelay {
   private readonly cryptoSource: CryptoQuoteSource;
   private readonly cryptoSourceName = parseCryptoSource(process.env.RELAY_CRYPTO_SOURCE);
   private readonly wallet: WalletClient<Transport, Chain, Account>;
+  /** Base's Builder Code on each setAnswer there; undefined on every other chain. */
+  private readonly dataSuffix: Hex | undefined;
   private readonly feeds = new Map<Hex, RelayedFeed>();
   private readonly status = new Map<Hex, FeedStatus>();
   private readonly skipped = new Set<Hex>();
@@ -98,6 +101,7 @@ class PriceRelay {
     this.basketSource = new StaxBasketSource(maxSourceAge);
     for (const id of this.basketFeeds.keys()) if (this.fixedFeeds.has(id) || this.cryptoFeeds.has(id)) throw new Error(`${id} is in RELAY_BASKET_FEEDS and another relay list`);
     this.wallet = createWalletClient({ account: privateKeyToAccount(privateKey), chain: ctx.chain.chain, transport: rpcTransport(ctx.config) });
+    this.dataSuffix = builderDataSuffix(ctx.chain.chain.id);
     const deployment = JSON.parse(readFileSync(ctx.config.deploymentFile, "utf8")) as DeploymentFile;
     this.deployedFeeds = deployment.thirdFeedId ? [deployment.thirdFeedId] : [];
     ctx.liveness.details = { source: TEST_RELAY_SOURCE, cryptoSource: this.cryptoFeeds.size > 0 ? (this.cryptoSourceName === "hyperliquid" ? HYPERLIQUID_RELAY_SOURCE : CRYPTO_RELAY_SOURCE) : null, basketSource: this.basketFeeds.size > 0 ? STAX_RELAY_SOURCE : null, label: TEST_RELAY_OPERATOR, intervalMs: this.intervalMs };
@@ -172,7 +176,7 @@ class PriceRelay {
   }
 
   private async write(feed: RelayedFeed, answer8: bigint): Promise<Hex> {
-    const hash = await this.wallet.writeContract({ address: feed.aggregator, abi: FEED_ABI, functionName: "setAnswer", args: [answer8] });
+    const hash = await this.wallet.writeContract({ address: feed.aggregator, abi: FEED_ABI, functionName: "setAnswer", args: [answer8], dataSuffix: this.dataSuffix });
     const receipt = await this.ctx.chain.client.waitForTransactionReceipt({ hash, timeout: 30_000 });
     if (receipt.status !== "success") throw new Error(`setAnswer reverted for ${feed.symbol}`);
     this.ctx.bump("prices_written");

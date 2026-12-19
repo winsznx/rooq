@@ -104,7 +104,7 @@ Keep the second host on the opposite side of whatever you think can fail: differ
 
 ## A second stack on the same host
 
-`ROOQ_STACK` picks which copy of the services the VPS scripts act on (`infra/vps/services.sh`). Unset is this stack: `/opt/rooq`, `/etc/rooq`, `rooq@*`, ports 8710 to 8718, `rooq-health`. `ROOQ_STACK=elysium` is the Elysium testnet stack (chain 99801): `/opt/rooq-elysium`, `/etc/rooq-elysium`, `rooq-elysium@*`, ports 8810 to 8818, `rooq-elysium-health`, API host `elysium-api.rooq.trade`. Each has its own pinned tools, releases, cache and state dirs, so installing or restarting one leaves the other alone. Steps are in `internal/engineering/elysium/services-runbook.md`.
+`ROOQ_STACK` picks which copy of the services the VPS scripts act on (`infra/vps/services.sh`). Unset is this stack: `/opt/rooq`, `/etc/rooq`, `rooq@*`, ports 8710 to 8718, `rooq-health`. `ROOQ_STACK=elysium` is the Elysium testnet stack (chain 99801): `/opt/rooq-elysium`, `/etc/rooq-elysium`, `rooq-elysium@*`, ports 8810 to 8818, `rooq-elysium-health`, API host `elysium-api.rooq.trade`. `ROOQ_STACK=bnb` (chain 97) uses `rooq-bnb`, ports 8910 to 8918 and `bnb-api.rooq.trade`. `ROOQ_STACK=base` (Base Sepolia, chain 84532) uses `rooq-base`, ports 9010 to 9018 and `base-api.rooq.trade`. Each has its own pinned tools, releases, cache and state dirs, so installing or restarting one leaves the other alone. Steps are in `internal/engineering/elysium/services-runbook.md`.
 
 ## Key rotation
 

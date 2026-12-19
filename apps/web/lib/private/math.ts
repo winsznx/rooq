@@ -2,7 +2,7 @@
 const WAD = 10n ** 18n;
 const BPS = 10_000n;
 
-const ceilDiv = (a: bigint, b: bigint): bigint => (a === 0n ? 0n : (a - 1n) / b + 1n);
+export const ceilDiv = (a: bigint, b: bigint): bigint => (a === 0n ? 0n : (a - 1n) / b + 1n);
 export const notional = (size: bigint, price: bigint): bigint => ceilDiv(size * price, WAD);
 export const margin = (size: bigint, price: bigint, fractionWad: bigint, scale: bigint): bigint => ceilDiv(ceilDiv(notional(size, price) * fractionWad, WAD), scale);
 export const fee = (size: bigint, price: bigint, feeBps: bigint, scale: bigint): bigint => ceilDiv(ceilDiv(notional(size, price) * feeBps, BPS), scale);

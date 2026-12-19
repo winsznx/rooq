@@ -13,6 +13,8 @@ import { FoldedRatios } from "../lib/folded-ratios";
 import { lastGood } from "../lib/last-good";
 import { PublicIndex } from "../lib/public-index";
 import { forwardQuote } from "../lib/quote-proxy";
+import { ALL_FUNDING_LIMIT, allFundingPage, fundingView, wantsCompact } from "../lib/funding-view";
+import { CHUNK_KINDS, HistoryChunks, IMMUTABLE, type ChunkKind } from "../lib/history-chunks";
 import type { Hex } from "viem";
 
 const PAGE_LIMIT = 512;
@@ -86,6 +88,7 @@ function buildRoutes(ctx: ServiceContext, index: PublicIndex): Route[] {
     const items = rows.slice(i, i + limit);
     return { items: items.map(view), nextFrom: items.length === limit ? items[items.length - 1]!.leafIndex + 1 : null, syncedBlock: ledger.syncedBlock };
   };
+  const chunks = new HistoryChunks(() => ({ records: ledger.records, deposits: ledger.deposits, processed: ledger.processed, syncedBlock: ledger.syncedBlock, reorgs: ledger.reorgs, leaf: (i) => ledger.tree.leaf(i) }));
   const syncView = (): Record<string, unknown> => ({
     syncedBlock: ledger.syncedBlock, head: ledger.head, lagBlocks: ledger.syncedBlock === null ? null : ledger.head - ledger.syncedBlock,
     processed: ledger.processed, queueLength: ledger.queueLength, root: toHex32(ledger.root), rootSeq: ledger.rootSeq, reorgs: ledger.reorgs,
@@ -113,6 +116,20 @@ function buildRoutes(ctx: ServiceContext, index: PublicIndex): Route[] {
           unshields: after(ledger.unshields, from).map((e) => ({ asset: e.asset, recipient: e.recipient, amount: e.amount, block: e.block, tx: e.tx })),
           prices: Object.fromEntries(chain.markets.map((m) => [m.id.toString(), index.prices(m.id, since)])),
         });
+      },
+    },
+    {
+      // Finished history in fixed blocks every wallet shares, cacheable for good: see lib/history-chunks.ts.
+      method: "GET", pattern: "/v1/history/:kind/:chunk", perMinute: READ_PER_MINUTE,
+      handler: ({ params, url }) => {
+        const kind = params.kind ?? "";
+        const chunkRaw = params.chunk ?? "";
+        const reorgsRaw = url.searchParams.get("r") ?? "";
+        if (!(CHUNK_KINDS as readonly string[]).includes(kind)) throw badRequest("kind must be records, deposits or leaves.");
+        if (!/^\d{1,6}$/.test(chunkRaw) || !/^\d{1,9}$/.test(reorgsRaw)) throw badRequest("chunk and r must be integers.");
+        const result = chunks.get(kind as ChunkKind, Number(chunkRaw), Number(reorgsRaw));
+        if (!result.ok) return json({ reasonCode: result.reason, message: "This block of history isn't final yet." }, result.status);
+        return new Response(result.body, { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": IMMUTABLE } });
       },
     },
     { method: "GET", pattern: "/v1/deployment", perMinute: READ_PER_MINUTE, handler: () => json(chain.deploymentView()) },
@@ -188,13 +205,19 @@ function buildRoutes(ctx: ServiceContext, index: PublicIndex): Route[] {
       },
     },
     {
+      // Every market's funding history in one paged list, so a first visit makes one request instead of one per market.
+      method: "GET", pattern: "/v1/funding", perMinute: READ_PER_MINUTE,
+      handler: ({ url }) => json({ ...allFundingPage(ledger.funding, fromParam(url), limitParam(url, ALL_FUNDING_LIMIT, ALL_FUNDING_LIMIT)), reorgs: ledger.reorgs }),
+    },
+    {
       method: "GET", pattern: "/v1/markets/:id/funding", perMinute: READ_PER_MINUTE,
       handler: ({ params, url }) => {
         if (!/^\d{1,4}$/.test(params.id ?? "")) throw badRequest("market id must be an integer.");
         const market = BigInt(params.id ?? "0");
         const events = ledger.funding.filter((e) => e.market === market);
         const items = events.slice(fromParam(url), fromParam(url) + limitParam(url, 256, PAGE_LIMIT));
-        return json({ market, total: events.length, items: items.map((e) => ({ index: e.index, asOf: e.asOf, dt: e.dt, mark: e.mark, head: toHex32(e.head), consumed: e.consumed, block: e.block, ciphertext: e.ciphertext.map(toHex32) })) });
+        const compact = wantsCompact(url);
+        return json({ market, total: events.length, items: items.map((e) => fundingView(e, compact)) });
       },
     },
   ];

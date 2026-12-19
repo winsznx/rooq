@@ -157,6 +157,16 @@ describe("standings", () => {
     // #then the record is reported as entered
     expect([s!.trades, s!.wins, s!.avgReturnBps, s!.bestReturnBps, s!.scoreBps]).toEqual([3, 2, 500, 2_000, 250]);
   });
+
+  test("losing entries added under a handle with ten better ones don't change its score", () => {
+    // #given ten winning entries, then three losses entered under the same handle
+    const wins = Array.from({ length: 10 }, () => 2_000);
+    const before = standings(many("a", wins))[0]!;
+    const after = standings(many("a", [...wins, -3_341, -2_021, -2_242]))[0]!;
+    // #then the score and average are unchanged, and every entry is still counted as entered
+    expect([after.scoreBps, after.avgReturnBps]).toEqual([before.scoreBps, before.avgReturnBps]);
+    expect([after.trades, after.wins]).toEqual([13, 10]);
+  });
 });
 
 describe("COMPETITION_CONFIG", () => {

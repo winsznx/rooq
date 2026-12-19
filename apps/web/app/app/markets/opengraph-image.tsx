@@ -11,7 +11,7 @@ export default async function Image() {
   return renderOgCard({
     eyebrow: "Markets",
     title: `${markets.length} private markets`,
-    subtitle: CRYPTO_NETWORK ? "Priced from Hyperliquid's oracle. Long or short, privately." : "Stock Tokens and crypto perps. Long, short or swap, privately.",
+    subtitle: CRYPTO_NETWORK ? "Priced from Hyperliquid's oracle. Long or short, privately." : "Stocks and crypto. Long, short or swap, privately.",
     visual: <LogoGrid logos={logos} />,
   });
 }

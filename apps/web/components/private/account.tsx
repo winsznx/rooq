@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useSignMessage, useSwitchChain, useWalletClient } from "wagmi";
 import { CHAIN_CONFIG } from "@/lib/env";
 import { Dialog } from "@/components/feedback/dialog";
+import { useConnectWallet } from "@/components/open-in-wallet";
 import { setHideValues } from "@/lib/preferences";
+import { useWalletAppsOpen } from "@/lib/wallet-apps";
 import { accountMessage, PREVIOUS_DERIVATION } from "@/lib/private/account";
-import { closeAccountSheet, usePrivate, wallet, WalletError } from "@/lib/private/client";
+import { closeAccountSheet, ensureAccount, tabSession, usePrivate, wallet, WalletError } from "@/lib/private/client";
 import { createPasskey, passkeysAvailable, PasskeyUnsupported, assertPasskey as readPasskey } from "@/lib/private/passkey";
 import { styles } from "./kit";
 
@@ -18,9 +20,29 @@ const EXPLAIN = "Nothing to write down. Whoever controls this wallet controls th
 /** Keeps the worker's account tied to the connected wallet: disconnect clears keys, a switch opens the other wallet's account. */
 export function WalletLink() {
   const { address } = useAccount();
+  const { status, remembered, source } = usePrivate();
+  const linked = useRef<string | undefined>(undefined);
+  const resumed = useRef(false);
   useEffect(() => {
+    // A reload starts with no address while the wallet reconnects, so only a change after a real address ends the session.
+    if (linked.current !== undefined && linked.current !== address) tabSession.clear();
+    linked.current = address;
     void wallet.setWallet(address?.toLowerCase() ?? null);
   }, [address]);
+  useEffect(() => {
+    if (!address) return;
+    if (status === "unlocked") {
+      if (source !== "previous") tabSession.mark(address);
+      return;
+    }
+    // Only this device's key opens without a gesture. A passkey needs a tap and a signature needs the wallet, so those still ask.
+    if (status !== "unlock" || remembered?.method !== "device" || resumed.current || !tabSession.has(address)) return;
+    resumed.current = true;
+    wallet.unlockRemembered(address, null).catch((error: unknown) => {
+      tabSession.clear();
+      console.warn("rooq: this tab's account didn't reopen after the reload", error);
+    });
+  }, [status, remembered, source, address]);
   return null;
 }
 
@@ -57,7 +79,9 @@ export function AccountSheet() {
 
 function Sheet({ address }: { address: string | undefined }) {
   const { status, remembered, verified, sheetOpen } = usePrivate();
-  const { openConnectModal, connectModalOpen } = useConnectModal();
+  const { connectModalOpen } = useConnectModal();
+  const connectWallet = useConnectWallet();
+  const walletAppsOpen = useWalletAppsOpen();
   const { signMessageAsync } = useSignMessage();
   const { chainId } = useAccount();
   const { switchChainAsync } = useSwitchChain();
@@ -69,16 +93,23 @@ function Sheet({ address }: { address: string | undefined }) {
   // Signs the deployment's previous sign-in message, so an account opened before it changed can move its balance.
   const [previous, setPrevious] = useState(false);
 
-  const run = async (label: string, fn: () => Promise<unknown>) => {
+  // The step that was running when something failed, so a wallet's terse error still says where it happened.
+  const step = useRef<string | null>(null);
+  const showBusy = (label: string) => {
+    step.current = label;
     setBusy(label);
+  };
+
+  const run = async (label: string, fn: () => Promise<unknown>) => {
+    showBusy(label);
     setError(null);
     try {
       await fn();
       if (!verified) setHideValues(true);
     } catch (err) {
-      const rejected = err instanceof Error && (err.name === "UserRejectedRequestError" || /rejected|denied/i.test(err.message));
-      if (!rejected) console.warn("rooq: account step failed", err);
-      setError(rejected ? "You declined in your wallet. Nothing changed." : err instanceof WalletError ? err.message : `Your wallet couldn't complete this: ${walletDetail(err)}. Nothing changed.`);
+      const rejected = isRejection(err);
+      if (!rejected) console.warn("rooq: account step failed", step.current, err);
+      setError(rejected ? "You declined in your wallet. Nothing changed." : err instanceof WalletError ? err.message : `Your wallet couldn't complete this (${(step.current ?? label).toLowerCase()}): ${walletDetail(err)}. Nothing changed.`);
       if (err instanceof WalletError && err.reason === "NON_DETERMINISTIC") setNonDeterministic(true);
     } finally {
       setBusy(null);
@@ -88,13 +119,19 @@ function Sheet({ address }: { address: string | undefined }) {
   const sign = () =>
     run("Waiting for your wallet", async () => {
       if (chainId !== CHAIN_CONFIG.chainId) {
-        setBusy(`Switching your wallet to ${CHAIN_CONFIG.name}`);
-        await switchChainAsync({ chainId: CHAIN_CONFIG.chainId });
-        setBusy("Waiting for your wallet");
+        showBusy(`Switching your wallet to ${CHAIN_CONFIG.name}`);
+        await switchChainAsync({ chainId: CHAIN_CONFIG.chainId }).catch((err: unknown) => {
+          if (isRejection(err)) throw err;
+          throw new WalletError("SWITCH_FAILED", `Your wallet couldn't switch to ${CHAIN_CONFIG.name} (${walletDetail(err)}). Switch to chain ${CHAIN_CONFIG.chainId} in your wallet, then sign again.`);
+        });
+        showBusy("Waiting for your wallet");
       }
       // A remembered connection can outlive the wallet's permission for this site. Asking again is instant when it still holds.
       if (walletClient) {
-        const granted = await walletClient.requestAddresses();
+        const granted = await walletClient.requestAddresses().catch((err: unknown) => {
+          if (isRejection(err)) throw err;
+          throw new WalletError("ACCOUNTS_FAILED", `Your wallet couldn't confirm which account to use (${walletDetail(err)}). Disconnect, connect again, then sign.`);
+        });
         if (!granted.some((a) => a.toLowerCase() === address?.toLowerCase())) {
           throw new WalletError("ACCOUNT_NOT_AUTHORIZED", "Your wallet didn't share this account with Rooq. Pick it in your wallet and try again.");
         }
@@ -105,7 +142,7 @@ function Sheet({ address }: { address: string | undefined }) {
         await wallet.openSigned(address!, first, previous);
         return;
       }
-      setBusy("Signing again to check this wallet");
+      showBusy("Signing again to check this wallet");
       const second = await signMessageAsync({ message });
       await wallet.openSignedTwice(address!, first, second, previous);
     });
@@ -126,10 +163,10 @@ function Sheet({ address }: { address: string | undefined }) {
   const showFallback = status === "sign" && (nonDeterministic || showPasskey);
 
   return (
-    <Dialog open={sheetOpen && !connectModalOpen} onOpenChange={(o) => { if (!o) closeAccountSheet(); }} title={title} description={EXPLAIN} width={460}>
+    <Dialog open={sheetOpen && !connectModalOpen && !walletAppsOpen} onOpenChange={(o) => { if (!o) closeAccountSheet(); }} title={title} description={EXPLAIN} width={460}>
       <div className={styles.stack} data-testid="account-sheet">
         {status === "no_wallet" ? (
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => openConnectModal?.()}>Connect wallet</button>
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={connectWallet}>Connect wallet</button>
         ) : null}
         {status === "unlock" ? (
           <>
@@ -222,15 +259,57 @@ export function AccountSettings() {
       </div>
       <RememberCard />
       <DeviceLoss />
+      <ScanCheck />
     </section>
   );
 }
 
+type ScanCheckResult = Awaited<ReturnType<typeof wallet.scanCheck>>;
+
+/**
+ * Shown only with ?scancheck=1 in the address. Compares the full record scan with the faster one on this device and shows
+ * whether they found the same things. Counts and timings only; nothing is sent anywhere.
+ */
+function ScanCheck() {
+  const [enabled] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("scancheck") === "1");
+  const [result, setResult] = useState<ScanCheckResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const { status, view } = usePrivate();
+  if (!enabled) return null;
+  if (status !== "unlocked") return <button type="button" className="btn btn-sm" onClick={() => void ensureAccount()}>Open account to run the scan check</button>;
+  if (!view?.unlocked) return <p className={styles.note}>Your account is loading. The scan check appears when your balance shows.</p>;
+  const run = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      setResult(await wallet.scanCheck());
+    } catch (error) {
+      setFailed(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={styles.stack} data-testid="scan-check">
+      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void run()}>{busy ? "Checking, this can take a few minutes" : "Run scan check"}</button>
+      {result ? <p className="notice" role="status">{`${result.match ? "MATCH" : "MISMATCH"}: ${result.addresses} addresses, ${result.notes} notes, ${result.locks} locks, ${result.positions} positions, ${result.claims} claims. Full scan ${(result.fullMs / 1000).toFixed(1)} s, new scan ${(result.fastMs / 1000).toFixed(1)} s.`}</p> : null}
+      {failed ? <p className="field-error" role="alert">{failed}</p> : null}
+    </div>
+  );
+}
+
 /** The wallet's own short reason, so a failure says what actually went wrong. */
+function isRejection(err: unknown): boolean {
+  return err instanceof Error && (err.name === "UserRejectedRequestError" || /rejected|denied/i.test(err.message));
+}
+
+/** viem's short message plus the wallet's own words (`details`), which is where wallets say what they actually refused. */
 function walletDetail(err: unknown): string {
   if (err instanceof Error) {
-    const short = "shortMessage" in err && typeof err.shortMessage === "string" ? err.shortMessage : err.message;
-    return short.split("\n")[0]!.replace(/\.$/, "").slice(0, 140);
+    const short = ("shortMessage" in err && typeof err.shortMessage === "string" ? err.shortMessage : err.message).split("\n")[0]!.replace(/\.$/, "");
+    const details = "details" in err && typeof err.details === "string" ? err.details.split("\n")[0]!.replace(/\.$/, "") : "";
+    return (details && details !== short ? `${short} (${details})` : short).slice(0, 220);
   }
   return "unknown error";
 }

@@ -1,13 +1,13 @@
 import { keccak256 } from "viem";
 import { ACCOUNT_DERIVATION, PREVIOUS_DERIVATION } from "./account";
 import { ChainState, ServiceDown } from "./chain-state";
-import { PRIVATE_RECORD_VERSION } from "./config";
+import { PRIVATE_CHAIN_ID, PRIVATE_RECORD_VERSION } from "./config";
 import type { Engine } from "./engine";
 import { DEPLOYMENT_MISMATCH, NOT_DEPLOYED } from "./deployment-pin";
 import type { DepositReservation } from "./deposit-reservations";
 import { Named } from "./named";
 import { buildPublicView } from "./public-view";
-import { forgetRemembered, isVerified, loadEncrypted, loadRemembered, markVerified, openRemembered, operationsKey, rememberWithDeviceKey, rememberWithPasskey, saveEncrypted } from "./vault";
+import { forgetRemembered, isVerified, loadEncryptedOrForget, loadRemembered, markVerified, openRemembered, operationsKey, rememberWithDeviceKey, rememberWithPasskey, saveEncrypted } from "./vault";
 import type { AccountSource, PrivateOp, RememberedInfo, VaultStatus, WorkerEvent, WorkerRequest } from "./types";
 
 const ctx = self as unknown as { postMessage: (m: unknown) => void; onmessage: ((e: MessageEvent) => void) | null };
@@ -60,11 +60,22 @@ function schedule() {
   const delay = engine.hasActive() ? 1_000 : 3_000;
   timer = setTimeout(() => {
     if (!engine) return;
-    void engine.syncOnce().finally(schedule);
+    void engine.syncOnce().finally(() => {
+      persistScan(false);
+      schedule();
+    });
   }, delay);
 }
 
 let releaseSession: (() => void) | null = null;
+
+const SCAN_SAVE_EVERY_MS = 20_000;
+/** Saves the open account's decrypted results; replaced on every account open. */
+let persistScan: (force: boolean) => void = () => undefined;
+
+/** Stored JSON can't hold bigints, so they travel as "n:<digits>", the same as operation records. */
+const toStored = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? `n:${x.toString()}` : x)));
+const fromStored = (v: unknown): unknown => (v === null ? null : JSON.parse(JSON.stringify(v), (_k, x: unknown) => (typeof x === "string" && /^n:-?\d+$/.test(x) ? BigInt(x.slice(2)) : x)));
 
 /** One unlocked tab per account: two engines would race on the same notes and overwrite each other's records. */
 function claimSession(accountId: string): Promise<boolean> {
@@ -88,6 +99,7 @@ async function stopEngine() {
   engine?.stop();
   engine = null;
   session = null;
+  persistScan = () => undefined;
   releaseSession?.();
   releaseSession = null;
   if (runtime) await (await runtime).destroyProvers();
@@ -125,14 +137,53 @@ async function openAccount(address: string, seed: bigint, source: AccountSource)
     if (view) emit({ e: "view", view });
     emit({ e: "ops", ops });
   }, persistDeposits);
-  engine.restoreDeposits((await loadEncrypted<DepositReservation[]>(key, depositsName)) ?? []);
-  const stored = (await loadEncrypted<unknown[]>(key, name)) ?? [];
+  engine.restoreDeposits((await loadEncryptedOrForget<DepositReservation[]>(key, depositsName)) ?? []);
+  // Decrypted results from earlier visits, sealed with this account's key: each record is tried against the keys once per device.
+  const scanName = `scan:${accountId}:${PRIVATE_CHAIN_ID}:${PRIVATE_RECORD_VERSION}`;
+  try {
+    scanner.importCache(fromStored(await loadEncryptedOrForget<unknown>(key, scanName)));
+  } catch (error) {
+    console.warn("rooq: stored scan results unreadable, decrypting again", error);
+  }
+  let scanSaved = scanner.cacheSize();
+  let scanSavedAt = 0;
+  persistScan = (force: boolean) => {
+    const size = scanner.cacheSize();
+    if (size === scanSaved || (!force && Date.now() - scanSavedAt < SCAN_SAVE_EVERY_MS)) return;
+    scanSaved = size;
+    scanSavedAt = Date.now();
+    persistQueue = persistQueue.then(() => saveEncrypted(key, scanName, toStored(scanner.exportCache()))).catch((error: unknown) => console.warn("rooq: scan results not stored", error));
+  };
+  const stored = (await loadEncryptedOrForget<unknown[]>(key, name)) ?? [];
   engine.ops = JSON.parse(JSON.stringify(stored), (_k, v: unknown) => (typeof v === "string" && /^n:-?\d+$/.test(v) ? BigInt(v.slice(2)) : v)) as Engine["ops"];
+  engine.restore();
   emit({ e: "ops", ops: engine.publicOps() });
-  await engine.syncOnce();
-  engine.resume();
-  schedule();
+  // The account is open now. Its first read of the chain can take a minute on a slow connection, so it runs behind the
+  // open sheet instead of holding it, and anything that needs the account's data waits for it in `synced`.
   await publishStatus();
+  const opened = engine;
+  const reading = chain;
+  const progress = setInterval(() => emit({ e: "progress", loaded: reading.records.length + reading.deposits.length, total: reading.queueLength }), 1_500);
+  void opened.syncOnce().finally(() => {
+    clearInterval(progress);
+    if (engine !== opened) return;
+    persistScan(true);
+    opened.resume();
+    schedule();
+  });
+}
+
+const FIRST_SYNC_WAIT_MS = 120_000;
+
+/** Resolves once the open account has read the chain at least once, so an action never runs against an empty account. */
+async function synced(): Promise<Engine> {
+  const deadline = Date.now() + FIRST_SYNC_WAIT_MS;
+  for (;;) {
+    if (!engine) throw new Named("LOCKED", "Open your account first.", false);
+    if (engine.decoded) return engine;
+    if (Date.now() > deadline) throw new Named("NOT_SYNCED", "Your account is still loading from chain data. Try again in a moment.");
+    await new Promise((r) => setTimeout(r, 500));
+  }
 }
 
 let runtimePrefetch: ReturnType<typeof setTimeout> | null = null;
@@ -223,7 +274,7 @@ async function handle(r: WorkerRequest): Promise<unknown> {
       return true;
     }
     case "prepareShield":
-      return engine!.prepareShield();
+      return (await synced()).prepareShield();
     case "shieldSent":
       await engine!.shieldSent(r.depositIndex, r.hash);
       return true;
@@ -231,7 +282,7 @@ async function handle(r: WorkerRequest): Promise<unknown> {
       await engine!.shieldFinished(r.depositIndex);
       return true;
     case "start":
-      return engine!.start(r.op);
+      return (await synced()).start(r.op);
     case "readMark":
       return chain!.readMark(r.market);
     case "readPoolOracle":
@@ -254,12 +305,31 @@ async function handle(r: WorkerRequest): Promise<unknown> {
     case "walletTxFailed":
       engine!.walletTxFailed(r.id, r.reason, r.message);
       return true;
+    case "scanCheck": {
+      // Runs on this device only and returns counts and timings, never a note or a key.
+      if (!session || !chain) throw new Named("LOCKED", "Open your account first.", false);
+      const rt = await loadRuntime();
+      const summary = (d: ReturnType<InstanceType<Runtime["Scanner"]>["decode"]>) => JSON.stringify({ n: d.notes.map((x) => `${x.leafIndex}:${x.value}`), l: d.locks.map((x) => x.leafIndex), p: d.positions.map((x) => `${x.id}:${x.versions.map((v) => v.leafIndex).join(",")}`), c: d.claims.map((x) => x.leafIndex), lp: d.lps.map((x) => x.leafIndex), a: d.nextAddress, k: d.nextDeposit });
+      const run = (bounded: boolean) => {
+        const s = new rt.Scanner(session!.seed, PRIVATE_RECORD_VERSION);
+        s.scanFromFirstUse = bounded;
+        const t = performance.now();
+        const d = s.decode(chain!);
+        return { ms: Math.round(performance.now() - t), d, key: summary(d) };
+      };
+      const full = run(false);
+      const fast = run(true);
+      return { match: full.key === fast.key, fullMs: full.ms, fastMs: fast.ms, addresses: full.d.nextAddress, notes: full.d.notes.length, positions: full.d.positions.length, claims: full.d.claims.length, locks: full.d.locks.length };
+    }
+    case "pageShown":
+      engine?.pageShown();
+      return true;
     case "syncNow":
-      void engine!.syncOnce();
+      if (!engine) return false;
+      void engine.syncOnce();
       return true;
     case "tradeReceipt":
-      if (!engine) throw new Named("LOCKED", "Open your account first.", false);
-      return engine.tradeReceipt(r.positionId, r.disclosure, r.competition);
+      return (await synced()).tradeReceipt(r.positionId, r.disclosure, r.competition);
   }
 }
 

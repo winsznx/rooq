@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Hex } from "viem";
 import { formatFixed } from "@rooq/sdk";
 import { HideValuesToggle } from "@/components/account/summary";
@@ -8,7 +8,7 @@ import { AssetEmblem, Skeleton } from "@/components/primitives";
 import { CHAIN_CONFIG } from "@/lib/env";
 import { useHideValues } from "@/lib/preferences";
 import { marketArtwork, tokenArtwork } from "@/lib/private/assets";
-import { ensureAccount, usePrivate } from "@/lib/private/client";
+import { ensureAccount, usePrivate, wallet } from "@/lib/private/client";
 import { NOT_DEPLOYED } from "@/lib/private/deployment-pin";
 import type { MarketView, OpIcon, PrivateView, TokenInfo } from "@/lib/private/types";
 import styles from "./private.module.css";
@@ -17,6 +17,29 @@ export { styles };
 
 export function useView(): PrivateView | null {
   return usePrivate().view;
+}
+
+/** Shown while an open account reads its chain data for the first time, which after a reload starts from the beginning. */
+export const ACCOUNT_LOADING = "Loading your account from chain data. The first load after a reload can take a minute on a slow connection.";
+
+/** The account is open, but its own view hasn't arrived yet, so "open your account" would be the wrong thing to say. */
+export function useAccountLoading(): boolean {
+  const { status, view } = usePrivate();
+  return status === "unlocked" && view !== null && !view.unlocked;
+}
+
+/** What to say while an open account loads: how far it has read, or that the read failed and is being retried. */
+export function useAccountLoadingText(): string {
+  const { view, progress } = usePrivate();
+  if (view?.sync.error) return "Your account couldn't read the chain data yet. It retries on its own; keep this page open.";
+  if (progress && progress.total > 0) return `Loading your account from chain data: ${Math.min(progress.loaded, progress.total).toLocaleString()} of ${progress.total.toLocaleString()} entries. The first load after a reload can take a minute.`;
+  return ACCOUNT_LOADING;
+}
+
+/** A private section's note before the account's data is here: still loading, or the account isn't open yet. */
+export function LockedNote({ children }: { children: ReactNode }) {
+  const text = useAccountLoadingText();
+  return <p className={styles.note}>{useAccountLoading() ? text : children}</p>;
 }
 
 export function tokenOf(view: PrivateView, asset: Hex | string): TokenInfo {
@@ -212,13 +235,34 @@ export function SyncBadge() {
   const view = useView();
   if (!view) return null;
   const { sync } = view;
-  if (sync.error) return <span className={styles.badge} data-tone="bad">{`Stale: ${SYNC_COPY[sync.error] ?? sync.error}`}</span>;
+  if (sync.error) return <span className={styles.row}><span className={styles.badge} data-tone="bad">{`Stale: ${SYNC_COPY[sync.error] ?? sync.error}`}</span><RefreshButton /></span>;
   const lag = sync.queueLength - sync.processed;
   return (
-    <span className={styles.badge} data-tone="ok" title={sync.root ?? undefined}>
-      {`Synced to block ${sync.head?.toString() ?? "?"}${lag > 0 ? `, ${lag} entries entering the tree` : ""}`}
+    <span className={styles.row}>
+      <span className={styles.badge} data-tone="ok" title={sync.root ?? undefined}>
+        {`Synced to block ${sync.head?.toString() ?? "?"}${lag > 0 ? `, ${lag} entries entering the tree` : ""}`}
+      </span>
+      <RefreshButton />
     </span>
   );
+}
+
+/** Reads the chain again now, inside the app, so nobody needs the browser's reload (which drops the open account). */
+function RefreshButton() {
+  const { status } = usePrivate();
+  const [busy, setBusy] = useState(false);
+  if (status !== "unlocked") return null;
+  const refresh = async () => {
+    setBusy(true);
+    try {
+      await wallet.syncNow();
+    } catch (error) {
+      console.warn("rooq: refresh didn't start", error);
+    } finally {
+      window.setTimeout(() => setBusy(false), 1_500);
+    }
+  };
+  return <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>{busy ? "Refreshing" : "Refresh"}</button>;
 }
 
 /** Shown on an old deployment: the account still reads, and this is how a tester gets their money onto the new one. */

@@ -5,6 +5,7 @@
 #   infra/vps/make-release.sh [output.tar.gz]
 #   ROOQ_DEPLOYMENT_FILE=path infra/vps/make-release.sh    use a deployment file other than contracts/deployments/privacy-46630.json
 #   ROOQ_STACK=elysium infra/vps/make-release.sh           the Elysium stack: contracts/deployments/privacy-99801.json
+#   ROOQ_STACK=base infra/vps/make-release.sh              the Base Sepolia stack: contracts/deployments/privacy-84532.json
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=services.sh

@@ -5,6 +5,7 @@ import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import type { Abi, Hash, PublicClient, TransactionReceipt } from "viem";
 import { classifyError, type RooqError } from "@rooq/sdk";
 import { copy, copyAt } from "@rooq/ui";
+import { BUILDER_DATA_SUFFIX } from "./builder-code";
 import { CHAIN, ENV } from "./env";
 import { CRYPTO_NETWORK } from "./network";
 import { NETWORK_COPY } from "./network-copy";
@@ -151,6 +152,7 @@ export function useTxRunner(override?: PublicClient) {
               functionName: r.functionName,
               args: r.args,
               account: address,
+              dataSuffix: BUILDER_DATA_SUFFIX,
             });
             // Node estimates can be tight when state moves between estimate and inclusion (funding
             // settlement, oracle updates). A 25% buffer avoids out-of-gas reverts; unused gas is refunded.
@@ -160,6 +162,7 @@ export function useTxRunner(override?: PublicClient) {
               functionName: r.functionName,
               args: r.args,
               account: address,
+              dataSuffix: BUILDER_DATA_SUFFIX,
             });
             track(i, { phase: "wallet" });
             hash = await walletClient.writeContract({ ...sim.request, gas: (estimate * 125n) / 100n });

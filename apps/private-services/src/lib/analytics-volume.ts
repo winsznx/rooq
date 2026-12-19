@@ -67,6 +67,13 @@ export class VolumeBook {
     return volumeReport(await Promise.all(this.networks.map((n) => this.read(n, token))), w);
   }
 
+  /** The raw snapshots, for the public stats totals. Null when no token is configured. */
+  async reads(): Promise<Read[] | null> {
+    const token = this.token;
+    if (token === null) return null;
+    return Promise.all(this.networks.map((n) => this.read(n, token)));
+  }
+
   private async read(network: VolumeNetwork, token: string): Promise<Read> {
     for (const url of network.urls) {
       try {

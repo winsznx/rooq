@@ -517,7 +517,7 @@ export async function releaseExpiredLocks(ctx: ServiceContext, sender: Sender, p
       ctx.recordAction("release", outcome.hash);
     } else if (outcome.status !== "timeout") {
       if (outcome.revert.reason === "NULLIFIER_SPENT") ctx.bump("lostRaces");
-      else log.warn("release_failed", { reason: outcome.revert.reason });
+      else log.warn("release_failed", { reason: outcome.revert.reason, error: outcome.revert.name });
     }
   }
 }

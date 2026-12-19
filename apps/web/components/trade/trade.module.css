@@ -83,6 +83,26 @@
 .menuButton { display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; background: transparent; color: var(--rq-ink-tertiary); font-size: 11px; font-weight: 600; cursor: pointer; }
 
 :global(html[data-keyboard="open"]) .sectionBar { visibility: hidden; }
+/* Phones: Long and Short stay one tap away on the chart and position views, just above the section bar. */
+.quickSides {
+  position: fixed;
+  z-index: var(--rq-z-sticky);
+  left: 0;
+  right: 0;
+  /* Above the section bar and, while an operation is running, above the operations dock too. */
+  bottom: calc(var(--rq-tabbar-h) + var(--rq-dock-h, 0px));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--rq-app-bg);
+  border-top: 1px solid var(--rq-line);
+}
+.quickSides button[data-side="long"] { --btn-bg: color-mix(in srgb, var(--rq-positive) 14%, var(--rq-surface)); color: var(--rq-positive); font-weight: 600; }
+.quickSides button[data-side="short"] { --btn-bg: color-mix(in srgb, var(--rq-negative) 14%, var(--rq-surface)); color: var(--rq-negative); font-weight: 600; }
+:global(html[data-keyboard="open"]) .quickSides { visibility: hidden; }
+@media (max-width: 767px) { .page[data-quick="true"] { padding-bottom: 68px; } }
+@media (min-width: 768px) { .quickSides { display: none; } }
 @media (min-width: 768px) and (max-width: 1023px) {
   .sectionBar { position: static; height: auto; padding-bottom: 0; grid-template-columns: minmax(0, 1fr); border-top: 0; border-bottom: 1px solid var(--rq-line); }
   .menuButton { display: none; }
@@ -92,7 +112,7 @@
   .page { height: calc(100dvh - var(--rq-header-h) - var(--rq-statusbar-h)); min-height: 460px; overflow: hidden; }
   .grid {
     height: 100%;
-    padding: 0 8px 8px 0;
+    padding: 0 8px 8px 12px;
     grid-template-columns: minmax(0, 1fr) var(--rq-layout-desktop-ticket);
     grid-template-rows: auto minmax(0, 1fr) minmax(170px, 28%);
     grid-template-areas: "head head" "chart ticket" "tray ticket";
@@ -109,6 +129,9 @@
 .chart { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-panel); background: var(--rq-surface); overflow: hidden; }
 .chartHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 8px 12px; }
 .chartLegend { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chartControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.chartControls::-webkit-scrollbar { display: none; }
+.chartSource { min-width: 0; }
 .chartBody { position: relative; min-height: 300px; display: grid; }
 .chartCanvas { min-height: 300px; height: 100%; }
 .chartCanvas[data-empty="true"] { visibility: hidden; }
@@ -119,7 +142,7 @@
 
 /* loading placeholders: same boxes as the real panels */
 .chartSkeleton { display: grid; min-height: 300px; padding: 4px 12px 12px; opacity: 0.6; }
-.skeletonTicket { display: grid; gap: 14px; padding-bottom: 16px; }
+.skeletonTicket { display: grid; gap: 14px; }
 .skeletonField { display: grid; gap: 6px; }
 .skeletonLine { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--rq-line); }
 .skeletonLine:first-child { border-top: 0; }
@@ -131,12 +154,18 @@
 /* position tray */
 .tray { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; height: 100%; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-panel); background: var(--rq-surface); overflow: hidden; }
 .trayTabs { justify-self: start; margin: 8px 12px 4px; }
-.trayBody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* Only a scroll box where the tray has a fixed height (desktop). On a phone it grows with its content, and an
+   overflow/overscroll-contain box there swallows one-finger swipes: the page never scrolls past the positions. */
+.trayBody { min-height: 0; }
+@media (min-width: 1024px) {
+  .trayBody { overflow-y: auto; overscroll-behavior: contain; }
+}
 .trayNote { margin: 0; padding: 8px 16px; font-size: 12px; color: var(--rq-ink-tertiary); }
 .fills td, .fills th { height: 30px; padding: 0 16px; font-size: 12px; }
 
 /* ticket */
-.ticketPanel { padding: 14px 16px 0; min-width: 0; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-panel); background: var(--rq-surface); }
+/* The private tickets end in a plain button, so the panel carries its own bottom padding (the old sticky .ctaWrap did). */
+.ticketPanel { padding: 14px 16px 16px; min-width: 0; border: 1px solid var(--rq-line); border-radius: var(--rq-radius-panel); background: var(--rq-surface); }
 .ticket { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .ticketContext { display: grid; gap: 2px; }
 .modeNote { margin: 0; font-size: 13px; font-weight: 500; }
@@ -180,4 +209,3 @@
 @media (min-width: 1024px) {
   .ctaWrap { bottom: 0; }
 }
-.chartClosed { position: absolute; left: 12px; bottom: 34px; margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--rq-surface); box-shadow: 0 0 0 1px var(--rq-line); color: var(--rq-ink-secondary); font-size: 12px; pointer-events: none; }

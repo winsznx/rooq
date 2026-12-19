@@ -6,7 +6,7 @@ import { erc20Abi, parseAbi, type Abi, type Hex } from "viem";
 import { formatFixed, parseDecimal, toDecimalInput } from "@rooq/sdk";
 import { useTxRunner } from "@/lib/tx";
 import { privatePublicClient } from "@/lib/private/public-client";
-import { wallet, WalletError } from "@/lib/private/client";
+import { usePrivate, wallet, WalletError } from "@/lib/private/client";
 import { PRIVATE_DEPLOYMENT_PIN, PRIVATE_NOT_DEPLOYED } from "@/lib/private/config";
 import type { BalanceView, PrivateView, TokenInfo } from "@/lib/private/types";
 import { Dialog } from "@/components/feedback/dialog";
@@ -15,7 +15,7 @@ import { Segmented } from "@/components/primitives";
 import { TxProgress } from "@/components/feedback/tx-progress";
 import { WalletGate } from "@/components/wallet";
 import { Check, Copy } from "@/components/icons";
-import { amountText, Line, NOT_DEPLOYED_COPY, PV, styles, TokenLabel, tokenOf, useView, withAccount } from "./kit";
+import { amountText, Line, NOT_DEPLOYED_COPY, PV, styles, TokenLabel, tokenOf, useAccountLoading, useView, withAccount } from "./kit";
 import { FaucetNote, GetTestUsdc } from "./test-funds";
 
 const SHIELD_ABI = parseAbi(["function shield(address asset, uint256 amount, bytes32 inner) returns (uint256)"]);
@@ -210,6 +210,8 @@ export function TransferDialog({ open, onOpenChange }: { open: boolean; onOpenCh
 export function BalancesPanel({ onShield, onUnshield, onTransfer }: { onShield: () => void; onUnshield: (asset?: Hex) => void; onTransfer: () => void }) {
   const view = useView();
   const rows = useMemo(() => (view ? [...view.balances].sort((a, b) => (a.free > b.free ? -1 : 1)) : []), [view]);
+  const loading = useAccountLoading();
+  const { progress } = usePrivate();
   if (!view) return null;
   return (
     <section className={styles.card} aria-label="Private balances">
@@ -227,7 +229,7 @@ export function BalancesPanel({ onShield, onUnshield, onTransfer }: { onShield: 
       ) : (
         <div className={styles.rowLine}>
           <span>Your private address</span>
-          <button type="button" className="btn btn-sm" onClick={() => withAccount(() => undefined)}>Open account to show it</button>
+          {loading ? <span className={styles.note}>{progress && progress.total > 0 && !view.sync.error ? `Loading ${Math.min(progress.loaded, progress.total).toLocaleString()} of ${progress.total.toLocaleString()}` : view.sync.error ? "Retrying" : "Loading"}</span> : <button type="button" className="btn btn-sm" onClick={() => withAccount(() => undefined)}>Open account to show it</button>}
         </div>
       )}
     </section>
@@ -235,7 +237,8 @@ export function BalancesPanel({ onShield, onUnshield, onTransfer }: { onShield: 
 }
 
 function BalanceRow({ b, view, onUnshield }: { b: BalanceView; view: PrivateView; onUnshield: (asset?: Hex) => void }) {
-  const canCombine = b.noteCount > 1 && b.largestSpendable < b.free;
+  // Two notes cover an order, but a margin top-up spends one, so merging is useful until a single note is left.
+  const canCombine = b.noteCount > 1;
   return (
     <div className={`${styles.rowLine} ${styles.balanceRow}`}>
       <TokenLabel view={view} asset={b.asset} />

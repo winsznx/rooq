@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
-import { useAccountModal, useConnectModal } from "@rainbow-me/rainbowkit";
+import { useAccountModal } from "@rainbow-me/rainbowkit";
 import { shortAddress } from "@rooq/sdk";
 import { copy } from "@rooq/ui";
 import { CHAIN, CHAIN_CONFIG, ENV, ENV_LABEL } from "@/lib/env";
 import { CRYPTO_NETWORK } from "@/lib/network";
 import { NETWORK_COPY } from "@/lib/network-copy";
 import { Dialog } from "./feedback/dialog";
+import { useConnectWallet } from "./open-in-wallet";
 import { Warning } from "./icons";
 
 export function useWalletState() {
@@ -64,11 +65,11 @@ export function NetworkDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 export function WalletButton({ compact = false }: { compact?: boolean }) {
   const { address, isConnected, wrongChain } = useWalletState();
   const { openAccountModal } = useAccountModal();
-  const { openConnectModal } = useConnectModal();
+  const connectWallet = useConnectWallet();
   const [networkOpen, setNetworkOpen] = useState(false);
   if (!isConnected || !address) {
     return (
-      <button type="button" className="btn btn-primary" aria-label={copy.connect.action} onClick={() => openConnectModal?.()}>
+      <button type="button" className="btn btn-primary" aria-label={copy.connect.action} onClick={connectWallet}>
         {compact ? "Connect" : copy.connect.action}
       </button>
     );
@@ -94,11 +95,11 @@ export function WalletButton({ compact = false }: { compact?: boolean }) {
 /** The single next step a disconnected or wrong-network user must take before acting. */
 export function WalletGate({ children }: { children: React.ReactNode }) {
   const { isConnected, wrongChain } = useWalletState();
-  const { openConnectModal } = useConnectModal();
+  const connectWallet = useConnectWallet();
   const [networkOpen, setNetworkOpen] = useState(false);
   if (!isConnected) {
     return (
-      <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => openConnectModal?.()}>
+      <button type="button" className="btn btn-primary btn-lg btn-block" onClick={connectWallet}>
         {copy.connect.action}
       </button>
     );

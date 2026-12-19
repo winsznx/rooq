@@ -3,7 +3,7 @@ import { docsUrl } from "@rooq/config";
 import { ArticleShell, PublicPage } from "@/components/public/public-chrome";
 import { KnowledgeCheck } from "./knowledge-check";
 
-export const metadata: Metadata = { title: "Learn", description: "Learn how private stock token markets work on Rooq: spot, perpetuals, margin, funding, liquidation and what stays private.", alternates: { canonical: "/learn" } };
+export const metadata: Metadata = { title: "Learn", description: "Learn how private on-chain markets work on Rooq: spot, perpetuals, margin, funding, liquidation and what stays private.", alternates: { canonical: "/learn" } };
 
 export default function Learn() {
   return (

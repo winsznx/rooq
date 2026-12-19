@@ -1,5 +1,6 @@
 import { encodeFunctionData, type Hex, type TransactionReceipt } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
+import { builderDataSuffix, withDataSuffix } from "./builder-code";
 import type { ChainContext } from "./chain";
 import { sleep } from "./chain";
 import { decodeRevert, type Reason, type RevertInfo } from "./errors";
@@ -22,6 +23,8 @@ export interface Broadcast {
  */
 export class Sender {
   readonly account: PrivateKeyAccount;
+  /** Base's Builder Code on every transaction this key sends there; undefined on every other chain. */
+  readonly dataSuffix: Hex | undefined;
   private readonly rebroadcastMs = Number(process.env.REBROADCAST_MS ?? 30_000);
   private tail: Promise<unknown> = Promise.resolve();
   private unresolved: { readonly hash: Hex; readonly raw: Hex; readonly since: number } | null = null;
@@ -33,12 +36,13 @@ export class Sender {
     private readonly receiptTimeoutMs = Number(process.env.RECEIPT_TIMEOUT_MS ?? 60_000),
   ) {
     this.account = privateKeyToAccount(privateKey);
+    this.dataSuffix = builderDataSuffix(chain.chain.id);
   }
 
   /** Returns the named revert if this call would fail against current chain state, or null when it would pass. */
   async simulate(functionName: string, args: readonly unknown[], value = 0n): Promise<RevertInfo | null> {
     try {
-      await this.chain.client.simulateContract({ account: this.account, address: this.chain.targetFor(functionName), abi: this.chain.abi, functionName, args, value });
+      await this.chain.client.simulateContract({ account: this.account, address: this.chain.targetFor(functionName), abi: this.chain.abi, functionName, args, value, dataSuffix: this.dataSuffix });
       return null;
     } catch (error) {
       const revert = decodeRevert(error);
@@ -57,9 +61,9 @@ export class Sender {
   broadcast(functionName: string, args: readonly unknown[], value = 0n): Promise<Broadcast> {
     return this.serialize(async () => {
       const { client } = this.chain;
-      const data = encodeFunctionData({ abi: this.chain.abi, functionName, args });
+      const data = withDataSuffix(encodeFunctionData({ abi: this.chain.abi, functionName, args }), this.dataSuffix);
       const target = this.chain.targetFor(functionName);
-      const estimate = await client.estimateContractGas({ account: this.account, address: target, abi: this.chain.abi, functionName, args, value, blockTag: "latest" });
+      const estimate = await client.estimateContractGas({ account: this.account, address: target, abi: this.chain.abi, functionName, args, value, blockTag: "latest", dataSuffix: this.dataSuffix });
       const gas = (estimate * 125n) / 100n;
       const fees = await client.estimateFeesPerGas();
       for (let attempt = 0; ; attempt++) {
@@ -114,7 +118,7 @@ export class Sender {
   /** Why a mined transaction reverted, from replaying it against the state of its block. */
   async explainRevert(receipt: TransactionReceipt, functionName: string, args: readonly unknown[], value = 0n): Promise<RevertInfo> {
     try {
-      await this.chain.client.simulateContract({ account: this.account, address: this.chain.targetFor(functionName), abi: this.chain.abi, functionName, args, value, blockNumber: receipt.blockNumber });
+      await this.chain.client.simulateContract({ account: this.account, address: this.chain.targetFor(functionName), abi: this.chain.abi, functionName, args, value, blockNumber: receipt.blockNumber, dataSuffix: this.dataSuffix });
       return { reason: "REVERTED_UNKNOWN", name: null };
     } catch (error) {
       return decodeRevert(error) ?? { reason: "REVERTED_UNKNOWN", name: null };
