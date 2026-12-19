@@ -5,7 +5,8 @@ import { DEPLOYMENT_MISMATCH, deploymentMismatch, NOT_DEPLOYED } from "./deploym
 import { FoldedRatios, type FoldedReader } from "./folded-ratios";
 import { checkRows, highestPending, rootOnChain } from "./anchor";
 import { pageEach, type PageReader } from "./paging";
-import { CHAIN_CACHE_SCHEMA, cacheKey, dropSnapshot, loadSnapshot, progressMark, saveSnapshot, type ChainSnapshot } from "./chain-cache";
+import { CHAIN_CACHE_SCHEMA, cacheKey, dropSnapshot, loadSnapshot, progressMark, saveSnapshot, uniqueByLeaf, type ChainSnapshot } from "./chain-cache";
+import { oneAtATime } from "./serial";
 import { MARKETS_ABI } from "./chain-state-abi";
 import { FIXTURE_DISPLAY, keyForMarket } from "./markets";
 import type { CreateInfo, MarketView, PoolView, PricePoint, TokenInfo } from "./types";
@@ -497,9 +498,9 @@ export class ChainState {
     if (this.records.length > 0 || this.logsFrom !== null || this.funding.size > 0) return;
     const s = await loadSnapshot(this.cacheKeyNow());
     if (!s) return;
-    this.records = [...s.records];
+    this.records = uniqueByLeaf(s.records);
     this.recordsFrom = s.recordsFrom;
-    this.deposits = [...s.deposits];
+    this.deposits = uniqueByLeaf(s.deposits);
     this.depositsFrom = s.depositsFrom;
     this.pendingLayers = s.treeLayers;
     this.logsFrom = s.logsFrom;
@@ -869,7 +870,13 @@ export class ChainState {
     this.persist();
   }
 
-  async sync(): Promise<void> {
+  /**
+   * The refresh timer and an order about to be proved both sync. Overlapping runs would read the same page from the same
+   * position and add its rows twice, so each waits for the one before it.
+   */
+  readonly sync = oneAtATime(() => this.syncNow());
+
+  private async syncNow(): Promise<void> {
     assertDeployed();
     if (!this.restoreTried) await this.loadDeployment();
     const s = await readJson<{ syncedBlock: string | null; head: string; processed: number; queueLength: number; root: Hex; reorgs: number }>("/v1/sync");

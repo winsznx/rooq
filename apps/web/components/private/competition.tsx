@@ -10,7 +10,7 @@ import { PRIVATE_CHAIN_ID } from "@/lib/private/config";
 import { keyForMarket } from "@/lib/private/markets";
 import type { PositionView } from "@/lib/private/types";
 import { Named } from "@/lib/private/named";
-import { formatFixed } from "@rooq/sdk";
+import { formatFixed, shortAddress } from "@rooq/sdk";
 import { useAccountLoadingText, Offline, PageHead, styles, useAccountLoading, useView } from "./kit";
 
 /** Round 1's prizes, in USD, paid to the X account named on the board after a DM from it confirms the entry. */
@@ -96,6 +96,18 @@ function returnOf(p: PositionView): number | null {
   return Number(((payout - p.takerMargin) * 10_000n) / p.takerMargin);
 }
 
+/** Newest close first, so the trade someone just closed is at the top. One whose close isn't read yet is newer still. */
+export function newestFirst(closed: readonly PositionView[]): PositionView[] {
+  const at = (p: PositionView): bigint | null => p.outcome?.block ?? null;
+  return [...closed].sort((a, b) => {
+    const [x, y] = [at(a), at(b)];
+    if (x === y) return 0;
+    if (x === null) return -1;
+    if (y === null) return 1;
+    return x > y ? -1 : 1;
+  });
+}
+
 function Entry({ info }: { info: CompetitionInfo }) {
   const view = useView();
   const loading = useAccountLoading();
@@ -123,7 +135,7 @@ function Entry({ info }: { info: CompetitionInfo }) {
   if (!view.unlocked) {
     return <StateBlock kind="locked" title="Open your account to enter" body="Your closed trades are read on this device." actions={<button type="button" className="btn btn-sm" onClick={() => void ensureAccount()}>Open account</button>} />;
   }
-  const ended = view.positions.filter((p) => p.side === "taker" && p.status !== "open");
+  const ended = newestFirst(view.positions.filter((p) => p.side === "taker" && p.status !== "open"));
   const handleOk = /^@?[A-Za-z0-9_]{1,15}$/.test(handle.trim());
   return (
     <section className={styles.card} aria-labelledby="enter">
@@ -150,7 +162,7 @@ function Entry({ info }: { info: CompetitionInfo }) {
             const result = results[p.id];
             return (
               <li key={p.id} className={styles.rowLine} style={{ alignItems: "center" }}>
-                <span>{`${p.isShort ? "Short" : "Long"} ${formatFixed(p.size, 18, 4)} ${keyForMarket(p.market) ?? `market ${p.market}`}`}{r !== null ? <span className="num">{`, ${pct(r)}`}</span> : null}</span>
+                <span>{`${p.isShort ? "Short" : "Long"} ${formatFixed(p.size, 18, 4)} ${keyForMarket(p.market) ?? `market ${p.market}`}`}{r !== null ? <span className="num">{`, ${pct(r)}`}</span> : null}{p.outcome?.tx ? <small className={styles.note}>{` Closed in ${shortAddress(p.outcome.tx)}`}</small> : null}</span>
                 <span className={styles.row}>
                   {result ? <span className={styles.badge} data-tone={result.ok ? "ok" : "bad"}>{result.text}</span> : null}
                   {result?.ok && result.returnBps !== undefined && info.postUrl ? (

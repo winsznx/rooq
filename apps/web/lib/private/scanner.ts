@@ -411,7 +411,7 @@ export function buildView(chain: ChainState, d: Decoded, address: string, sync: 
     const liveAfter = !isSpent(last.nullifier);
     const status = liveAfter ? "open" : end?.kind === "liquidated" ? "liquidated" : end?.mode === CLOSE_MATURED ? "forced" : "closed";
     const payoutNote = !liveAfter && end ? d.allNotesByRho.get(outputRho(last.nullifier, 0n, h.side === "taker" ? 0 : 1)) : undefined;
-    const outcome = status === "open" ? null : { payout: payoutNote?.value ?? 0n, mark: end?.mark ?? null, mode: end?.mode ?? null, block: end?.block ?? null };
+    const outcome = status === "open" ? null : { payout: payoutNote?.value ?? 0n, mark: end?.mark ?? null, mode: end?.mode ?? null, block: end?.block ?? null, tx: end?.tx ?? null };
     const exitMatureAt = chain.exits.get(nf) ?? null;
     const market = chain.markets.find((m) => m.id === p.market);
     const gate = market ? changeGate({ pair: p, side: h.side, market, now, exitMatureAt, legacy: d.legacy }) : null;

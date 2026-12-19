@@ -148,7 +148,7 @@ export interface PositionView {
   readonly exitMatureAt: bigint | null;
   /** What the owner may change now. Null when the market isn't listed. */
   readonly gate: ChangeGate | null;
-  readonly outcome: { readonly payout: bigint | null; readonly mark: bigint | null; readonly mode: bigint | null; readonly block: bigint | null } | null;
+  readonly outcome: { readonly payout: bigint | null; readonly mark: bigint | null; readonly mode: bigint | null; readonly block: bigint | null; readonly tx: Hex | null } | null;
 }
 
 export type ClaimStatus = "waiting" | "redeemable" | "redeemed" | "none";

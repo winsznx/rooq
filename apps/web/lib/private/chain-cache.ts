@@ -41,6 +41,15 @@ export function cacheKey(chainId: number, deploymentId: bigint, recordVersion: n
   return `chain:${chainId}:${deploymentId}:${recordVersion}`;
 }
 
+/**
+ * The first row stored for each leaf. Snapshots saved before syncs ran one at a time can hold a row twice, which counts
+ * a note twice in the balance and makes Combine pick it as both of its inputs.
+ */
+export function uniqueByLeaf<T extends { readonly leafIndex: number }>(rows: readonly T[]): T[] {
+  const seen = new Set<number>();
+  return rows.filter((r) => !seen.has(r.leafIndex) && seen.add(r.leafIndex));
+}
+
 const isMap = (v: unknown): v is Map<unknown, unknown> => v instanceof Map;
 
 /** Shape check for whatever came out of storage. Anything unexpected means the snapshot is discarded, never patched. */
